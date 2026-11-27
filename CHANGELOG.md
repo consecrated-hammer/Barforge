@@ -33,3 +33,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   footprint even while empty. Layout adds nudge buttons.
 - Hide the original icons during a drag so only the preview follows the handle.
 - Add Combined Bar with an independent list of categories and its own layout.
+- Let Combined Bar run alongside dedicated and custom bars.

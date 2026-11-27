@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev5" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev6" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -119,7 +119,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev5 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev6 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     if saved then
         local db = ns.db
@@ -449,11 +449,12 @@ local function run(forever, saved)
     local originalFlaskRoute = ns.db.routes.flasks
     wow.Click(combinedRow.switch)
     local combined = ns.frames[combinedIndex]
-    equal(combined:IsShown(), true, "Combined Bar replaces separate bars")
+    equal(combined:IsShown(), true, "Combined Bar shows alongside separate bars")
     equal(combined.buttons[1]:GetAttribute("item1"), "item:17", "Combined Bar shows selected potion category")
     equal(combined.flyouts.potions.buttons[1]:GetAttribute("item1"), "item:11", "Combined Bar offers category alternatives")
-    equal(potions:IsShown(), false, "separate preset bar is hidden")
-    equal(ns.frames[customIndex]:IsShown(), false, "separate custom bar is hidden")
+    equal(potions:IsShown(), true, "separate Potions bar stays on")
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "the same category can appear on both bars")
+    equal(ns.frames[customIndex]:IsShown(), true, "separate custom bar stays on")
 
     ns.OpenBar(combinedIndex, "Contents")
     local function clickCategory(label)
@@ -467,19 +468,25 @@ local function run(forever, saved)
     assert(#settings:Search("Include flasks and elixirs", 40) >= 1, "Combined Bar category choices are searchable")
     clickCategory("Include potions")
     clickCategory("Include quest items")
+    equal(potions:IsShown(), true, "removing combined potions leaves the dedicated bar visible")
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "removing combined potions leaves the dedicated button intact")
     equal(ns.BarHasCategory(combinedIndex, "potions"), false, "unchecking a category removes it")
     equal(combined.buttons[1]:GetAttribute("item1"), "item:14", "excluded potion no longer occupies first slot")
     equal(combined.buttons[combined.used]:GetAttribute("item1"), "item:15", "checked quest category is included")
     equal(ns.db.routes.flasks, originalFlaskRoute, "combined edits leave individual routing intact")
 
     settings:Select("Bars")
+    wow.Click(ns.barRows[1].switch)
+    equal(potions:IsShown(), false, "turning off a separate bar leaves Combined Bar independent")
+    equal(combined:IsShown(), true, "Combined Bar stays visible")
+    wow.Click(ns.barRows[1].switch)
     combat = true
     wow.Click(combinedRow.switch)
     equal(combined:IsShown(), true, "switching layouts waits during combat")
     combat = false
     event("PLAYER_REGEN_ENABLED")
-    equal(combined:IsShown(), false, "turning Combined Bar off restores separate bars")
-    equal(potions:IsShown(), true, "separate presets show again")
+    equal(combined:IsShown(), false, "turning Combined Bar off hides only that bar")
+    equal(potions:IsShown(), true, "separate presets stay visible")
     equal(ns.frames[customIndex]:IsShown(), true, "custom contents survive the switch")
     equal(ns.db.bars[1].x, originalX, "separate position survives the switch")
     ns.DeleteCustomBar(customIndex)

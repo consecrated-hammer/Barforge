@@ -26,10 +26,11 @@ your bags.
   from your bags; the Mounts, Toys, Quests, First Aid, and Utility presets
   start off. **New custom bar** takes one of four custom slots and opens it.
   **Place** shows the handles with that bar highlighted.
-- **Combined Bar** under **Bars** replaces the separate bars with one bar.
-  Choose its categories in **Edit → Contents**. Its position and category
-  choices are saved with the profile. Turn it off to restore your separate
-  bars and custom buttons.
+- **Combined Bar** under **Bars** puts your chosen categories on one bar
+  alongside any other bars you turn on. Choose its categories in **Edit →
+  Contents**. You can keep a dedicated Potions bar and choose separately
+  whether to include potions on Combined Bar. Its position and category
+  choices are saved with the profile.
 - **Edit bar** works on one bar at a time. Pick it at the top, or click its
   handle on screen. It has three tabs:
   - **Contents** on a preset bar lists its categories. Each has a **First

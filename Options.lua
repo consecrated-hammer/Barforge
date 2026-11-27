@@ -249,7 +249,6 @@ end
 
 function ns.BarSummary(index)
     local bar = ns.db.bars[index]
-    if ns.IsBarSuppressed(index) and bar.enabled then return "Hidden while Combined Bar is on." end
     if ns.BarKind(index) == "custom" then
         if #bar.entries == 0 then return "Empty. Edit it to add items, spells, or toys." end
         return plural(#bar.entries, "entry", "entries") .. " of " .. MAX_ENTRIES
@@ -394,7 +393,6 @@ local function barRow(frame, y, index)
         summary:SetText(ns.BarSummary(index))
         switch:SetChecked(bar.enabled)
         switch.Text:SetText(bar.enabled and "On" or "Off")
-        UI.SetEnabled(place, not ns.IsBarSuppressed(index))
     end)
     ns.barRows = ns.barRows or {}
     ns.barRows[index] = row
@@ -441,8 +439,8 @@ local function buildBars(panel)
         return y
     end)
     add(function(frame, y)
-        _, y = UI.Header(frame, "One bar", y, Look.BarIcon(ns.COMBINED_BAR))
-        _, y = UI.Text(frame, "Turn on Combined Bar to show one bar in place of your separate bars.", y)
+        _, y = UI.Header(frame, "Combined", y, Look.BarIcon(ns.COMBINED_BAR))
+        _, y = UI.Text(frame, "Use Combined Bar alongside any other bars you turn on.", y)
         y = barRow(frame, y, ns.COMBINED_BAR)
         _, y = UI.Header(frame, "Starter bars", y, Look.barIcons[1])
         for _, i in ipairs(ns.starterBars) do y = barRow(frame, y, i) end
@@ -804,7 +802,6 @@ local function buildLayout(panel)
             ns.PlaceBar(ns.selectedBar)
             refreshPage()
         end, "Show the handles and highlight this bar. Drag its handle, then choose Lock bars.", "primary")
-        UI.OnRefresh(frame, function() UI.SetEnabled(place, not ns.IsBarSuppressed(ns.selectedBar)) end)
         local reset = UI.Button(frame, 160, 26)
         reset:SetPoint("LEFT", place, "RIGHT", 10, 0)
         reset:SetText("Reset position")
@@ -825,7 +822,6 @@ local function liveState()
     local bar = selected()
     if not ns.db.enabled then return "All Sundry bars are hidden. Turn them back on under Visibility." end
     if not bar.enabled then return "This bar is off." end
-    if ns.IsBarSuppressed(ns.selectedBar) then return "Hidden while Combined Bar is on." end
     if not SecureCmdOptionParse then return nil end
     local result = SecureCmdOptionParse(ns.VisibilityDriver(bar))
     return result == "hide" and "Right now: hidden by these rules." or "Right now: these rules let it show."

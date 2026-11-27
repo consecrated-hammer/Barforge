@@ -107,10 +107,6 @@ function ns.DeleteCustomBar(index)
     ns.Refresh()
 end
 
-function ns.IsBarSuppressed(index)
-    return index ~= ns.COMBINED_BAR and ns.db.bars[ns.COMBINED_BAR].enabled
-end
-
 function ns.BarHasCategory(index, key)
     if index == ns.COMBINED_BAR then return ns.db.bars[index].categories[key] == true end
     return ns.db.routes[key] == index
@@ -126,7 +122,6 @@ end
 
 -- Unlocks the handles and marks one bar as the one being placed.
 function ns.PlaceBar(index)
-    if ns.IsBarSuppressed(index) then return end
     ns.placing = index
     ns.db.bars[index].enabled = true
     ns.SetLocked(false)
