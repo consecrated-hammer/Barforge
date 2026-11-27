@@ -1,0 +1,205 @@
+local _, ns = ...
+
+ns.categories = {
+    { key = "potions", label = "Potions", bar = 1 },
+    { key = "stones", label = "Healthstones", bar = 1 },
+    { key = "flasks", label = "Flasks and elixirs", bar = 2 },
+    { key = "hearth", label = "Hearthstones", bar = 3 },
+    { key = "food", label = "Food and drink", bar = 4 },
+    { key = "buffFood", label = "Buff Food", bar = 5 },
+    { key = "mounts", label = "Mounts", bar = 6 },
+    { key = "toys", label = "Toys", bar = 7 },
+    { key = "quest", label = "Quest items", bar = 8 },
+    { key = "bandages", label = "Bandages", bar = 9 },
+    { key = "scrolls", label = "Scrolls", bar = 10 },
+    { key = "enhancements", label = "Item enhancements", bar = 10 },
+    { key = "utility", label = "Other usable items", bar = 0 },
+}
+
+local consumableClass = Enum and Enum.ItemClass and Enum.ItemClass.Consumable or 0
+local questClass = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
+local miscClass = Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous or 15
+local consumable = Enum and Enum.ItemConsumableSubclass or {}
+local bySubclass = {
+    [consumable.Potion or 1] = "potions",
+    [consumable.Elixir or 2] = "flasks",
+    [consumable.Flask or 3] = "flasks",
+    [consumable.Scroll or 4] = "scrolls",
+    [consumable.Fooddrink or 5] = "food",
+    [consumable.Itemenhancement or 6] = "enhancements",
+    [consumable.Bandage or 7] = "bandages",
+}
+local hearthToys = { 110560, 140192, 64488 }
+local hearthItems = { [6948] = true }
+for _, id in ipairs(hearthToys) do hearthItems[id] = true end
+
+function ns.Plain(value)
+    if not (issecretvalue and issecretvalue(value)) then return value end
+end
+
+local function hasWellFed(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return false end
+    local info = C_TooltipInfo.GetItemByID(id)
+    for _, line in ipairs(info and info.lines or {}) do
+        local left, right = ns.Plain(line.leftText), ns.Plain(line.rightText)
+        if (left and left:lower():find("well fed", 1, true))
+            or (right and right:lower():find("well fed", 1, true)) then return true end
+    end
+    return false
+end
+
+-- Older data can put consumables in the generic subclass, even on modern clients.
+function ns.Classify(id, class, subclass, name, quest)
+    if hearthItems[id] or name:lower():find("hearthstone", 1, true) then return "hearth" end
+    if quest or class == questClass then return "quest" end
+    if class == miscClass and subclass == 5 then return "mounts" end
+    if class == consumableClass then
+        name = name:lower()
+        if name:find("healthstone", 1, true) then return "stones" end
+        local category = bySubclass[subclass]
+        if category == "food" then return hasWellFed(id) and "buffFood" or "food" end
+        if category then return category end
+        if hasWellFed(id) then return "buffFood" end
+        if name:find("bandage", 1, true) then return "bandages" end
+        if name:find("poison", 1, true) or name:find("whetstone", 1, true)
+            or name:find("weightstone", 1, true) or name:match(" oil$") then
+            return "enhancements"
+        end
+        if name:match("^scroll of ") then return "scrolls" end
+        if name:match("^flask of ") or name:match("^elixir of ") then return "flasks" end
+        if name:find("potion", 1, true) then return "potions" end
+    end
+    return "utility"
+end
+
+local bags = C_Container or {}
+local items = C_Item or {}
+local slots = bags.GetContainerNumSlots or GetContainerNumSlots
+local itemInfo = items.GetItemInfo or GetItemInfo
+local itemSpell = items.GetItemSpell or GetItemSpell
+local itemCount = items.GetItemCount or GetItemCount
+local itemCooldown = items.GetItemCooldown or GetItemCooldown
+
+function ns.ItemCount(id)
+    return itemCount and ns.Plain(itemCount(id))
+end
+
+function ns.ItemCooldown(id)
+    if not itemCooldown then return end
+    local start, duration, enabled = itemCooldown(id)
+    return ns.Plain(start), ns.Plain(duration), ns.Plain(enabled)
+end
+
+local function readSlot(bag, slot)
+    if bags.GetContainerItemInfo then
+        local info = bags.GetContainerItemInfo(bag, slot)
+        if info then return ns.Plain(info.itemID), ns.Plain(info.stackCount) end
+    elseif GetContainerItemInfo then
+        local _, count, _, _, _, _, _, _, _, id = GetContainerItemInfo(bag, slot)
+        return ns.Plain(id), ns.Plain(count)
+    end
+end
+
+local function isQuestSlot(bag, slot)
+    if bags.GetContainerItemQuestInfo then
+        local info = bags.GetContainerItemQuestInfo(bag, slot)
+        return info and ns.Plain(info.isQuestItem)
+    elseif GetContainerItemQuestInfo then
+        return ns.Plain(GetContainerItemQuestInfo(bag, slot))
+    end
+end
+
+local function priority(first, second)
+    if (first.id == 6948) ~= (second.id == 6948) then return first.id == 6948 end
+    if first.level ~= second.level then return first.level > second.level end
+    return first.id < second.id
+end
+
+local function collectToys(grouped, found)
+    if not (C_ToyBox and C_ToyBox.GetToyInfo and PlayerHasToy) then return end
+    local added = {}
+    local function add(id, destination, favoriteOnly)
+        if not id or id <= 0 or added[id] or found[id] or not PlayerHasToy(id) then return end
+        local _, name, icon, favorite = C_ToyBox.GetToyInfo(id)
+        if not name or (favoriteOnly and not favorite) then return end
+        added[id] = true
+        destination[#destination + 1] = { id = id, icon = icon, level = 0, kind = "toy" }
+    end
+    for _, id in ipairs(hearthToys) do add(id, grouped.hearth, false) end
+    if C_ToyBox.GetNumFilteredToys and C_ToyBox.GetToyFromIndex then
+        for i = 1, C_ToyBox.GetNumFilteredToys() or 0 do
+            local id = C_ToyBox.GetToyFromIndex(i)
+            if id and not hearthItems[id] then add(id, grouped.toys, true) end
+        end
+    end
+end
+
+local function collectMounts(list)
+    local journal = C_MountJournal
+    if not (journal and journal.GetMountIDs and journal.GetMountInfoByID) then return end
+    for _, id in ipairs(journal.GetMountIDs() or {}) do
+        local _, spell, icon, _, _, _, favorite, _, _, hidden, collected = journal.GetMountInfoByID(id)
+        if collected and favorite and not hidden and spell then
+            list[#list + 1] = { id = spell, icon = icon, level = 0, kind = "spell" }
+        end
+    end
+end
+
+function ns.CustomEntry(entry)
+    local id, kind = entry.id, entry.kind
+    local icon
+    if kind == "spell" then
+        local getter = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
+        icon = getter and getter(id)
+    elseif kind == "toy" then
+        if not (PlayerHasToy and PlayerHasToy(id) and C_ToyBox and C_ToyBox.GetToyInfo) then return end
+        local _, _, texture = C_ToyBox.GetToyInfo(id)
+        icon = texture
+    else
+        local getter = items.GetItemIconByID or GetItemIcon
+        icon = getter and getter(id)
+    end
+    return { kind = kind, id = id, icon = ns.Plain(icon) }
+end
+
+ns.waitingItems = {}
+
+function ns.ScanInventory()
+    local found, grouped, uncached = {}, {}, {}
+    for _, category in ipairs(ns.categories) do grouped[category.key] = {} end
+    if not (slots and itemInfo and itemSpell) then return grouped end
+
+    -- Backpack and equipped bags, including the Retail reagent bag when present.
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        for slot = 1, ns.Plain(slots(bag)) or 0 do
+            local id, count = readSlot(bag, slot)
+            if id then
+                local entry = found[id]
+                if not entry then
+                    entry = { id = id, count = 0 }
+                    found[id] = entry
+                end
+                entry.count = entry.count + (count or 1)
+                entry.quest = entry.quest or isQuestSlot(bag, slot)
+            end
+        end
+    end
+
+    for id, entry in pairs(found) do
+        local name, _, _, level, _, _, _, _, _, icon, _, class, subclass = itemInfo(id)
+        name = ns.Plain(name)
+        if not name then
+            uncached[id] = true
+        elseif ns.Plain(itemSpell(id)) then
+            entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
+            local category = ns.Classify(id, ns.Plain(class), ns.Plain(subclass), name, entry.quest)
+            local list = grouped[category]
+            list[#list + 1] = entry
+        end
+    end
+    collectToys(grouped, found)
+    collectMounts(grouped.mounts)
+    ns.waitingItems = uncached
+    for _, list in pairs(grouped) do table.sort(list, priority) end
+    return grouped
+end

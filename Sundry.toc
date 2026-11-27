@@ -1,0 +1,16 @@
+## Interface: 120105
+## Title: Sundry
+## Author: consecrated-hammer
+## Version: 0.1.0-dev1
+## X-ReleaseDate: 2026-11-28
+## Notes: Auto-filling utility bars for your items, spells, and toys.
+## SavedVariables: SundryDB
+## LoadSavedVariablesFirst: 1
+## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## X-License: GPL-3.0
+
+Libs\HammerCore\HammerCore.xml
+Inventory.lua
+Bars.lua
+Core.lua
+Options.lua
