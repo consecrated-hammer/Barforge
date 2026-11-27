@@ -32,3 +32,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Handles have their own Sundry colours, and the bar being placed shows its
   footprint even while empty. Layout adds nudge buttons.
 - Hide the original icons during a drag so only the preview follows the handle.
+- Add Combined Bar with an independent list of categories and its own layout.

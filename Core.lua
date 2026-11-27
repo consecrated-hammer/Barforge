@@ -5,11 +5,12 @@ local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 -- Bar slots are saved by number, so a new bar takes the next free number and
 -- existing slots never move. Drink arrived after dev2 as slot 15.
 ns.DRINK_BAR = 15
-ns.maxBars = 15
+ns.COMBINED_BAR = 16
+ns.maxBars = 16
 ns.barNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
     "Mounts", "Toys", "Quests", "First Aid", "Utility",
-    "Custom 1", "Custom 2", "Custom 3", "Custom 4", "Drink",
+    "Custom 1", "Custom 2", "Custom 3", "Custom 4", "Drink", "Combined Bar",
 }
 ns.starterBars = { 1, 2, 3, 4, ns.DRINK_BAR, 5 }
 ns.moreBars = { 6, 7, 8, 9, 10 }
@@ -18,10 +19,10 @@ ns.presetBars, ns.barOrder = {}, {}
 for _, list in ipairs({ ns.starterBars, ns.moreBars }) do
     for _, index in ipairs(list) do ns.presetBars[#ns.presetBars + 1] = index end
 end
-for _, list in ipairs({ ns.presetBars, ns.customBars }) do
+for _, list in ipairs({ { ns.COMBINED_BAR }, ns.presetBars, ns.customBars }) do
     for _, index in ipairs(list) do ns.barOrder[#ns.barOrder + 1] = index end
 end
-local kindOf = {}
+local kindOf = { [ns.COMBINED_BAR] = "combined" }
 for _, index in ipairs(ns.starterBars) do kindOf[index] = "starter" end
 for _, index in ipairs(ns.moreBars) do kindOf[index] = "preset" end
 for _, index in ipairs(ns.customBars) do kindOf[index] = "custom" end
@@ -37,7 +38,12 @@ end
 local function defaults()
     local db = { enabled = true, locked = true, tooltips = true, hoverFlyouts = true, alternatives = 4, bars = {}, routes = {}, primaryModes = {}, primaryHistory = {} }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults(i) end
-    for _, category in ipairs(ns.categories) do db.routes[category.key] = category.bar end
+    local combined = {}
+    db.bars[ns.COMBINED_BAR].categories = combined
+    for _, category in ipairs(ns.categories) do
+        db.routes[category.key] = category.bar
+        combined[category.key] = kindOf[category.bar] == "starter"
+    end
     return db
 end
 
@@ -101,17 +107,26 @@ function ns.DeleteCustomBar(index)
     ns.Refresh()
 end
 
--- The categories routed to a preset bar, in category order.
+function ns.IsBarSuppressed(index)
+    return index ~= ns.COMBINED_BAR and ns.db.bars[ns.COMBINED_BAR].enabled
+end
+
+function ns.BarHasCategory(index, key)
+    if index == ns.COMBINED_BAR then return ns.db.bars[index].categories[key] == true end
+    return ns.db.routes[key] == index
+end
+
 function ns.BarCategories(index)
     local list = {}
     for _, category in ipairs(ns.categories) do
-        if ns.db.routes[category.key] == index then list[#list + 1] = category end
+        if ns.BarHasCategory(index, category.key) then list[#list + 1] = category end
     end
     return list
 end
 
 -- Unlocks the handles and marks one bar as the one being placed.
 function ns.PlaceBar(index)
+    if ns.IsBarSuppressed(index) then return end
     ns.placing = index
     ns.db.bars[index].enabled = true
     ns.SetLocked(false)

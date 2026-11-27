@@ -16,6 +16,7 @@ Look.colours = {
     handleEdge = { 0.27, 0.55, 0.50, 1 },
     ghost = { 0.40, 0.80, 0.72, 0.14 },
     ghostIdle = { 0.40, 0.80, 0.72, 0.06 },
+    combined = { 0.45, 0.71, 0.94, 1 },
     starter = { 0.40, 0.80, 0.72, 1 },
     preset = { 0.69, 0.60, 0.93, 1 },
     custom = { 0.93, 0.62, 0.40, 1 },
@@ -23,6 +24,7 @@ Look.colours = {
 }
 
 Look.kinds = {
+    combined = { label = "Combined", note = "Shows your chosen categories on one bar." },
     starter = { label = "Starter", note = "Fills itself from your bags." },
     preset = { label = "Preset", note = "Fills itself from your bags and collections." },
     custom = { label = "Custom", note = "Holds the items, spells and toys you choose." },
@@ -33,7 +35,7 @@ Look.barIcons = {
     ICON .. "INV_Potion_51", ICON .. "INV_Potion_62", ICON .. "INV_Misc_Rune_01",
     ICON .. "INV_Misc_Food_15", ICON .. "Spell_Misc_Food", ICON .. "Ability_Mount_RidingHorse",
     ICON .. "INV_Misc_Spyglass_03", ICON .. "INV_Misc_Note_06", ICON .. "INV_Misc_Bandage_15",
-    ICON .. "INV_Misc_Gear_01", nil, nil, nil, nil, ICON .. "INV_Drink_05",
+    ICON .. "INV_Misc_Gear_01", nil, nil, nil, nil, ICON .. "INV_Drink_05", ICON .. "INV_Misc_Bag_10",
 }
 Look.customIcon = ICON .. "INV_Misc_Bag_08"
 

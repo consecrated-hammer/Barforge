@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev4" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev5" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -119,11 +119,12 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev4 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev5 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     if saved then
         local db = ns.db
-        equal(#db.bars, 15, "dev2 save gains the Drink slot")
+        equal(#db.bars, 16, "dev2 save gains Drink and Combined Bar slots")
+        equal(db.bars[ns.COMBINED_BAR].enabled, false, "existing profiles stay in separate-bar mode")
         equal(db.bars[2].x, 321, "dev2 bar position kept")
         equal(db.bars[2].y, -45, "dev2 bar position kept")
         equal(db.bars[3].direction, "VERTICAL", "dev2 layout kept")
@@ -437,6 +438,52 @@ local function run(forever, saved)
         equal(ns.frames[7]:IsShown(), false, "toy preset safe without toy box")
     end
 
+    local combinedIndex = ns.COMBINED_BAR
+    settings:Select("Bars")
+    local combinedRow = ns.barRows[combinedIndex]
+    equal(wow.Visible(combinedRow), true, "Combined Bar appears in the Bars page")
+    equal(ns.db.bars[combinedIndex].enabled, false, "Combined Bar starts off")
+    local customIndex = ns.NewCustomBar()
+    ns.AddEntry(customIndex, "item", 14)
+    local originalX = ns.db.bars[1].x
+    local originalFlaskRoute = ns.db.routes.flasks
+    wow.Click(combinedRow.switch)
+    local combined = ns.frames[combinedIndex]
+    equal(combined:IsShown(), true, "Combined Bar replaces separate bars")
+    equal(combined.buttons[1]:GetAttribute("item1"), "item:17", "Combined Bar shows selected potion category")
+    equal(combined.flyouts.potions.buttons[1]:GetAttribute("item1"), "item:11", "Combined Bar offers category alternatives")
+    equal(potions:IsShown(), false, "separate preset bar is hidden")
+    equal(ns.frames[customIndex]:IsShown(), false, "separate custom bar is hidden")
+
+    ns.OpenBar(combinedIndex, "Contents")
+    local function clickCategory(label)
+        for _, row in ipairs(wow.frames) do
+            if row.hcHintTitle == label and row.hcCheckbox and wow.Visible(row) then
+                return wow.Click(row.hcCheckbox)
+            end
+        end
+        error("missing Combined Bar setting " .. label)
+    end
+    assert(#settings:Search("Include flasks and elixirs", 40) >= 1, "Combined Bar category choices are searchable")
+    clickCategory("Include potions")
+    clickCategory("Include quest items")
+    equal(ns.BarHasCategory(combinedIndex, "potions"), false, "unchecking a category removes it")
+    equal(combined.buttons[1]:GetAttribute("item1"), "item:14", "excluded potion no longer occupies first slot")
+    equal(combined.buttons[combined.used]:GetAttribute("item1"), "item:15", "checked quest category is included")
+    equal(ns.db.routes.flasks, originalFlaskRoute, "combined edits leave individual routing intact")
+
+    settings:Select("Bars")
+    combat = true
+    wow.Click(combinedRow.switch)
+    equal(combined:IsShown(), true, "switching layouts waits during combat")
+    combat = false
+    event("PLAYER_REGEN_ENABLED")
+    equal(combined:IsShown(), false, "turning Combined Bar off restores separate bars")
+    equal(potions:IsShown(), true, "separate presets show again")
+    equal(ns.frames[customIndex]:IsShown(), true, "custom contents survive the switch")
+    equal(ns.db.bars[1].x, originalX, "separate position survives the switch")
+    ns.DeleteCustomBar(customIndex)
+
     local profiles = ns.HammerCore.Profiles
     ns.db.bars[1].x = 100
     assert(profiles:SaveAs("Alt"))
@@ -444,14 +491,17 @@ local function run(forever, saved)
     profiles:SetPerCharacter(true)
     assert(profiles:Switch("Alt"))
     ns.db.bars[1].x = 300
+    ns.db.bars[combinedIndex].categories.quest = false
     UnitName = function() return "Other" end
     equal(profiles:Active(), "Default", "different character uses account default")
     assert(profiles:Switch("Default"))
     equal(ns.db.bars[1].x, 100, "account profile keeps its own position")
+    equal(ns.BarHasCategory(combinedIndex, "quest"), true, "account profile keeps its combined categories")
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
     assert(profiles:Switch(profiles:Active()))
     equal(ns.db.bars[1].x, 300, "character layout restored")
+    equal(ns.BarHasCategory(combinedIndex, "quest"), false, "character profile restores its combined categories")
 
     SlashCmdList.SUNDRY("unlock")
     equal(ns.frames[1].grip:IsShown(), true, "unlock makes each handle visible")

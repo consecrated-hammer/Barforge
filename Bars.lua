@@ -468,7 +468,7 @@ end
 
 local function renderBar(index, config, groups)
     local frame = ns.frames[index]
-    local active = ns.db.enabled and config.enabled
+    local active = ns.db.enabled and config.enabled and not ns.IsBarSuppressed(index)
     if not frame and not active then return end
     frame = frame or createBar(index)
 
@@ -558,18 +558,25 @@ function ns.Refresh()
     if ns.db.enabled then
         local inventory = ns.ScanInventory()
         ns.currentInventory = inventory
+        local combined = ns.db.bars[ns.COMBINED_BAR].enabled
         for _, category in ipairs(ns.categories) do
-            local groups = byBar[ns.db.routes[category.key]]
+            local index = ns.db.routes[category.key]
+            if combined then
+                index = ns.BarHasCategory(ns.COMBINED_BAR, category.key) and ns.COMBINED_BAR or 0
+            end
+            local groups = byBar[index]
             local list = inventory[category.key]
             if groups and #list > 0 then
                 ns.PrioritizeChoice(category.key, list)
                 groups[#groups + 1] = { key = category.key, entries = list }
             end
         end
-        for _, i in ipairs(ns.customBars) do
-            for _, stored in ipairs(ns.db.bars[i].entries) do
-                local entry = ns.CustomEntry(stored)
-                if entry then byBar[i][#byBar[i] + 1] = { entries = { entry } } end
+        if not combined then
+            for _, i in ipairs(ns.customBars) do
+                for _, stored in ipairs(ns.db.bars[i].entries) do
+                    local entry = ns.CustomEntry(stored)
+                    if entry then byBar[i][#byBar[i] + 1] = { entries = { entry } } end
+                end
             end
         end
     end

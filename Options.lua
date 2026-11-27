@@ -24,7 +24,8 @@ ns.selectedBar = ns.selectedBar or 1
 
 local function selected() return ns.db.bars[ns.selectedBar] end
 local function selectedKind() return ns.BarKind(ns.selectedBar) end
-local function isPreset() return selectedKind() ~= "custom" end
+local function isCombined() return ns.selectedBar == ns.COMBINED_BAR end
+local function isPreset() return selectedKind() ~= "custom" and not isCombined() end
 local function isCustom() return selectedKind() == "custom" end
 
 local function refreshPage()
@@ -248,6 +249,7 @@ end
 
 function ns.BarSummary(index)
     local bar = ns.db.bars[index]
+    if ns.IsBarSuppressed(index) and bar.enabled then return "Hidden while Combined Bar is on." end
     if ns.BarKind(index) == "custom" then
         if #bar.entries == 0 then return "Empty. Edit it to add items, spells, or toys." end
         return plural(#bar.entries, "entry", "entries") .. " of " .. MAX_ENTRIES
@@ -257,7 +259,7 @@ function ns.BarSummary(index)
         names[#names + 1] = category.label
         if #inBags(category.key) > 0 then showing = showing + 1 end
     end
-    if #names == 0 then return "No categories. Edit it to add one." end
+    if #names == 0 then return "No categories selected." end
     local text = table.concat(names, ", ")
     if not bar.enabled then return text end
     if showing == 0 then return text .. " · nothing in your bags yet" end
@@ -392,6 +394,7 @@ local function barRow(frame, y, index)
         summary:SetText(ns.BarSummary(index))
         switch:SetChecked(bar.enabled)
         switch.Text:SetText(bar.enabled and "On" or "Off")
+        UI.SetEnabled(place, not ns.IsBarSuppressed(index))
     end)
     ns.barRows = ns.barRows or {}
     ns.barRows[index] = row
@@ -438,6 +441,9 @@ local function buildBars(panel)
         return y
     end)
     add(function(frame, y)
+        _, y = UI.Header(frame, "One bar", y, Look.BarIcon(ns.COMBINED_BAR))
+        _, y = UI.Text(frame, "Turn on Combined Bar to show one bar in place of your separate bars.", y)
+        y = barRow(frame, y, ns.COMBINED_BAR)
         _, y = UI.Header(frame, "Starter bars", y, Look.barIcons[1])
         for _, i in ipairs(ns.starterBars) do y = barRow(frame, y, i) end
         _, y = UI.Header(frame, "More presets", y, Look.barIcons[6])
@@ -631,6 +637,20 @@ end
 local function buildContents(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
+        _, y = UI.Header(frame, "Included categories", y, Look.BarIcon(ns.COMBINED_BAR))
+        for _, category in ipairs(ns.categories) do
+            local key = category.key
+            _, y = UI.Check(frame, "Include " .. category.label:lower(),
+                "Give this category a button on Combined Bar when it has something to use.", y,
+                function() return ns.BarHasCategory(ns.COMBINED_BAR, key) end,
+                function(value)
+                    ns.db.bars[ns.COMBINED_BAR].categories[key] = value
+                    ns.Refresh()
+                end)
+        end
+        return y
+    end, isCombined)
+    add(function(frame, y)
         _, y = UI.Text(frame, "Each category gets one button. Right-click a button with a + for the other choices.", y)
         _, y = UI.Header(frame, "Categories on this bar", y, Look.categoryIcons.potions)
         return y
@@ -753,7 +773,7 @@ local function buildLayout(panel)
         _, y = UI.Dropdown(frame, "Flyout direction", "Where right-click choices open. Automatic picks the side with more room.", y,
             flyouts, flyoutLabels, get, set)
         return y
-    end, isPreset)
+    end, function() return not isCustom() end)
     add(function(frame, y)
         _, y = UI.Header(frame, "Position", y, Look.barIcons[3])
         _, y = UI.Text(frame, "Drag the bar's handle on screen, or nudge it here. Shift-click nudges 10 px.", y)
@@ -784,6 +804,7 @@ local function buildLayout(panel)
             ns.PlaceBar(ns.selectedBar)
             refreshPage()
         end, "Show the handles and highlight this bar. Drag its handle, then choose Lock bars.", "primary")
+        UI.OnRefresh(frame, function() UI.SetEnabled(place, not ns.IsBarSuppressed(ns.selectedBar)) end)
         local reset = UI.Button(frame, 160, 26)
         reset:SetPoint("LEFT", place, "RIGHT", 10, 0)
         reset:SetText("Reset position")
@@ -804,6 +825,7 @@ local function liveState()
     local bar = selected()
     if not ns.db.enabled then return "All Sundry bars are hidden. Turn them back on under Visibility." end
     if not bar.enabled then return "This bar is off." end
+    if ns.IsBarSuppressed(ns.selectedBar) then return "Hidden while Combined Bar is on." end
     if not SecureCmdOptionParse then return nil end
     local result = SecureCmdOptionParse(ns.VisibilityDriver(bar))
     return result == "hide" and "Right now: hidden by these rules." or "Right now: these rules let it show."
