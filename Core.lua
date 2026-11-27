@@ -11,7 +11,7 @@ ns.barNames = {
 }
 
 local function defaults()
-    local db = { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = {}, routes = {} }
+    local db = { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = {}, routes = {}, primaryModes = {}, primaryHistory = {} }
     for i = 1, ns.maxBars do
         db.bars[i] = {
             enabled = i <= 5, size = 36, direction = "HORIZONTAL", flyout = "AUTO",
@@ -85,7 +85,7 @@ HC:Init({
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "routes", "enabled", "locked", "tooltips", "alternatives" }, default = true } },
+        keys = { "bars", "routes", "enabled", "locked", "tooltips", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()
@@ -99,13 +99,13 @@ for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED",
     "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED",
     "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "TOYS_UPDATED", "NEW_MOUNT_ADDED",
-    "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED",
+    "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
 }) do
     if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
         frame:RegisterEvent(event)
     end
 end
-frame:SetScript("OnEvent", function(self, event, arg, success)
+frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
     if event == "ADDON_LOADED" then
         if arg ~= addonName then return end
         initDefaults()
@@ -114,14 +114,17 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
         HC:Start()
         self:UnregisterEvent(event)
     elseif ns.db then
-        if event == "BAG_UPDATE_COOLDOWN" then
+        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+            if ns.Plain(arg) == "player" then ns.ConfirmSpellUse(ns.Plain(spellID)) end
+        elseif event == "BAG_UPDATE_COOLDOWN" then
             ns.UpdateButtonDetails()
         elseif event == "GET_ITEM_INFO_RECEIVED" then
             if ns.waitingItems[arg] then
                 ns.waitingItems[arg] = nil
-                if success then ns.QueueRefresh() end
+                if detail then ns.QueueRefresh() end
             end
         elseif event ~= "PLAYER_REGEN_ENABLED" or ns.pendingRefresh then
+            if event == "BAG_UPDATE_DELAYED" then ns.ConfirmConsumedItems() end
             ns.QueueRefresh()
         end
     end

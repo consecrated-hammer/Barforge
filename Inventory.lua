@@ -84,6 +84,13 @@ function ns.ItemCount(id)
     return itemCount and ns.Plain(itemCount(id))
 end
 
+function ns.EntrySpell(entry)
+    if entry.kind == "spell" then return entry.id end
+    if not itemSpell then return end
+    local _, spellID = itemSpell(entry.id)
+    return ns.Plain(spellID)
+end
+
 function ns.ItemCooldown(id)
     if not itemCooldown then return end
     local start, duration, enabled = itemCooldown(id)

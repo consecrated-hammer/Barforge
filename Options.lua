@@ -156,8 +156,7 @@ addBarPage("Starter Bars", "Position and configure the five starter bars.", 1, 5
 addBarPage("More Bars", "Enable additional presets and choose when they show.", 6, 10, "Interface\\Icons\\Ability_Mount_RidingHorse")
 addBarPage("Custom Bars", "Make bars with your own items, spells, and toys.", 11, 14, "Interface\\Icons\\INV_Misc_Bag_10")
 
-HC.Settings:NewPage({ name = "Categories", description = "Choose which preset bar holds each category.", columns = 1,
-    icon = "Interface\\Icons\\INV_Misc_Key_03" }, function(panel, y)
+local function buildPlacement(panel, y)
     local values, labels = { 0 }, { "Off" }
     for i = 1, ns.presetCount do
         values[#values + 1], labels[#labels + 1] = i, ns.barNames[i]
@@ -172,7 +171,27 @@ HC.Settings:NewPage({ name = "Categories", description = "Choose which preset ba
             end)
     end
     return y
-end)
+end
+
+local function buildPrimaryChoices(panel, y)
+    local values = { "PRIORITY", "LAST", "SHUFFLE" }
+    local labels = { "Default priority", "Remember last used", "Shuffle on use" }
+    _, y = UI.Header(panel, "Primary choice", y)
+    for _, category in ipairs(ns.categories) do
+        local key = category.key
+        _, y = UI.Dropdown(panel, category.label, "Remember the last confirmed use, or pick a different choice after each use. Changes wait until combat ends.", y,
+            values, labels, function() return ns.db.primaryModes[key] or "PRIORITY" end, function(value)
+                if value ~= ns.db.primaryModes[key] then ns.db.primaryHistory[key] = nil end
+                ns.db.primaryModes[key] = value
+                ns.Refresh()
+            end)
+    end
+    return y
+end
+
+HC.Settings:NewPage({ name = "Categories", description = "Place categories and choose what each button shows first.", columns = 1,
+    icon = "Interface\\Icons\\INV_Misc_Key_03",
+    tabs = { { name = "Placement", build = buildPlacement }, { name = "Primary choice", build = buildPrimaryChoices } } })
 
 HC.spec.visibility = function(panel, y)
     _, y = UI.Header(panel, "All bars", y)

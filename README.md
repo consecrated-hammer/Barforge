@@ -18,6 +18,9 @@ your bags.
 
 - **More Bars** enables the Mounts, Toys, Quests, First Aid, and Utility presets.
   **Categories** moves an entire category to another preset bar or turns it off.
+  Open its **Primary choice** tab to keep the default priority, remember the
+  last confirmed Sundry use, or shuffle to a different available choice after
+  using one. A category button changes after combat if it was used in combat.
 - **Custom Bars** has four slots. Name a bar, drop bag items into its entry
   field, or enter an ID as `item:123`, `spell:123`, or `toy:123` and click
   **Add entry**. A custom bar holds up to 12 buttons.

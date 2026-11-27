@@ -7,13 +7,14 @@ local function equal(actual, expected, label)
 end
 
 local function run(forever)
-    wow.Install({ Sundry = { Version = "0.1.0-dev1" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev2" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = nil
     UIParent:SetSize(1280, 800)
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
     local combat = false
+    GetTime = function() return 100 end
     InCombatLockdown = function() return combat end
     local catalog = {
         [10] = { "Minor Potion", 5, 0, 1 },
@@ -41,7 +42,7 @@ local function run(forever)
             if not entry or (id == 17 and not ready) then return end
             return entry[1], nil, nil, entry[2], nil, nil, nil, nil, nil, 134400, nil, entry[3], entry[4]
         end,
-        GetItemSpell = function(id) if id ~= 16 then return "Use" end end,
+        GetItemSpell = function(id) if id ~= 16 then return "Use", id + 1000 end end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
         return id == 13 and { lines = { { leftText = "You will become Well Fed for 20 min." } } }
@@ -87,7 +88,7 @@ local function run(forever)
     local function event(name, ...) loader.scripts.OnEvent(loader, name, ...) end
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev1 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev2 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -123,6 +124,31 @@ local function run(forever)
     combat = false
     event("PLAYER_REGEN_ENABLED")
     equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "queued action assigned after combat")
+
+    ns.db.primaryModes.potions = "LAST"
+    local alternative = potions.flyouts.potions.buttons[2]
+    equal(alternative:GetAttribute("item1"), "item:10", "lower priority remains in the flyout")
+    alternative.scripts.PreClick(alternative, "LeftButton")
+    event("UNIT_SPELLCAST_SUCCEEDED", "party1", "cast", 1010)
+    equal(ns.db.primaryHistory.potions, nil, "another player's cast does not confirm")
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "click alone does not promote an item")
+    event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1010)
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:10", "successful use promotes the alternate")
+    event("BAG_UPDATE_DELAYED")
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:10", "later bag updates retain it")
+
+    ns.db.primaryModes.potions = "SHUFFLE"
+    combat = true
+    local primary = potions.buttons[1]
+    primary.scripts.PreClick(primary, "LeftButton")
+    event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1010)
+    equal(primary:GetAttribute("item1"), "item:10", "shuffle defers reassigning while in combat")
+    combat = false
+    event("PLAYER_REGEN_ENABLED")
+    assert(primary:GetAttribute("item1") ~= "item:10", "shuffle chooses another available item")
+    ns.db.primaryModes.potions = nil
+    ns.Refresh()
+    equal(primary:GetAttribute("item1"), "item:17", "default priority remains available")
 
     settings:Select("Custom Bars", "Custom 1")
     local input

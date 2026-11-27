@@ -94,6 +94,9 @@ local function createButton(parent, owner)
     button.marker:SetPoint("TOPRIGHT", -2, -1)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
+    button:HookScript("PreClick", function(self, key)
+        if key == "LeftButton" and self.entry then ns.BeginUse(self.category, self.entry) end
+    end)
     button:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
@@ -119,8 +122,8 @@ local function updateDetails(button)
     end
 end
 
-local function setEntry(button, entry, size)
-    button.entry = entry
+local function setEntry(button, entry, size, category)
+    button.entry, button.category = entry, category
     button:SetSize(size, size)
     local kind = entry and (entry.kind or "item")
     button:SetAttribute("type1", kind)
@@ -223,7 +226,7 @@ local function placeFlyout(frame, button, side, size, entries, oldOpen)
             option = createButton(panel)
             panel.buttons[i] = option
         end
-        setEntry(option, i <= limit and entries[i + 1] or nil, size)
+        setEntry(option, i <= limit and entries[i + 1] or nil, size, key)
         option:ClearAllPoints()
         local shift = (i - 1) * (size + GAP) * (reverse and -1 or 1)
         option:SetPoint(edge, panel, edge, sideways and shift or 0, sideways and 0 or shift)
@@ -279,7 +282,7 @@ local function renderBar(index, config, groups)
             button = createButton(frame, frame)
             frame.buttons[i] = button
         end
-        setEntry(button, group and group.entries[1] or nil, size)
+        setEntry(button, group and group.entries[1] or nil, size, group and group.key)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", frame, "TOPLEFT",
             horizontal and (i - 1) * step or 0, horizontal and 0 or -(i - 1) * step)
@@ -319,10 +322,14 @@ function ns.Refresh()
     for i = 1, ns.maxBars do byBar[i] = {} end
     if ns.db.enabled then
         local inventory = ns.ScanInventory()
+        ns.currentInventory = inventory
         for _, category in ipairs(ns.categories) do
             local groups = byBar[ns.db.routes[category.key]]
             local list = inventory[category.key]
-            if groups and #list > 0 then groups[#groups + 1] = { key = category.key, entries = list } end
+            if groups and #list > 0 then
+                ns.PrioritizeChoice(category.key, list)
+                groups[#groups + 1] = { key = category.key, entries = list }
+            end
         end
         for i = ns.presetCount + 1, ns.maxBars do
             for _, stored in ipairs(ns.db.bars[i].entries) do

@@ -14,3 +14,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Automatic categories and right-click alternatives, plus custom bars for
   items, spells, and toys.
 - Shared and per-character profiles with per-bar visibility rules.
+- Per-category Remember last used and Shuffle on use options.
