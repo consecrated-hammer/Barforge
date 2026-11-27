@@ -291,6 +291,22 @@ function ns.HideDragPreview()
     if preview then preview:Hide() end
 end
 
+local function updateBarAlpha(frame, fade)
+    if frame.grip.moving then
+        frame:SetAlpha(0)
+        return
+    end
+    local alpha = 1
+    if fade then
+        local open = frame:GetAttribute("sundryOpen")
+        local flyout = open and frame.flyouts[open]
+        if not (frame:IsMouseOver() or (flyout and flyout:IsShown() and flyout:IsMouseOver())) then
+            alpha = 0.18
+        end
+    end
+    frame:SetAlpha(alpha)
+end
+
 local function createBar(index)
     local frame = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
     frame:Hide()
@@ -333,6 +349,7 @@ local function createBar(index)
         self.moving = nil
         self:SetScript("OnUpdate", nil)
         ns.HideDragPreview()
+        updateBarAlpha(frame, ns.db.bars[index].mouseover)
     end
     grip:SetScript("OnDragStart", function(self)
         if ns.InCombat() then return end
@@ -340,6 +357,7 @@ local function createBar(index)
         ns.placing = index
         ns.PaintGrip(self)
         self:StartMoving()
+        updateBarAlpha(frame, ns.db.bars[index].mouseover)
         frame.ghost:Hide()
         self:SetScript("OnUpdate", followDrag)
         followDrag()
@@ -373,10 +391,7 @@ local function createBar(index)
         self.elapsed = (self.elapsed or 0) + elapsed
         if self.elapsed < 0.08 then return end
         self.elapsed = 0
-        local hover = frame:IsMouseOver()
-        local open = frame:GetAttribute("sundryOpen")
-        local flyout = open and frame.flyouts[open]
-        frame:SetAlpha((hover or (flyout and flyout:IsShown() and flyout:IsMouseOver())) and 1 or 0.18)
+        updateBarAlpha(frame, true)
     end)
     probe:Hide()
     frame.probe = probe
@@ -519,7 +534,7 @@ local function renderBar(index, config, groups)
         else frame:SetShown(driver ~= "hide") end
     end
     frame.probe:SetShown(config.mouseover)
-    frame:SetAlpha(config.mouseover and 0.18 or 1)
+    updateBarAlpha(frame, config.mouseover)
 end
 
 function ns.UpdateButtonDetails()

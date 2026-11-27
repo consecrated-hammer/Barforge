@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev3" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev4" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -119,7 +119,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev3 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev4 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     if saved then
         local db = ns.db
@@ -323,6 +323,7 @@ local function run(forever, saved)
     equal(ns.selectedBar, 1, "finishing a drag does not count as a click")
 
     -- The drag preview follows the handle and matches where the bar lands.
+    ns.SetLocked(false)
     ns.db.routes.drink = 4
     ns.Refresh()
     local food = ns.frames[4]
@@ -335,6 +336,13 @@ local function run(forever, saved)
     equal(view:IsShown(), true, "dragging shows a preview")
     equal(view:IsMouseEnabled(), false, "the preview never takes the mouse")
     equal(food.ghost:IsShown(), false, "the footprint gives way to the preview")
+    equal(food:GetAlpha(), 0, "only the preview draws the dragged bar")
+    equal(ns.frames[2]:GetAlpha(), 1, "other bars remain visible")
+    ns.db.bars[4].mouseover = true
+    food.IsMouseOver = function() return true end
+    ns.Refresh()
+    food.probe.scripts.OnUpdate(food.probe, 0.1)
+    equal(food:GetAlpha(), 0, "refresh and mouseover fade cannot reveal the old bar")
     equal(#view.icons, 2, "preview has a slot per button")
     equal(view.icons[1].texture, food.buttons[1].icon.texture, "preview shows the bar's icons")
     foodGrip.GetLeft = function() return 1270 end
@@ -347,6 +355,11 @@ local function run(forever, saved)
     combat = false
     foodGrip.scripts.OnDragStop(foodGrip)
     equal(view:IsShown(), false, "dropping hides the preview")
+    equal(food:GetAlpha(), 1, "dropping restores the bar's hovered alpha")
+    food.IsMouseOver = nil
+    food.probe.scripts.OnUpdate(food.probe, 0.1)
+    equal(food:GetAlpha(), 0.18, "the bar still fades when the pointer leaves")
+    ns.db.bars[4].mouseover = false
     local _, _, _, barX, barY = food:GetPoint()
     equal(barX, previewX, "the bar lands where the preview showed")
     equal(barY, previewY, "the bar lands where the preview showed")
@@ -363,6 +376,11 @@ local function run(forever, saved)
     local _, _, _, bx, by = food:GetPoint()
     equal(bx, vx, "vertical bar lands on its preview")
     equal(by, vy, "vertical bar lands on its preview")
+    foodGrip.scripts.OnDragStart(foodGrip)
+    ns.SetLocked(true)
+    equal(food:GetAlpha(), 1, "locking during a drag restores the bar")
+    equal(view:IsShown(), false, "locking during a drag hides the preview")
+    ns.SetLocked(false)
     ns.db.bars[4].direction = "HORIZONTAL"
     ns.db.routes.drink = 15
     ns.ResetPosition(4)
