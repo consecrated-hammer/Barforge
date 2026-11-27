@@ -2,23 +2,41 @@ local addonName, ns = ...
 local HC = ns.HammerCore
 local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
-ns.presetCount = 10
-ns.maxBars = 14
+-- Bar slots are saved by number, so a new bar takes the next free number and
+-- existing slots never move. Drink arrived after dev2 as slot 15.
+ns.DRINK_BAR = 15
+ns.maxBars = 15
 ns.barNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
     "Mounts", "Toys", "Quests", "First Aid", "Utility",
-    "Custom 1", "Custom 2", "Custom 3", "Custom 4",
+    "Custom 1", "Custom 2", "Custom 3", "Custom 4", "Drink",
 }
+ns.starterBars = { 1, 2, 3, 4, ns.DRINK_BAR, 5 }
+ns.moreBars = { 6, 7, 8, 9, 10 }
+ns.customBars = { 11, 12, 13, 14 }
+ns.presetBars, ns.barOrder = {}, {}
+for _, list in ipairs({ ns.starterBars, ns.moreBars }) do
+    for _, index in ipairs(list) do ns.presetBars[#ns.presetBars + 1] = index end
+end
+for _, list in ipairs({ ns.presetBars, ns.customBars }) do
+    for _, index in ipairs(list) do ns.barOrder[#ns.barOrder + 1] = index end
+end
+local kindOf = {}
+for _, index in ipairs(ns.starterBars) do kindOf[index] = "starter" end
+for _, index in ipairs(ns.moreBars) do kindOf[index] = "preset" end
+for _, index in ipairs(ns.customBars) do kindOf[index] = "custom" end
+
+local function barDefaults(i)
+    return {
+        enabled = kindOf[i] == "starter", size = 36, direction = "HORIZONTAL", flyout = "AUTO",
+        match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
+        vehicle = true, petBattle = true, mouseover = false, entries = {},
+    }
+end
 
 local function defaults()
-    local db = { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = {}, routes = {}, primaryModes = {}, primaryHistory = {} }
-    for i = 1, ns.maxBars do
-        db.bars[i] = {
-            enabled = i <= 5, size = 36, direction = "HORIZONTAL", flyout = "AUTO",
-            match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
-            vehicle = true, petBattle = true, mouseover = false, entries = {},
-        }
-    end
+    local db = { enabled = true, locked = true, tooltips = true, hoverFlyouts = true, alternatives = 4, bars = {}, routes = {}, primaryModes = {}, primaryHistory = {} }
+    for i = 1, ns.maxBars do db.bars[i] = barDefaults(i) end
     for _, category in ipairs(ns.categories) do db.routes[category.key] = category.bar end
     return db
 end
@@ -47,6 +65,62 @@ end
 
 function ns.SetLocked(locked)
     ns.db.locked = locked
+    if locked then ns.placing = nil end
+    ns.Refresh()
+end
+
+-- Starter presets start on, the other presets start off, and custom bars
+-- hold the player's own entries.
+function ns.BarKind(index)
+    return kindOf[index] or "custom"
+end
+
+function ns.BarLabel(index)
+    return ns.db.bars[index].label or ns.barNames[index]
+end
+
+-- A custom slot counts as used once it is on, named, or holds an entry.
+function ns.CustomInUse(index)
+    local bar = ns.db.bars[index]
+    return bar.enabled or bar.label ~= nil or #bar.entries > 0
+end
+
+function ns.NewCustomBar()
+    for _, i in ipairs(ns.customBars) do
+        if not ns.CustomInUse(i) then
+            ns.db.bars[i].enabled = true
+            ns.Refresh()
+            return i
+        end
+    end
+end
+
+function ns.DeleteCustomBar(index)
+    if ns.BarKind(index) ~= "custom" then return end
+    ns.db.bars[index] = barDefaults(index)
+    ns.Refresh()
+end
+
+-- The categories routed to a preset bar, in category order.
+function ns.BarCategories(index)
+    local list = {}
+    for _, category in ipairs(ns.categories) do
+        if ns.db.routes[category.key] == index then list[#list + 1] = category end
+    end
+    return list
+end
+
+-- Unlocks the handles and marks one bar as the one being placed.
+function ns.PlaceBar(index)
+    ns.placing = index
+    ns.db.bars[index].enabled = true
+    ns.SetLocked(false)
+end
+
+function ns.NudgeBar(index, dx, dy)
+    local bar = ns.db.bars[index]
+    local x, y = ns.BarPosition(index)
+    bar.x, bar.y = math.floor(x + dx + 0.5), math.floor(y + dy + 0.5)
     ns.Refresh()
 end
 
@@ -85,7 +159,7 @@ HC:Init({
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "routes", "enabled", "locked", "tooltips", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "routes", "enabled", "locked", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()

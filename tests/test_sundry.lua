@@ -6,10 +6,29 @@ local function equal(actual, expected, label)
     end
 end
 
-local function run(forever)
-    wow.Install({ Sundry = { Version = "0.1.0-dev2" } })
+-- A dev2 save: 14 bar slots, food and drink sharing Food, a moved bar and a
+-- custom bar with entries. Drink (slot 15) didn't exist yet.
+local function dev2Save()
+    local bars = {}
+    for i = 1, 14 do
+        bars[i] = { enabled = i <= 5, size = 36, direction = "HORIZONTAL", flyout = "AUTO",
+            match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
+            vehicle = true, petBattle = true, mouseover = false, entries = {} }
+    end
+    bars[2].x, bars[2].y = 321, -45
+    bars[3].direction = "VERTICAL"
+    bars[12].enabled, bars[12].label = true, "Mine"
+    bars[12].entries = { { kind = "spell", id = 123 }, { kind = "item", id = 14 } }
+    return { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = bars,
+        routes = { potions = 1, stones = 1, flasks = 7, hearth = 3, food = 4, buffFood = 5, mounts = 6,
+            toys = 7, quest = 8, bandages = 9, scrolls = 10, enhancements = 10, utility = 0 },
+        primaryModes = { potions = "LAST" }, primaryHistory = {} }
+end
+
+local function run(forever, saved)
+    wow.Install({ Sundry = { Version = "0.1.0-dev3" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
-    SundryDB = nil
+    SundryDB = saved
     UIParent:SetSize(1280, 800)
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
@@ -26,9 +45,12 @@ local function run(forever)
         [15] = { "Quest Horn", 1, 12, 0 },
         [16] = { "Inert Quest Letter", 1, 12, 0 },
         [17] = { "Uncached Potion", 60, 0, 1 },
+        [18] = { "Morning Glory Dew", 5, 0, 5 },
+        [19] = { "Conjured Mana Strudel", 1, 0, 5 },
+        [20] = { "Ice Cold Milk", 3, 0, 5 },
     }
     local ready = false
-    local bag = { {11, 2}, {10, 3}, {11, 4}, {12, 2}, {13, 7}, {14, 1}, {6948, 1}, {15, 1}, {16, 1}, {17, 1} }
+    local bag = { {11, 2}, {10, 3}, {11, 4}, {12, 2}, {13, 7}, {14, 1}, {6948, 1}, {15, 1}, {16, 1}, {17, 1}, {18, 4}, {19, 2}, {20, 5} }
     C_Container = {
         GetContainerNumSlots = function(n) return n == 0 and #bag or 0 end,
         GetContainerItemInfo = function(_, slot)
@@ -42,10 +64,16 @@ local function run(forever)
             if not entry or (id == 17 and not ready) then return end
             return entry[1], nil, nil, entry[2], nil, nil, nil, nil, nil, 134400, nil, entry[3], entry[4]
         end,
-        GetItemSpell = function(id) if id ~= 16 then return "Use", id + 1000 end end,
+        GetItemSpell = function(id)
+            if id == 20 then return "Drink", 1020 end
+            if id ~= 16 then return "Use", id + 1000 end
+        end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
-        return id == 13 and { lines = { { leftText = "You will become Well Fed for 20 min." } } }
+        if id == 13 then return { lines = { { leftText = "Use: Restores 500 health. You will become Well Fed for 20 min." } } } end
+        if id == 18 then return { lines = { { leftText = "Use: Restores 4200 mana over 18 sec. Must remain seated while drinking." } } } end
+        if id == 21 then return { lines = { { leftText = "Use: Restores health and mana while drinking." } } } end
+        if id == 19 then return { lines = { { leftText = "Use: Restores 7000 health and 7000 mana over 20 sec. Must remain seated while eating." } } } end
     end }
     C_ToyBox, C_MountJournal, PlayerHasToy = nil, nil, nil
     if not forever then
@@ -68,9 +96,11 @@ local function run(forever)
         equal(state, "visibility", "driver controls visibility")
         frame:SetShown(rule ~= "hide")
     end
-    SecureHandlerWrapScript = function(button, _, owner, body)
+    SecureHandlerWrapScript = function(button, script, owner, body)
         local handler = assert(loadstring("return function(self, control, button)\n" .. body .. "\nend"))()
-        button.secureClick = function(_, key) handler(button, owner, key) end
+        button.secure = button.secure or {}
+        button.secure[script] = function(_, key) handler(button, owner, key) end
+        if script == "OnClick" then button.secureClick = button.secure.OnClick end
     end
     SecureHandlerSetFrameRef = function(frame, key, ref)
         frame.refs = frame.refs or {}
@@ -88,14 +118,42 @@ local function run(forever)
     local function event(name, ...) loader.scripts.OnEvent(loader, name, ...) end
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev2 loaded - type /sundry for settings, /sundry help for commands",
+    equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev3 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
+    if saved then
+        local db = ns.db
+        equal(#db.bars, 15, "dev2 save gains the Drink slot")
+        equal(db.bars[2].x, 321, "dev2 bar position kept")
+        equal(db.bars[2].y, -45, "dev2 bar position kept")
+        equal(db.bars[3].direction, "VERTICAL", "dev2 layout kept")
+        equal(db.routes.flasks, 7, "dev2 route kept")
+        equal(db.primaryModes.potions, "LAST", "dev2 first choice kept")
+        equal(db.bars[12].label, "Mine", "dev2 custom name kept in its slot")
+        equal(#db.bars[12].entries, 2, "dev2 custom entries kept in their slot")
+        equal(ns.frames[12].buttons[1]:GetAttribute("spell1"), 123, "dev2 custom bar still works")
+        equal(db.bars[15].enabled, true, "Drink starts on for a dev2 save")
+        equal(db.routes.drink, 15, "Drink routes to its own bar")
+        equal(db.bars[15].x, nil, "Drink starts at its own spot")
+        equal(ns.frames[15].buttons[1]:GetAttribute("item1"), "item:18", "dev2 drinks move to the Drink bar")
+        equal(ns.frames[4].buttons[1]:GetAttribute("item1"), "item:12", "dev2 food stays on Food")
+        SlashCmdList.SUNDRY("")
+        equal(next(ns.HammerCore.Settings.errors), nil, "settings build for a dev2 save")
+        return
+    end
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
     equal(settings:IsShown(), true, "slash command opens settings")
     equal(next(settings.errors), nil, "every page and tab builds")
-    local matches = settings:Search("Match conditions", 40)
-    assert(#matches >= 14, "every bar has searchable visibility settings")
+    assert(#settings:Search("Show when", 40) >= 1, "bar visibility rules are searchable")
+    assert(#settings:Search("New custom bar", 40) >= 1, "making a custom bar is searchable")
+    equal(#settings:Search("Pick something you own", 40), 0, "custom-only rows hide while a preset is picked")
+    equal(#settings.pages["Edit bar"].tabs, 3, "editor has contents, layout and visibility tabs")
+    settings:Select("Bars")
+    equal(wow.Visible(ns.barRows[1]), true, "starter bar row is listed")
+    equal(wow.Visible(ns.barRows[6]), true, "optional preset row is listed")
+    equal(wow.Visible(ns.barRows[15]), true, "Drink is listed with the starter bars")
+    equal(wow.Visible(ns.barRows[11]), false, "unused custom slots stay out of the list")
 
     local potions = ns.frames[1]
     equal(potions.buttons[1]:GetAttribute("item1"), "item:11", "higher level potion selected")
@@ -104,6 +162,14 @@ local function run(forever)
     equal(ns.frames[3].buttons[1]:GetAttribute("item1"), "item:6948", "bag hearthstone is first")
     equal(ns.frames[4].buttons[1]:GetAttribute("item1"), "item:12", "ordinary food")
     equal(ns.frames[5].buttons[1]:GetAttribute("item1"), "item:13", "Well Fed food")
+    equal(ns.frames[15].buttons[1]:GetAttribute("item1"), "item:18", "mana-only drink gets the Drink bar")
+    equal(ns.frames[15].flyouts.drink.buttons[1]:GetAttribute("item1"), "item:20", "drink found by its use spell")
+    equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:19", "food that also restores mana stays Food")
+    equal(#ns.frames[4].flyouts.food.buttons, 1, "drinks are not offered as food")
+    equal(ns.BarKind(15), "starter", "Drink is a starter bar")
+    local _, _, _, drinkX, drinkY = ns.frames[15]:GetPoint()
+    local _, _, _, foodX, foodY = ns.frames[4]:GetPoint()
+    assert(drinkX ~= foodX or drinkY ~= foodY, "Drink has its own position")
     equal(ns.frames[8], nil, "optional preset starts disabled")
     local _, _, _, potionX = potions:GetPoint()
     local _, _, _, flaskX = ns.frames[2]:GetPoint()
@@ -117,6 +183,29 @@ local function run(forever)
     equal(flyout.buttons[1]:GetAttribute("item1"), "item:10", "alternate has its own secure action")
     potions.buttons[1]:secureClick("RightButton")
     equal(flyout:IsShown(), false, "secure right-click closes flyout")
+
+    -- Hover runs in the restricted environment, so it works in combat too.
+    flyout.RegisterAutoHide = function(self, delay) self.autoHide = delay end
+    flyout.UnregisterAutoHide = function(self) self.autoHide = nil end
+    flyout.AddToAutoHide = function(self, other) self.autoHideWith = other end
+    potions.buttons[1].secure.OnEnter(potions.buttons[1])
+    equal(flyout:IsShown(), true, "hover opens the flyout in combat")
+    equal(flyout.autoHide, ns.FLYOUT_GRACE, "hover flyout closes after a short delay")
+    equal(flyout.autoHideWith, potions.buttons[1], "the primary button keeps the flyout open")
+    flyout:Hide()
+    potions.buttons[1]:secureClick("RightButton")
+    equal(flyout:IsShown(), true, "right-click after an autohide opens rather than closes")
+    equal(flyout.autoHide, nil, "right-click pins the flyout")
+    potions.buttons[1].secure.OnEnter(potions.buttons[1])
+    equal(flyout.autoHide, nil, "hovering a pinned flyout keeps it pinned")
+    potions.buttons[1]:secureClick("RightButton")
+    equal(flyout:IsShown(), false, "right-click closes a pinned flyout")
+    potions:SetAttribute("sundryHover", false)
+    potions.buttons[1].secure.OnEnter(potions.buttons[1])
+    equal(flyout:IsShown(), false, "hover can be turned off")
+    potions:SetAttribute("sundryHover", true)
+    equal(ns.frames[2].buttons[1]:GetAttribute("sundryFlyout"), nil, "a single choice has no flyout")
+    ns.frames[2].buttons[1].secure.OnEnter(ns.frames[2].buttons[1])
     ready = true
     event("GET_ITEM_INFO_RECEIVED", 17, true)
     equal(potions.buttons[1]:GetAttribute("item1"), "item:11", "combat keeps previous action")
@@ -150,26 +239,158 @@ local function run(forever)
     ns.Refresh()
     equal(primary:GetAttribute("item1"), "item:17", "default priority remains available")
 
-    settings:Select("Custom Bars", "Custom 1")
-    local input
-    for _, frame in ipairs(wow.frames) do
-        if frame.kind == "EditBox" and frame.scripts.OnReceiveDrag and wow.Visible(frame) then input = frame end
+    local function pick(row, label)
+        local select
+        for _, frame in ipairs(wow.frames) do
+            if frame.parent == row and rawget(frame, "chevron") then select = frame end
+        end
+        assert(select, "row has a select")
+        wow.Click(select)
+        for _, frame in ipairs(wow.frames) do
+            local text = rawget(frame, "label")
+            if type(text) == "table" and text.text == label and frame.shown then return wow.Click(frame) end
+        end
+        error("no menu choice " .. label)
     end
-    assert(input, "custom entry field exists")
-    input:SetText("spell:123")
-    local add
-    for _, frame in ipairs(wow.frames) do
-        if frame:GetText() == "Add entry" and wow.Visible(frame) then add = frame end
-    end
-    assert(add, "add entry button exists")
-    wow.Click(add)
+    ns.OpenBar(1, "Contents")
+    equal(wow.Visible(ns.editCategoryRows.potions), true, "editor lists the bar's categories")
+    equal(wow.Visible(ns.editCategoryRows.flasks), false, "other bars' categories stay out")
+    pick(settings.pages["Edit bar"].bodies.Contents.hcRows["Add a category"], "Flasks and elixirs (on Flasks)")
+    equal(ns.db.routes.flasks, 1, "add a category moves it onto the bar")
+    equal(wow.Visible(ns.editCategoryRows.flasks), true, "moved category appears in the editor")
+    equal(potions.buttons[2]:GetAttribute("item1"), "item:14", "moved category gets a secure button")
+    ns.db.routes.flasks = 2
+    ns.Refresh()
+
+    settings:Select("Bars")
+    wow.Click(ns.barsActions.newButton)
+    equal(ns.selectedBar, 11, "new custom bar takes the first free slot")
+    equal(ns.db.bars[11].enabled, true, "new custom bar is on")
+    equal(settings.selected, "Edit bar", "new custom bar opens the editor")
+    equal(settings.pages["Edit bar"].selectedTab, "Contents", "editor opens on contents")
+    equal(wow.Visible(ns.dropZone), true, "custom bar shows the drop zone")
+    assert(#settings:Search("Pick something you own", 40) >= 1, "owned picker is searchable for a custom bar")
+    equal(wow.Visible(ns.entryRows[1]), false, "empty bar has no entry rows")
+    settings:Select("Bars")
+    equal(wow.Visible(ns.barRows[11]), true, "new custom bar is listed")
+    settings:Select("Edit bar", "Contents")
+    ns.entryInput:SetText("spell:123")
+    wow.Click(ns.entryAdd)
     local custom = ns.frames[11]
     equal(custom.buttons[1]:GetAttribute("spell1"), 123, "custom spell is assigned")
     GetCursorInfo = function() return "item", 14 end
-    input.scripts.OnReceiveDrag(input)
+    ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
     equal(custom.buttons[2]:GetAttribute("item1"), "item:14", "dragged item gets a secure button")
-    input.scripts.OnReceiveDrag(input)
+    ns.dropZone.scripts.OnClick(ns.dropZone)
     equal(#ns.db.bars[11].entries, 2, "duplicates are rejected")
+    GetCursorInfo = function() end
+    ns.entryInput:SetText("|cffffffff|Hitem:12:0:0|h[Cheese]|h|r")
+    ns.entryInput.scripts.OnEnterPressed(ns.entryInput)
+    equal(custom.buttons[3]:GetAttribute("item1"), "item:12", "pasted link adds an item")
+    equal(wow.Visible(ns.entryRows[3]), true, "each entry gets a row")
+    wow.Click(ns.entryRows[3].up)
+    equal(custom.buttons[2]:GetAttribute("item1"), "item:12", "earlier moves a button up the bar")
+    wow.Click(ns.entryRows[1].remove)
+    equal(#ns.db.bars[11].entries, 2, "remove takes the entry off")
+    equal(custom.buttons[1]:GetAttribute("item1"), "item:12", "remaining entries keep their order")
+    equal(ns.ParseEntry("nonsense:5"), nil, "unknown kinds are rejected")
+    equal(select(2, ns.ParseEntry("6948")), 6948, "a bare number is an item")
+    equal(ns.ParseEntry("item:99"), forever and "item" or "toy", "a learned toy is used from the Toy Box")
+    equal(ns.BarSummary(11), "2 entries of 12", "custom summary counts entries")
+    assert(ns.BarSummary(1):find("Potions, Healthstones", 1, true), "preset summary lists its categories")
+
+    combat = true
+    ns.AddEntry(11, "item", 10)
+    equal(custom.buttons[3] and custom.buttons[3]:IsShown() and custom.buttons[3]:GetAttribute("item1") == "item:10", false,
+        "combat edits do not touch secure buttons")
+    combat = false
+    event("PLAYER_REGEN_ENABLED")
+    equal(custom.buttons[3]:GetAttribute("item1"), "item:10", "combat edit applies after combat")
+
+    ns.DeleteCustomBar(11)
+    equal(ns.CustomInUse(11), false, "deleting frees the custom slot")
+    equal(#ns.db.bars[11].entries, 0, "deleting clears entries")
+    equal(custom:IsShown(), false, "deleted bar hides")
+
+    local grip = ns.frames[2].grip
+    grip.scripts.OnMouseDown(grip)
+    grip.scripts.OnClick(grip)
+    equal(ns.selectedBar, 2, "clicking a handle picks its bar")
+    equal(settings.selected, "Edit bar", "clicking a handle opens the editor")
+    ns.SelectBar(1)
+    grip.dragged = true
+    grip.scripts.OnClick(grip)
+    equal(ns.selectedBar, 1, "finishing a drag does not count as a click")
+
+    -- The drag preview follows the handle and matches where the bar lands.
+    ns.db.routes.drink = 4
+    ns.Refresh()
+    local food = ns.frames[4]
+    equal(food.used, 2, "food and drink share a bar for the preview check")
+    local foodGrip = food.grip
+    foodGrip.GetLeft, foodGrip.GetBottom = function() return 900 end, function() return 300 end
+    UIParent.GetCenter = function() return 640, 400 end
+    foodGrip.scripts.OnDragStart(foodGrip)
+    local view = ns.dragPreview
+    equal(view:IsShown(), true, "dragging shows a preview")
+    equal(view:IsMouseEnabled(), false, "the preview never takes the mouse")
+    equal(food.ghost:IsShown(), false, "the footprint gives way to the preview")
+    equal(#view.icons, 2, "preview has a slot per button")
+    equal(view.icons[1].texture, food.buttons[1].icon.texture, "preview shows the bar's icons")
+    foodGrip.GetLeft = function() return 1270 end
+    foodGrip.scripts.OnUpdate(foodGrip, 0.02)
+    local _, _, _, previewX, previewY = view:GetPoint()
+    equal(previewX, 640 - 112, "the preview clamps to the screen edge")
+    combat = true
+    foodGrip.scripts.OnUpdate(foodGrip, 0.02)
+    equal(view:IsShown(), true, "the preview keeps following in combat")
+    combat = false
+    foodGrip.scripts.OnDragStop(foodGrip)
+    equal(view:IsShown(), false, "dropping hides the preview")
+    local _, _, _, barX, barY = food:GetPoint()
+    equal(barX, previewX, "the bar lands where the preview showed")
+    equal(barY, previewY, "the bar lands where the preview showed")
+    ns.db.bars[4].direction = "VERTICAL"
+    ns.Refresh()
+    foodGrip.GetLeft, foodGrip.GetBottom = function() return 100 end, function() return 700 end
+    foodGrip.scripts.OnDragStart(foodGrip)
+    local _, _, _, vx, vy = view:GetPoint()
+    equal(view:GetWidth(), 36, "a vertical preview is one button wide")
+    equal(view:GetHeight(), food.used * 40 - 4, "a vertical preview is as tall as the bar")
+    equal(view.icons[2]:GetPoint(), "TOPLEFT", "vertical preview stacks icons")
+    equal(select(5, view.icons[2]:GetPoint()), -41, "the second icon sits one button down")
+    foodGrip.scripts.OnDragStop(foodGrip)
+    local _, _, _, bx, by = food:GetPoint()
+    equal(bx, vx, "vertical bar lands on its preview")
+    equal(by, vy, "vertical bar lands on its preview")
+    ns.db.bars[4].direction = "HORIZONTAL"
+    ns.db.routes.drink = 15
+    ns.ResetPosition(4)
+    ns.db.bars[13].enabled = true
+    ns.Refresh()
+    local empty = ns.frames[13].grip
+    empty.scripts.OnDragStart(empty)
+    equal(view.icons[1].texture, 134400, "an empty bar previews one blank slot")
+    equal(view.icons[2]:IsShown(), false, "an empty bar has no extra slots")
+    empty.scripts.OnDragStop(empty)
+    ns.DeleteCustomBar(13)
+    combat = true
+    foodGrip.scripts.OnDragStart(foodGrip)
+    equal(foodGrip.moving, nil, "a handle can't start a drag in combat")
+    combat = false
+    UIParent.GetCenter = nil
+
+    ns.PlaceBar(4)
+    equal(ns.db.locked, false, "placing a bar shows the handles")
+    equal(ns.placing, 4, "placing marks the bar")
+    equal(ns.frames[4].ghost:IsShown(), true, "the bar footprint shows while placing")
+    local beforeX = ns.BarPosition(4)
+    ns.NudgeBar(4, 5, 0)
+    equal(ns.BarPosition(4), beforeX + 5, "nudge moves the bar")
+    ns.ResetPosition(4)
+    ns.SetLocked(true)
+    equal(ns.placing, nil, "locking ends placement")
+    equal(ns.frames[4].ghost:IsShown(), false, "footprint hides when locked")
 
     ns.db.bars[8].enabled = true
     ns.db.bars[8].combat = "OUT"
@@ -179,10 +400,12 @@ local function run(forever)
     equal(quests.buttons[1]:GetAttribute("item1"), "item:15", "quest preset shows usable quest items")
     equal(#quests.buttons, 1, "inert quest item stays out")
     assert(quests.driver:find("[combat] hide; [nomounted] hide; show", 1, true))
+    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when out of combat and you're mounted.", "plain visibility summary")
     equal(quests.driver:find("[petbattle]", 1, true) ~= nil, not forever, "pet battle clause is Retail only")
     ns.db.bars[8].match = "ANY"
     ns.Refresh()
     assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true))
+    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when out of combat or you're mounted.", "any-match summary")
 
     ns.db.bars[6].enabled = true
     ns.db.bars[7].enabled = true
@@ -220,4 +443,6 @@ end
 
 run(false)
 run(true)
+run(false, dev2Save())
+run(true, dev2Save())
 io.write("Sundry Retail and Forever prototype tests passed\n")

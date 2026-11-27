@@ -5,7 +5,8 @@ ns.categories = {
     { key = "stones", label = "Healthstones", bar = 1 },
     { key = "flasks", label = "Flasks and elixirs", bar = 2 },
     { key = "hearth", label = "Hearthstones", bar = 3 },
-    { key = "food", label = "Food and drink", bar = 4 },
+    { key = "food", label = "Food", bar = 4 },
+    { key = "drink", label = "Drink", bar = 15 },
     { key = "buffFood", label = "Buff Food", bar = 5 },
     { key = "mounts", label = "Mounts", bar = 6 },
     { key = "toys", label = "Toys", bar = 7 },
@@ -37,15 +38,38 @@ function ns.Plain(value)
     if not (issecretvalue and issecretvalue(value)) then return value end
 end
 
-local function hasWellFed(id)
-    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return false end
+-- Lower-case item tooltip text, when the client provides it.
+local function tooltipText(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
     local info = C_TooltipInfo.GetItemByID(id)
+    local parts = {}
     for _, line in ipairs(info and info.lines or {}) do
         local left, right = ns.Plain(line.leftText), ns.Plain(line.rightText)
-        if (left and left:lower():find("well fed", 1, true))
-            or (right and right:lower():find("well fed", 1, true)) then return true end
+        if type(left) == "string" then parts[#parts + 1] = left:lower() end
+        if type(right) == "string" then parts[#parts + 1] = right:lower() end
     end
-    return false
+    if #parts == 0 then return nil end
+    return table.concat(parts, "\n")
+end
+
+local function hasWellFed(text)
+    return text ~= nil and text:find("well fed", 1, true) ~= nil
+end
+
+-- Food and drink share one item subclass. A plain drink restores only mana
+-- ("while drinking"); anything that also restores health, like a mage's
+-- conjured food, stays Food. Without tooltip text, the use spell's name
+-- (Drink, Food, Refreshment) decides. Both checks read English text.
+local function isDrink(id, text)
+    if text then
+        local drinking, eating = text:find("drinking", 1, true), text:find("eating", 1, true)
+        local mana, health = text:find("mana", 1, true), text:find("health", 1, true)
+        if eating or health then return false end
+        if drinking or mana then return true end
+    end
+    local getter = C_Item and C_Item.GetItemSpell or GetItemSpell
+    local spell = getter and ns.Plain(getter(id))
+    return type(spell) == "string" and spell:lower() == "drink"
 end
 
 -- Older data can put consumables in the generic subclass, even on modern clients.
@@ -57,9 +81,13 @@ function ns.Classify(id, class, subclass, name, quest)
         name = name:lower()
         if name:find("healthstone", 1, true) then return "stones" end
         local category = bySubclass[subclass]
-        if category == "food" then return hasWellFed(id) and "buffFood" or "food" end
+        local text = (category == "food" or not category) and tooltipText(id) or nil
+        if category == "food" then
+            if hasWellFed(text) then return "buffFood" end
+            return isDrink(id, text) and "drink" or "food"
+        end
         if category then return category end
-        if hasWellFed(id) then return "buffFood" end
+        if hasWellFed(text) then return "buffFood" end
         if name:find("bandage", 1, true) then return "bandages" end
         if name:find("poison", 1, true) or name:find("whetstone", 1, true)
             or name:find("weightstone", 1, true) or name:match(" oil$") then

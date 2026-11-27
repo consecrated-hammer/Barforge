@@ -15,3 +15,19 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   items, spells, and toys.
 - Shared and per-character profiles with per-bar visibility rules.
 - Per-category Remember last used and Shuffle on use options.
+- A Drink starter bar. Mana drinks move off Food; food that also restores
+  mana stays put.
+- Hovering a category button shows its other choices. Right-click still
+  keeps them open.
+- Dragging a handle shows where the bar's buttons will land.
+
+### Changed
+
+- Settings now open on a **Bars** list with on/off switches, **New custom
+  bar**, and **Place** for each bar.
+- One **Edit bar** page covers a bar's contents, layout, and visibility, with
+  a plain summary of when it shows. Click a bar's handle to open it there.
+- Custom bars take drops, a picker of things you own, IDs, links, or names,
+  and their buttons can be reordered.
+- Handles have their own Sundry colours, and the bar being placed shows its
+  footprint even while empty. Layout adds nudge buttons.
