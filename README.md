@@ -27,7 +27,9 @@ your bags.
   with options for vehicles, pet battles, and fading until mouseover.
 - **Categories** assigns each category to one or more bars. **Show first**
   picks the category button's default choice. Choose **Highest priority**,
-  **Last used**, or **Shuffle after use**.
+  **Last used**, or **Shuffle after use**. Under **Categories → Items**,
+  pick a category and bar, then **Remove item** or **Restore item** to
+  change what appears on that bar.
 - **Profiles** saves bar positions, visibility, categories, and manual
   entries. Use a shared active profile across the account or assign a
   profile to each character.

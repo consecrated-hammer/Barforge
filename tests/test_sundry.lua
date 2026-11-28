@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev11" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev12" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -127,7 +127,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev11 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev12 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -548,6 +548,35 @@ local function run(forever, saved)
     equal(ns.frames[everyday].buttons[1]:GetWidth(), 48, "each bar has its own icon size")
     equal(potions.buttons[1]:GetWidth(), 36, "the other bar retains its size")
     equal(ns.frames[everyday].buttons[3]:GetAttribute("item1"), "item:14", "a bar can mix categories and manual entries")
+    settings:Select("Categories", "Items")
+    local function chooseItem(label, wanted)
+        local row = settings.pages.Categories.bodies.Items.hcRows[label]
+        for _, widget in ipairs(wow.frames) do
+            if widget.parent == row and rawget(widget, "chevron") then
+                wow.Click(widget)
+                break
+            end
+        end
+        for _, widget in ipairs(wow.frames) do
+            local text = rawget(widget, "label")
+            if type(text) == "table" and text.text == wanted and wow.Visible(widget) then
+                return wow.Click(widget)
+            end
+        end
+        error("missing " .. wanted .. " under " .. label)
+    end
+    chooseItem("Remove item", "Uncached Potion")
+    equal(ns.BarHasCategory(1, "potions"), true, "removing an item keeps its category assigned")
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:11", "excluded primary no longer appears")
+    equal(potions.flyouts.potions.buttons[1]:GetAttribute("item1"), "item:10", "excluded item is gone from the flyout")
+    equal(ns.frames[everyday].buttons[1]:GetAttribute("item1"), "item:17", "other bars keep the item")
+    ready = false
+    ns.Refresh()
+    chooseItem("Restore item", "Uncached Potion")
+    ready = true
+    ns.Refresh()
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "an item can be restored while away and returns when available")
+    settings:Select("Categories", "Assignments")
     assign("potions", "Everyday")
     equal(ns.BarHasCategory(1, "potions"), true, "removing a duplicate leaves the first bar alone")
 

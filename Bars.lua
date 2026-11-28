@@ -141,7 +141,7 @@ local function tooltip(button)
     GameTooltip:Show()
 end
 
-local function createButton(parent, owner)
+local function createButton(parent, index, owner)
     local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,BackdropTemplate")
     button:SetFrameStrata("HIGH")
     button:SetAttribute("useOnKeyDown", false)
@@ -166,7 +166,7 @@ local function createButton(parent, owner)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
     button:HookScript("PreClick", function(self, key)
-        if key == "LeftButton" and self.entry then ns.BeginUse(self.category, self.entry) end
+        if key == "LeftButton" and self.entry then ns.BeginUse(self.category, self.entry, index) end
     end)
     button:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
@@ -350,6 +350,7 @@ local function createBar(index)
     -- Put Sundry ahead of action-bar buttons without raising it over dialogs.
     frame:SetFrameStrata("HIGH")
     frame:Hide()
+    frame.index = index
     frame.buttons, frame.flyouts = {}, {}
 
     -- Independent of the protected bar, so a drag can safely finish if combat
@@ -468,7 +469,7 @@ local function placeFlyout(frame, button, side, size, entries, oldOpen)
     for i = 1, math.max(limit, #panel.buttons) do
         local option = panel.buttons[i]
         if not option then
-            option = createButton(panel)
+            option = createButton(panel, frame.index)
             panel.buttons[i] = option
         end
         setEntry(option, i <= limit and entries[i + 1] or nil, size, key)
@@ -522,7 +523,7 @@ local function renderBar(index, config, groups)
         local group = i <= used and groups[i]
         local button = frame.buttons[i]
         if not button then
-            button = createButton(frame, frame)
+            button = createButton(frame, index, frame)
             frame.buttons[i] = button
         end
         setEntry(button, group and group.entries[1] or nil, size, group and group.key)
@@ -571,9 +572,11 @@ function ns.Refresh()
             local list = inventory[category.key]
             if #list > 0 then
                 ns.PrioritizeChoice(category.key, list)
-                local group = { key = category.key, entries = list }
                 for index, groups in ipairs(byBar) do
-                    if ns.BarHasCategory(index, category.key) then groups[#groups + 1] = group end
+                    if ns.BarHasCategory(index, category.key) then
+                        local entries = ns.CategoryEntries(index, category.key, list)
+                        if #entries > 0 then groups[#groups + 1] = { key = category.key, entries = entries } end
+                    end
                 end
             end
         end

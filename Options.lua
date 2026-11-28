@@ -10,6 +10,7 @@ local Look = ns.Look
 
 local PAGE_BARS, PAGE_EDIT, PAGE_CATEGORIES = "Bars", "Edit bar", "Categories"
 local TAB_CONTENTS, TAB_LAYOUT, TAB_VISIBILITY = "Contents", "Layout", "Visibility"
+local TAB_ASSIGNMENTS, TAB_ITEMS = "Assignments", "Items"
 local ROW_H, MAX_ENTRIES = 56, 12
 
 local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
@@ -135,7 +136,7 @@ local function entryName(entry)
             name = toyName
         end
     else
-        local getter = C_Item and C_Item.GetItemNameByID or GetItemInfo
+        local getter = C_Item and (C_Item.GetItemNameByID or C_Item.GetItemInfo) or GetItemInfo
         if getter then name = getter(id) end
     end
     return ns.Plain(name) or ((kind or "item") .. ":" .. id)
@@ -254,13 +255,13 @@ end
 local function categorySummary(key)
     local list = inBags(key)
     if #list == 0 then return "None in your bags right now" end
-    return "Showing " .. entryName(list[1]) .. " · " .. plural(#list, "choice", "choices")
+    return plural(#list, "choice", "choices") .. " available"
 end
 
 -- ── Category rows ─────────────────────────────────────────────────────────
 
 local function categoryAssignmentButton(frame, row, key, x)
-    local hint = "Choose one or more bars for this category."
+    local hint = "Tick a bar to assign this category. Untick it to remove the whole category from that bar."
     local title = UI.FontString(row, "GameFontHighlightSmall", "muted")
     title:SetPoint("TOPLEFT", x, -6)
     title:SetText("Bars")
@@ -591,7 +592,7 @@ local function buildContents(panel)
                 refreshPage()
             end)
         _, y = UI.ActionButton(frame, y, "Assign categories", function()
-            HC.Settings:Show(PAGE_CATEGORIES)
+            HC.Settings:Show(PAGE_CATEGORIES, TAB_ASSIGNMENTS)
         end, "Open the Bars list next to a category and tick the bar you just named.", "primary")
         _, y = UI.Header(frame, "Add an item, spell, or toy", y, Look.barIcon)
         y = dropZone(frame, y)
@@ -809,8 +810,101 @@ local function buildCategories(panel, y)
     return y
 end
 
-HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "Choose where each category goes and what it shows first.",
-    columns = 1, icon = "Interface\\Icons\\INV_Misc_Key_03", build = buildCategories })
+local function buildCategoryItems(panel, y)
+    local category = ns.categories[1].key
+    local barIndex
+    local keys, labels = {}, {}
+    for _, item in ipairs(ns.categories) do
+        keys[#keys + 1], labels[#labels + 1] = item.key, item.label
+    end
+
+    local function barChoices()
+        local values, names = {}, {}
+        for index in ipairs(ns.db.bars) do
+            if ns.BarHasCategory(index, category) then
+                values[#values + 1], names[#names + 1] = index, ns.BarLabel(index)
+            end
+        end
+        if #values == 0 then return { 0 }, { "No assigned bars" } end
+        return values, names
+    end
+
+    local function currentBar()
+        if barIndex and ns.BarHasCategory(barIndex, category) then return barIndex end
+        local values = barChoices()
+        return values[1]
+    end
+
+    _, y = UI.Dropdown(panel, "Category", nil, y, keys, labels,
+        function() return category end, function(value) category = value end)
+    _, y = UI.Dropdown(panel, "Bar", "Choose which bar to change.", y, barChoices,
+        function() return select(2, barChoices()) end, currentBar, function(value) barIndex = value end)
+
+    local function choices(restore)
+        local index = currentBar()
+        local items = {}
+        if index == 0 then return items end
+        local excluded = ns.db.bars[index].excluded[category]
+        if restore then
+            for key, entry in pairs(excluded or {}) do
+                items[#items + 1] = { value = key, label = entry.label or entryName(entry) }
+            end
+        else
+            local inventory = ns.db.enabled and ns.currentInventory or ns.ScanInventory()
+            for _, entry in ipairs(inventory and inventory[category] or {}) do
+                local key = ns.EntryKey(entry)
+                if not (excluded and excluded[key]) then
+                    items[#items + 1] = { value = key, label = entryName(entry) }
+                end
+            end
+        end
+        table.sort(items, function(first, second) return first.label < second.label end)
+        return items
+    end
+
+    local function update(value, restore)
+        local index = currentBar()
+        if index == 0 or value == "" then return end
+        local bar = ns.db.bars[index]
+        bar.excluded[category] = bar.excluded[category] or {}
+        local excluded = bar.excluded[category]
+        if restore then
+            excluded[value] = nil
+            if next(excluded) == nil then bar.excluded[category] = nil end
+        else
+            local kind, id = value:match("^(%a+):(%d+)$")
+            local entry = { kind = kind, id = tonumber(id) }
+            entry.label = entryName(entry)
+            excluded[value] = entry
+        end
+        ns.Refresh()
+    end
+
+    for _, action in ipairs({
+        { label = "Remove item", hint = "Hide this choice from the selected bar's category button and flyout." },
+        { label = "Restore item", hint = "Let an item appear on this bar's category again.", restore = true },
+    }) do
+        local restore = action.restore
+        _, y = UI.SearchPicker(panel, action.label, action.hint, y, {
+            width = 280,
+            items = function()
+                local values = choices(restore)
+                local prompt = #values > 0 and "Choose an item" or "No items"
+                table.insert(values, 1, { value = "", label = prompt })
+                return values
+            end,
+            get = function() return "" end,
+            set = function(value) update(value, restore) end,
+        })
+    end
+    return y
+end
+
+HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "Assign categories and choose which items appear on each bar.",
+    columns = 1, icon = "Interface\\Icons\\INV_Misc_Key_03", tabs = {
+        { name = TAB_ASSIGNMENTS, build = buildCategories },
+        { name = TAB_ITEMS, build = buildCategoryItems },
+    } })
 
 HC.spec.visibility = function(panel, y)
     _, y = UI.Header(panel, "All bars", y)

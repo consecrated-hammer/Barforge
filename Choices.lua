@@ -1,7 +1,7 @@
 local _, ns = ...
 local pending = {}
 
-local function identity(entry)
+function ns.EntryKey(entry)
     return (entry.kind or "item") .. ":" .. entry.id
 end
 
@@ -10,7 +10,7 @@ function ns.PrioritizeChoice(category, list)
     local preferred = mode and mode ~= "PRIORITY" and ns.db.primaryHistory[category]
     if not preferred then return end
     for index, entry in ipairs(list) do
-        if identity(entry) == preferred then
+        if ns.EntryKey(entry) == preferred then
             table.remove(list, index)
             table.insert(list, 1, entry)
             return
@@ -18,30 +18,30 @@ function ns.PrioritizeChoice(category, list)
     end
 end
 
-function ns.BeginUse(category, entry)
+function ns.BeginUse(category, entry, barIndex)
     local mode = category and ns.db.primaryModes[category]
     if not mode or mode == "PRIORITY" then return end
     local bagItem = not entry.kind or entry.kind == "item"
     local count = bagItem and ns.ItemCount(entry.id)
     pending[category] = {
-        entry = entry, spell = ns.EntrySpell(entry), count = count,
+        entry = entry, barIndex = barIndex, spell = ns.EntrySpell(entry), count = count,
         started = GetTime(), profile = ns.db.primaryHistory,
     }
 end
 
 local function confirm(category, attempt)
-    local primary = identity(attempt.entry)
+    local primary = ns.EntryKey(attempt.entry)
     local mode = ns.db.primaryModes[category]
     if mode == "SHUFFLE" then
         local alternatives = {}
         for _, entry in ipairs(ns.currentInventory[category] or {}) do
-            if identity(entry) ~= primary then
+            if ns.EntryKey(entry) ~= primary and not ns.IsCategoryEntryExcluded(attempt.barIndex, category, entry) then
                 local bagItem = not entry.kind or entry.kind == "item"
                 local count = bagItem and ns.ItemCount(entry.id)
                 if count ~= 0 then alternatives[#alternatives + 1] = entry end
             end
         end
-        if #alternatives > 0 then primary = identity(alternatives[math.random(#alternatives)]) end
+        if #alternatives > 0 then primary = ns.EntryKey(alternatives[math.random(#alternatives)]) end
     end
     pending[category] = nil
     if mode and mode ~= "PRIORITY" then attempt.profile[category] = primary end

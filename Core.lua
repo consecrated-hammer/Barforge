@@ -14,7 +14,7 @@ local function barDefaults()
     return {
         created = false, enabled = true, locked = false, size = 36, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
-        vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {},
+        vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
     }
 end
 
@@ -130,6 +130,23 @@ end
 function ns.BarHasCategory(index, key)
     local bar = ns.db.bars[index]
     return bar.created and bar.categories[key] == true
+end
+
+function ns.IsCategoryEntryExcluded(index, category, entry)
+    local bar = ns.db.bars[index]
+    local excluded = bar and bar.excluded[category]
+    return excluded and excluded[ns.EntryKey(entry)] ~= nil
+end
+
+function ns.CategoryEntries(index, category, entries)
+    if not ns.db.bars[index].excluded[category] then return entries end
+    local available = {}
+    for _, entry in ipairs(entries) do
+        if not ns.IsCategoryEntryExcluded(index, category, entry) then
+            available[#available + 1] = entry
+        end
+    end
+    return available
 end
 
 function ns.BarCategories(index)
