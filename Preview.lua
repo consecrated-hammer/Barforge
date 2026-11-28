@@ -8,13 +8,13 @@ local _, ns = ...
 ns.Preview = { icons = {} }
 local Preview = ns.Preview
 
-local WINDOW_MIN_WIDTH, WINDOW_PAD, WINDOW_HEADER, WINDOW_CONTROLS = 360, 16, 40, 80
+local WINDOW_MIN_WIDTH, WINDOW_PAD, WINDOW_HEADER, WINDOW_CONTROLS = 480, 16, 40, 80
 local NOTE_H = 22
 
 local function windowSwitch(parent, label, hint)
     local HC = ns.HammerCore
     local switch = HC.UI.Switch(parent)
-    switch:SetSize(200, 26)
+    switch:SetSize(220, 26)
     switch.Text:SetText(label)
     HC.UI.AttachHint(switch, label, hint)
     return switch
@@ -70,7 +70,7 @@ function Preview:Create()
     local openWith = windowSwitch(controls, "Open with settings", "Open this window whenever Sundry settings open. On by default.")
     openWith:SetPoint("TOPLEFT", WINDOW_PAD - 14, -8)
     local inFront = windowSwitch(controls, "Keep in front", "Keep this window above the settings window.")
-    inFront:SetPoint("TOPLEFT", controls, "TOP", -6, -8)
+    inFront:SetPoint("TOPLEFT", controls, "TOP", 0, -8)
     local onScreen = windowSwitch(controls, "Show on screen too",
         "Also draw the bar where it sits on screen, even when its visibility rules hide it.")
     onScreen:SetPoint("TOPLEFT", WINDOW_PAD - 14, -40)
