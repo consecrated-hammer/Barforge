@@ -23,7 +23,7 @@ your bags.
 
 - **Bars** lists your bars. **Edit** opens one:
   - **Contents** names the bar and lists its buttons, categories and your own
-    items together, in bar order. **Earlier** and **Later** reorder them.
+    items together, in bar order. The arrows move a button earlier or later.
     **Items** on a category ticks which of its items this bar shows.
     **Choose categories** adds or removes categories. Below that, drop an
     item, spell, or toy in, pick one you own, or enter an ID, link, or name.
@@ -31,11 +31,13 @@ your bags.
     handle position, and nudges.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
-- **Categories** picks what each category's button offers first, on every
-  bar: **Highest priority**, **Last used**, or **Shuffle after use**. Each
-  row also says which bars show the category.
+- **Categories** has an **Options** menu per category: what its button
+  offers first (the best one, such as **Heals most** or **Restores most**,
+  **Last used**, or **Shuffle after use**), plus settings only that category
+  has. Toys also picks favourites only, favourites or all, or every owned
+  toy. Each row also says which bars show the category.
 - **General** shows or hides every bar, the drag handles, item tooltips, and
-  hover flyouts, and sets **Handle right-click**, the flyout size, and Toys.
+  hover flyouts, and sets **Handle right-click** and the flyout size.
   As in Salve, hiding the drag handles locks every bar in place.
 - **Profiles** saves bar positions, visibility, categories, and manual
   entries. Use a shared active profile across the account or assign a
@@ -78,7 +80,7 @@ your bags.
   looks for the Dalaran and Garrison Hearthstones and the Innkeeper’s
   Daughter in the Toy Box.
 - The Mounts category includes bag mount items and favourite collected journal
-  mounts. The **Toys** setting picks your favourite toys, every toy you own,
+  mounts. The Toys category's **Options** pick your favourite toys, every toy you own,
   or favourites when you have some and every toy when you don't (the
   default). Searching or filtering the Toy Box doesn't change the bar. Journal
   and Toy Box features depend on the APIs the client exposes.

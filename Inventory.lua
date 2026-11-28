@@ -210,6 +210,7 @@ end
 -- remembered, so a search or filter in the Toy Box never empties the bar.
 ns.toyModes = { "AUTO", "FAVOURITES", "ALL" }
 ns.toyModeLabels = { "Favourites, or all if none", "Favourites only", "All owned" }
+ns.toyModeShort = { "Favourites or all", "Favourites only", "All toys" }
 
 local function collectToys(grouped, found)
     if not (C_ToyBox and C_ToyBox.GetToyInfo and PlayerHasToy) then return end

@@ -15,9 +15,18 @@ local ROW_H, MAX_ENTRIES = 56, 12
 local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
 local directionLabels = { "Left (grow right)", "Right (grow left)", "Top (grow down)", "Bottom (grow up)" }
 local flyouts, flyoutLabels = { "AUTO", "UP", "DOWN", "LEFT", "RIGHT" }, { "Automatic", "Up", "Down", "Left", "Right" }
-local choiceValues = { "PRIORITY", "LAST", "SHUFFLE" }
-local choiceLabels = { "Highest priority", "Last used", "Shuffle after use" }
-local CHOICE_HINT = "Choose what the category button offers first. Buttons used in combat update after combat ends."
+-- What "best first" means differs by category, so each names it plainly.
+local bestLabels = {
+    healthPotions = "Heals most", stones = "Heals most", bandages = "Heals most",
+    manaPotions = "Most mana", food = "Restores most", drink = "Restores most",
+    hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order",
+}
+local function choiceLabel(key, mode)
+    if mode == "LAST" then return "Last used" end
+    if mode == "SHUFFLE" then return "Shuffle after use" end
+    return bestLabels[key] or "Highest level"
+end
+local CHOICE_HINT = "What this category's button offers first, plus any settings only this category has. Buttons used in combat update after combat ends."
 local kinds = { item = true, spell = true, toy = true }
 local kindLabels = { item = "Item", spell = "Spell", toy = "Toy" }
 
@@ -278,15 +287,54 @@ local function categoryRow(frame, y, category)
     name:SetText(category.label)
     local detail = singleLine(UI.FontString(row, "GameFontHighlightSmall", "muted"))
     detail:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 10, 1)
-    local choiceX = row.hcWidth - UI.CELL_INSET - 170
+    local choiceX = row.hcWidth - UI.CELL_INSET - 190
     detail:SetPoint("RIGHT", row, "LEFT", choiceX - 10, 0)
     name:SetPoint("RIGHT", row, "LEFT", choiceX - 10, 0)
-    UI.CompactSelect(row, "Show first", CHOICE_HINT, choiceX, -6, 170, choiceValues, choiceLabels,
-        function() return ns.db.primaryModes[key] or "PRIORITY" end,
-        function(value) setChoice(key, value) end)
+    local title = UI.FontString(row, "GameFontHighlightSmall", "muted")
+    title:SetPoint("TOPLEFT", choiceX, -6)
+    title:SetText("Options")
+    local options = UI.SelectButton(row, 190, 26)
+    options:SetPoint("TOPLEFT", choiceX, -21)
+    UI.AttachHint(options, category.label .. " options", CHOICE_HINT)
+    local function summary()
+        local text = choiceLabel(key, ns.db.primaryModes[key])
+        if key == "toys" then
+            local mode, order = ns.db.toyMode or "AUTO", ns.db.primaryModes[key]
+            for index, value in ipairs(ns.toyModes) do
+                if value == mode then text = ns.toyModeShort[index] end
+            end
+            if order == "LAST" then text = text .. ", last used" elseif order == "SHUFFLE" then text = text .. ", shuffled" end
+        end
+        return text
+    end
+    local function open()
+        local current = ns.db.primaryModes[key] or "PRIORITY"
+        local menu = { { text = "Show first", title = true } }
+        for _, mode in ipairs({ "PRIORITY", "LAST", "SHUFFLE" }) do
+            menu[#menu + 1] = { text = choiceLabel(key, mode), checked = current == mode, func = function()
+                setChoice(key, mode); refreshPage()
+            end }
+        end
+        if key == "toys" then
+            local toyMode = ns.db.toyMode or "AUTO"
+            menu[#menu + 1] = { separator = true }
+            menu[#menu + 1] = { text = "Toys to show", title = true }
+            for index, mode in ipairs(ns.toyModes) do
+                menu[#menu + 1] = { text = ns.toyModeLabels[index], checked = toyMode == mode, func = function()
+                    ns.db.toyMode = mode; ns.Refresh(); refreshPage()
+                end }
+            end
+        end
+        HC.Menu:Open(menu, options, 220)
+    end
+    options:SetScript("OnClick", open)
+    row.options, row.openOptions = options, open
     UI.OnRefresh(frame, function()
         detail:SetText(categorySummary(key) .. "  ·  " .. barsWith(key))
+        options:SetText(summary())
     end)
+    ns.categoryOptions = ns.categoryOptions or {}
+    ns.categoryOptions[key] = row
     ns.categoryDetails = ns.categoryDetails or {}
     ns.categoryDetails[key] = detail
     return row.hcNextY
@@ -538,18 +586,25 @@ local function buttonRow(frame, y, slot)
         end
         refreshPage()
     end)
-    local down = UI.Button(row, 56, 24)
+    local function arrow(button, up)
+        local chevron = T.Icon(button:CreateTexture(nil, "OVERLAY"), "Chevron.tga", "text")
+        chevron:SetSize(12, 12)
+        chevron:SetPoint("CENTER")
+        if up and chevron.SetRotation then chevron:SetRotation(math.pi) end
+        button.arrow = chevron
+    end
+    local down = UI.Button(row, 28, 24)
     down:SetPoint("RIGHT", remove, "LEFT", -8, 0)
-    down:SetText("Later")
-    UI.AttachHint(down, "Later", "Move this button one place later on the bar.")
+    arrow(down, false)
+    UI.AttachHint(down, "Move later", "One place later on the bar.")
     down:SetScript("OnClick", function()
         local button = current()
         if button and ns.MoveBarButton(ns.selectedBar, button.key, 1) then refreshPage() end
     end)
-    local up = UI.Button(row, 56, 24)
-    up:SetPoint("RIGHT", down, "LEFT", -6, 0)
-    up:SetText("Earlier")
-    UI.AttachHint(up, "Earlier", "Move this button one place earlier on the bar.")
+    local up = UI.Button(row, 28, 24)
+    up:SetPoint("RIGHT", down, "LEFT", -4, 0)
+    arrow(up, true)
+    UI.AttachHint(up, "Move earlier", "One place earlier on the bar.")
     up:SetScript("OnClick", function()
         local button = current()
         if button and ns.MoveBarButton(ns.selectedBar, button.key, -1) then refreshPage() end
@@ -586,6 +641,8 @@ local function buttonRow(frame, y, slot)
         items:SetShown(button.category ~= nil)
         UI.SetEnabled(up, slot > 1)
         UI.SetEnabled(down, slot < count)
+        up.arrow:SetAlpha(slot > 1 and 1 or 0.3)
+        down.arrow:SetAlpha(slot < count and 1 or 0.3)
     end)
     row.remove, row.up, row.down, row.items = remove, up, down, items
     ns.buttonRows = ns.buttonRows or {}
@@ -818,13 +875,13 @@ HC.Settings:NewPage({ name = PAGE_EDIT, description = "Buttons, layout, and visi
 -- ── Categories ────────────────────────────────────────────────────────────
 
 local function buildCategories(panel, y)
-    _, y = UI.Text(panel, "What each category's button offers first, on every bar. Choose a bar's categories on Edit bar.", y)
+    _, y = UI.Text(panel, "What each category's button offers first, and settings only that category has. Choose a bar's categories on Edit bar.", y)
     _, y = UI.Header(panel, "Categories", y, "Interface\\Icons\\INV_Misc_Key_03")
     for _, category in ipairs(ns.categories) do y = categoryRow(panel, y, category) end
     return y
 end
 
-HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "What each category offers first.",
+HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "What each category offers first, and its own settings.",
     columns = 1, icon = "Interface\\Icons\\INV_Misc_Key_03", build = buildCategories })
 
 -- ── General ───────────────────────────────────────────────────────────────
@@ -846,8 +903,6 @@ local function buildGeneral(panel, y)
         function() return ns.db.hoverFlyouts ~= false end, function(value) ns.db.hoverFlyouts = value; ns.Refresh() end)
     _, y = UI.Slider(panel, "Flyout choices", "How many alternatives to show when you right-click a category.", y, 1, 8, 1,
         function() return ns.db.alternatives end, function(value) ns.db.alternatives = value; ns.Refresh() end)
-    _, y = UI.Dropdown(panel, "Toys", "Which Toy Box toys fill the Toys category.", y, ns.toyModes, ns.toyModeLabels,
-        function() return ns.db.toyMode or "AUTO" end, function(value) ns.db.toyMode = value; ns.Refresh() end)
     return y
 end
 

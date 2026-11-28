@@ -362,6 +362,24 @@ local function run(forever, saved)
     ns.HammerCore.Menu:Close()
     settings:Select("Categories")
     assert(ns.categoryDetails.flasks:GetText():find("On Flasks", 1, true), "Categories shows which bars use a category")
+    -- Each category's options say what best means for it; Toys also picks which toys.
+    equal(ns.categoryOptions.food.options:GetText(), "Restores most", "food names its best-first order")
+    equal(ns.categoryOptions.healthPotions.options:GetText(), "Heals most", "health potions name their order")
+    ns.categoryOptions.toys.openOptions()
+    menuChoice("Favourites only")
+    equal(ns.db.toyMode, "FAVOURITES", "the Toys row sets which toys show")
+    equal(ns.categoryOptions.toys.options:GetText(), "Favourites only", "the Toys row shows its toy choice")
+    ns.categoryOptions.toys.openOptions()
+    menuChoice("Shuffle after use")
+    equal(ns.db.primaryModes.toys, "SHUFFLE", "the same menu sets what shows first")
+    equal(ns.categoryOptions.toys.options:GetText(), "Favourites only, shuffled", "the Toys row sums up both")
+    ns.categoryOptions.food.openOptions()
+    for _, row in ipairs(ns.HammerCore.Menu.items) do
+        assert(not (row:IsShown() and row.spec.text == "Favourites only"), "only Toys offers toy choices")
+    end
+    ns.HammerCore.Menu:Close()
+    ns.db.toyMode, ns.db.primaryModes.toys = "AUTO", nil
+    ns.Refresh()
 
     settings:Select("Bars")
     wow.Click(ns.addBarButton)
