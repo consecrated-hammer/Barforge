@@ -1,20 +1,20 @@
 local _, ns = ...
 
 ns.categories = {
-    { key = "potions", label = "Potions", bar = 1 },
-    { key = "stones", label = "Healthstones", bar = 1 },
-    { key = "flasks", label = "Flasks and elixirs", bar = 2 },
-    { key = "hearth", label = "Hearthstones", bar = 3 },
-    { key = "food", label = "Food", bar = 4 },
-    { key = "drink", label = "Drink", bar = 15 },
-    { key = "buffFood", label = "Buff Food", bar = 5 },
-    { key = "mounts", label = "Mounts", bar = 6 },
-    { key = "toys", label = "Toys", bar = 7 },
-    { key = "quest", label = "Quest items", bar = 8 },
-    { key = "bandages", label = "Bandages", bar = 9 },
-    { key = "scrolls", label = "Scrolls", bar = 10 },
-    { key = "enhancements", label = "Item enhancements", bar = 10 },
-    { key = "utility", label = "Other usable items", bar = 0 },
+    { key = "potions", label = "Potions", legacyBar = 1 },
+    { key = "stones", label = "Healthstones", legacyBar = 1 },
+    { key = "flasks", label = "Flasks and elixirs", legacyBar = 2 },
+    { key = "hearth", label = "Hearthstones", legacyBar = 3 },
+    { key = "food", label = "Food", legacyBar = 4 },
+    { key = "drink", label = "Drink", legacyBar = 15 },
+    { key = "buffFood", label = "Buff Food", legacyBar = 5 },
+    { key = "mounts", label = "Mounts", legacyBar = 6 },
+    { key = "toys", label = "Toys", legacyBar = 7 },
+    { key = "quest", label = "Quest items", legacyBar = 8 },
+    { key = "bandages", label = "Bandages", legacyBar = 9 },
+    { key = "scrolls", label = "Scrolls", legacyBar = 10 },
+    { key = "enhancements", label = "Item enhancements", legacyBar = 10 },
+    { key = "utility", label = "Other usable items", legacyBar = 0 },
 }
 
 local consumableClass = Enum and Enum.ItemClass and Enum.ItemClass.Consumable or 0

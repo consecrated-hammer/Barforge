@@ -34,3 +34,5 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Hide the original icons during a drag so only the preview follows the handle.
 - Add Combined Bar with an independent list of categories and its own layout.
 - Let Combined Bar run alongside dedicated and custom bars.
+- Start with player-created bars and give each a gold handle with a right-click menu.
+- Assign categories to any number of bars and choose each bar's icon size in Layout.

@@ -1,7 +1,7 @@
 local _, ns = ...
 local Theme = ns.HammerCore.Theme
 local Look = ns.Look
-local GAP, HANDLE_GAP = 4, 2
+local GAP, HANDLE_GAP, HANDLE_SIZE = 4, 2, 10
 local EMPTY_ICON = 134400
 
 ns.frames = {}
@@ -211,7 +211,7 @@ local function gripPosition(grip)
     local cx, cy = UIParent:GetCenter()
     local left, bottom = grip:GetLeft(), grip:GetBottom()
     if not (cx and cy and left and bottom) then return nil end
-    return left - cx, bottom - cy - HANDLE_GAP
+    return left - cx - (ns.db.bars[grip.index].size - HANDLE_SIZE) / 2, bottom - cy - HANDLE_GAP
 end
 
 -- A bar's size for a number of buttons; an empty bar keeps one slot.
@@ -225,8 +225,8 @@ end
 function ns.ClampPosition(x, y, width, height)
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
     if halfW > 0 and halfH > 0 then
-        x = math.max(-halfW, math.min(halfW - math.max(width, 112), x))
-        y = math.min(halfH - 22, math.max(-halfH + height, y))
+        x = math.max(-halfW, math.min(halfW - width, x))
+        y = math.min(halfH - HANDLE_SIZE - HANDLE_GAP, math.max(-halfH + height, y))
     end
     return x, y
 end
@@ -307,6 +307,25 @@ local function updateBarAlpha(frame, fade)
     frame:SetAlpha(alpha)
 end
 
+local function updateHandle(frame)
+    frame.grip:SetShown(frame.active and ns.db.showHandles and (frame.used == 0 or frame:IsShown()))
+end
+
+function ns.BarMenuItems(index)
+    local bar = ns.db.bars[index]
+    return {
+        { text = ns.BarLabel(index), title = true },
+        { text = "Edit this bar", func = function() ns.OpenBar(index) end },
+        { text = bar.locked and "Unlock position" or "Lock position", func = function()
+            bar.locked = not bar.locked
+            ns.Refresh()
+        end },
+        { text = "Reset position", func = function() ns.ResetPosition(index) end },
+        { separator = true },
+        { text = "Open Sundry settings", func = function() ns.HammerCore.Settings:Show("Bars") end },
+    }
+end
+
 local function createBar(index)
     local frame = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
     frame:Hide()
@@ -316,31 +335,30 @@ local function createBar(index)
     -- starts mid-move. The handle previews the position until you drop it.
     local grip = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
     grip:Hide()
-    grip:SetSize(112, 19)
+    grip:SetSize(HANDLE_SIZE, HANDLE_SIZE)
+    grip:SetFrameStrata("MEDIUM")
     grip:SetMovable(true)
     grip:SetClampedToScreen(true)
     grip:RegisterForDrag("LeftButton")
+    grip:RegisterForClicks("RightButtonUp")
     Theme.Surface(grip, "raised", "edge")
-    local title = grip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    title:SetPoint("CENTER")
-    grip.title = title
+    grip:SetBackdropColor(Look.Unpack("handleGold"))
+    grip:SetBackdropBorderColor(Look.Unpack("handleEdge"))
     grip.index = index
-    grip:SetScript("OnMouseDown", function(self) self.dragged = nil end)
     grip:SetScript("OnClick", function(self)
-        if self.dragged or not ns.OpenBar then return end
-        ns.OpenBar(index)
+        ns.HammerCore.Menu:Open(ns.BarMenuItems(index), self)
     end)
     grip:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(Look.Unpack("sundryHover"))
+        self:SetBackdropColor(Look.Unpack("handleGoldHover"))
         if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(ns.BarLabel(index), Look.Unpack("sundry"))
-        GameTooltip:AddLine("Drag to move this bar.", 1, 1, 1)
-        GameTooltip:AddLine("Click to edit it in settings.", 1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.BarLabel(index))
+        GameTooltip:AddLine(ns.db.bars[index].locked and "Position locked." or "Drag to move this bar.", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Right-click for options.", 0.85, 0.85, 0.85)
         GameTooltip:Show()
     end)
     grip:SetScript("OnLeave", function(self)
-        ns.PaintGrip(self)
+        self:SetBackdropColor(Look.Unpack("handleGold"))
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
     local function followDrag() ns.UpdateDragPreview(index) end
@@ -352,13 +370,10 @@ local function createBar(index)
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
     end
     grip:SetScript("OnDragStart", function(self)
-        if ns.InCombat() then return end
-        self.moving, self.dragged = true, true
-        ns.placing = index
-        ns.PaintGrip(self)
+        if ns.InCombat() or ns.db.bars[index].locked then return end
+        self.moving = true
         self:StartMoving()
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
-        frame.ghost:Hide()
         self:SetScript("OnUpdate", followDrag)
         followDrag()
     end)
@@ -377,14 +392,9 @@ local function createBar(index)
     end)
     frame.grip = grip
 
-    -- The bar's footprint while handles show, so an empty bar can still be
-    -- placed. It copies the bar's position rather than anchoring to it.
-    local ghost = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    ghost:Hide()
-    ghost:SetFrameStrata("LOW")
-    ghost:EnableMouse(false)
-    Theme.Surface(ghost, "transparent", "edge")
-    frame.ghost = ghost
+    grip.cancelDrag = endDrag
+    frame:HookScript("OnShow", updateHandle)
+    frame:HookScript("OnHide", updateHandle)
 
     local probe = CreateFrame("Frame", nil, frame)
     probe:SetScript("OnUpdate", function(self, elapsed)
@@ -397,19 +407,6 @@ local function createBar(index)
     frame.probe = probe
     ns.frames[index] = frame
     return frame
-end
-
--- The bar being placed or edited is bright; the others step back.
-function ns.PaintGrip(grip)
-    local focus = ns.placing == grip.index
-    grip:SetBackdropColor(Look.Unpack(focus and "handle" or "handleIdle"))
-    grip:SetBackdropBorderColor(Look.Unpack(focus and "sundry" or "handleEdge"))
-    grip.title:SetTextColor(Look.Unpack(focus and "sundryHover" or "sundry"))
-    local ghost = ns.frames[grip.index] and ns.frames[grip.index].ghost
-    if ghost then
-        ghost:SetBackdropColor(Look.Unpack(focus and "ghost" or "ghostIdle"))
-        ghost:SetBackdropBorderColor(Look.Unpack(focus and "sundry" or "handleEdge"))
-    end
 end
 
 -- The saved position, or the starting grid spot for a bar never moved.
@@ -468,7 +465,7 @@ end
 
 local function renderBar(index, config, groups)
     local frame = ns.frames[index]
-    local active = ns.db.enabled and config.enabled
+    local active = ns.db.enabled and config.created and config.enabled
     if not frame and not active then return end
     frame = frame or createBar(index)
 
@@ -484,7 +481,8 @@ local function renderBar(index, config, groups)
     for _, panel in pairs(frame.flyouts) do panel:Hide() end
 
     local used = active and #groups or 0
-    frame.used = used
+    frame.used, frame.active = used, active
+    if frame.grip.moving and (not active or config.locked) then frame.grip:cancelDrag() end
     local width, height = ns.BarSize(config, used)
     local baseX, baseY = ns.BarPosition(index)
     local x, y = ns.ClampPosition(baseX, baseY, width, height)
@@ -493,17 +491,8 @@ local function renderBar(index, config, groups)
     frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
     if not frame.grip.moving then
         frame.grip:ClearAllPoints()
-        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", x, y + HANDLE_GAP)
+        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", x + (size - HANDLE_SIZE) / 2, y + HANDLE_GAP)
     end
-    frame.grip.title:SetText(config.label or ns.barNames[index])
-    frame.grip:SetShown(active and not ns.db.locked)
-    local ghost = frame.ghost
-    ghost:ClearAllPoints()
-    ghost:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
-    ghost:SetSize(math.max(width, size), height)
-    ghost:SetShown(active and not ns.db.locked and not frame.grip.moving)
-    ns.PaintGrip(frame.grip)
-
     local side = config.flyout
     if side == "AUTO" then
         if horizontal then side = y > 0 and "DOWN" or "UP"
@@ -533,6 +522,7 @@ local function renderBar(index, config, groups)
         if RegisterStateDriver then RegisterStateDriver(frame, "visibility", driver)
         else frame:SetShown(driver ~= "hide") end
     end
+    updateHandle(frame)
     frame.probe:SetShown(config.mouseover)
     updateBarAlpha(frame, config.mouseover)
 end
@@ -558,23 +548,23 @@ function ns.Refresh()
     if ns.db.enabled then
         local inventory = ns.ScanInventory()
         ns.currentInventory = inventory
-        local combined = ns.db.bars[ns.COMBINED_BAR].enabled and byBar[ns.COMBINED_BAR]
         for _, category in ipairs(ns.categories) do
-            local key = category.key
-            local separate = byBar[ns.db.routes[key]]
-            local includeCombined = combined and ns.BarHasCategory(ns.COMBINED_BAR, key)
-            local list = inventory[key]
-            if #list > 0 and (separate or includeCombined) then
-                ns.PrioritizeChoice(key, list)
-                local group = { key = key, entries = list }
-                if separate then separate[#separate + 1] = group end
-                if includeCombined then combined[#combined + 1] = group end
+            local list = inventory[category.key]
+            if #list > 0 then
+                ns.PrioritizeChoice(category.key, list)
+                local group = { key = category.key, entries = list }
+                for index, groups in ipairs(byBar) do
+                    if ns.BarHasCategory(index, category.key) then groups[#groups + 1] = group end
+                end
             end
         end
-        for _, i in ipairs(ns.customBars) do
-            for _, stored in ipairs(ns.db.bars[i].entries) do
-                local entry = ns.CustomEntry(stored)
-                if entry then byBar[i][#byBar[i] + 1] = { entries = { entry } } end
+        for index, bar in ipairs(ns.db.bars) do
+            if bar.created then
+                for _, stored in ipairs(bar.entries) do
+                    local entry = ns.CustomEntry(stored)
+                    local groups = byBar[index]
+                    if entry then groups[#groups + 1] = { entries = { entry } } end
+                end
             end
         end
     end

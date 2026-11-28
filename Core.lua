@@ -2,66 +2,89 @@ local addonName, ns = ...
 local HC = ns.HammerCore
 local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
--- Bar slots are saved by number, so a new bar takes the next free number and
--- existing slots never move. Drink arrived after dev2 as slot 15.
-ns.DRINK_BAR = 15
-ns.COMBINED_BAR = 16
 ns.maxBars = 16
-ns.barNames = {
+local legacyNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
     "Mounts", "Toys", "Quests", "First Aid", "Utility",
     "Custom 1", "Custom 2", "Custom 3", "Custom 4", "Drink", "Combined Bar",
 }
-ns.starterBars = { 1, 2, 3, 4, ns.DRINK_BAR, 5 }
-ns.moreBars = { 6, 7, 8, 9, 10 }
-ns.customBars = { 11, 12, 13, 14 }
-ns.presetBars, ns.barOrder = {}, {}
-for _, list in ipairs({ ns.starterBars, ns.moreBars }) do
-    for _, index in ipairs(list) do ns.presetBars[#ns.presetBars + 1] = index end
-end
-for _, list in ipairs({ { ns.COMBINED_BAR }, ns.presetBars, ns.customBars }) do
-    for _, index in ipairs(list) do ns.barOrder[#ns.barOrder + 1] = index end
-end
-local kindOf = { [ns.COMBINED_BAR] = "combined" }
-for _, index in ipairs(ns.starterBars) do kindOf[index] = "starter" end
-for _, index in ipairs(ns.moreBars) do kindOf[index] = "preset" end
-for _, index in ipairs(ns.customBars) do kindOf[index] = "custom" end
+local legacyStarter = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [15] = true }
 
-local function barDefaults(i)
+local function barDefaults()
     return {
-        enabled = kindOf[i] == "starter", size = 36, direction = "HORIZONTAL", flyout = "AUTO",
+        created = false, enabled = true, locked = false, size = 36, direction = "HORIZONTAL", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
-        vehicle = true, petBattle = true, mouseover = false, entries = {},
+        vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {},
     }
 end
 
 local function defaults()
-    local db = { enabled = true, locked = true, tooltips = true, hoverFlyouts = true, alternatives = 4, bars = {}, routes = {}, primaryModes = {}, primaryHistory = {} }
-    for i = 1, ns.maxBars do db.bars[i] = barDefaults(i) end
-    local combined = {}
-    db.bars[ns.COMBINED_BAR].categories = combined
-    for _, category in ipairs(ns.categories) do
-        db.routes[category.key] = category.bar
-        combined[category.key] = kindOf[category.bar] == "starter"
-    end
+    local db = { enabled = true, showHandles = true, tooltips = true, hoverFlyouts = true,
+        alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {} }
+    for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
+end
+
+local function changedLegacyBar(bar, baseline)
+    if bar.enabled or bar.label or bar.x or bar.y or next(bar.entries or {}) then return true end
+    for key, value in pairs(baseline) do
+        if type(value) ~= "table" and key ~= "created" and key ~= "enabled"
+            and bar[key] ~= nil and bar[key] ~= value then return true end
+    end
+    return false
+end
+
+-- Migrate every named layout before HammerCore can load it into the flat keys.
+-- Keep the legacy slots so existing positions and custom entries carry over.
+local function migrateLayout(layout)
+    local bars = layout.bars
+    if not bars or (bars[1] and bars[1].created ~= nil) then return end
+    for index, bar in ipairs(bars) do
+        local baseline = barDefaults()
+        bar.created = changedLegacyBar(bar, baseline)
+        bar.categories = bar.categories or {}
+        for _, category in ipairs(ns.categories) do
+            local route = layout.routes and layout.routes[category.key]
+            if route == nil then
+                if category.key == "drink" and not bars[15] then
+                    route = layout.routes and layout.routes.food or 4
+                else
+                    route = category.legacyBar
+                end
+            end
+            if index == 16 then
+                local included = bar.categories[category.key]
+                if included ~= nil and included ~= (legacyStarter[category.legacyBar] == true) then bar.created = true end
+            elseif route == index then
+                bar.categories[category.key] = true
+                if route ~= category.legacyBar then bar.created = true end
+            end
+        end
+        if bar.created then bar.label = bar.label or legacyNames[index]
+        else bars[index] = baseline end
+    end
+    layout.routes = nil
+    layout.locked = nil
+    layout.showHandles = true
 end
 
 local function initDefaults()
     if type(SundryDB) ~= "table" then SundryDB = {} end
     local db, initial = SundryDB, defaults()
     ns.db = db
+    migrateLayout(db)
+    local profiles = db.hcProfiles
+    for _, layout in pairs(profiles and profiles.list or {}) do
+        if type(layout) == "table" then migrateLayout(layout) end
+    end
     for key, value in pairs(initial) do
         if db[key] == nil then db[key] = value end
     end
-    for i, values in ipairs(initial.bars) do
-        db.bars[i] = db.bars[i] or {}
+    for index, values in ipairs(initial.bars) do
+        db.bars[index] = db.bars[index] or {}
         for key, value in pairs(values) do
-            if db.bars[i][key] == nil then db.bars[i][key] = value end
+            if db.bars[index][key] == nil then db.bars[index][key] = value end
         end
-    end
-    for category, bar in pairs(initial.routes) do
-        if db.routes[category] == nil then db.routes[category] = bar end
     end
 end
 
@@ -70,46 +93,36 @@ function ns.InCombat()
 end
 
 function ns.SetLocked(locked)
-    ns.db.locked = locked
-    if locked then ns.placing = nil end
+    for _, bar in ipairs(ns.db.bars) do
+        if bar.created then bar.locked = locked end
+    end
+    if not locked then ns.db.showHandles = true end
     ns.Refresh()
 end
 
--- Starter presets start on, the other presets start off, and custom bars
--- hold the player's own entries.
-function ns.BarKind(index)
-    return kindOf[index] or "custom"
-end
-
 function ns.BarLabel(index)
-    return ns.db.bars[index].label or ns.barNames[index]
-end
-
--- A custom slot counts as used once it is on, named, or holds an entry.
-function ns.CustomInUse(index)
     local bar = ns.db.bars[index]
-    return bar.enabled or bar.label ~= nil or #bar.entries > 0
+    return bar.label or ("Bar " .. index)
 end
 
-function ns.NewCustomBar()
-    for _, i in ipairs(ns.customBars) do
-        if not ns.CustomInUse(i) then
-            ns.db.bars[i].enabled = true
+function ns.NewBar()
+    for index, bar in ipairs(ns.db.bars) do
+        if not bar.created then
+            bar.created = true
             ns.Refresh()
-            return i
+            return index
         end
     end
 end
 
-function ns.DeleteCustomBar(index)
-    if ns.BarKind(index) ~= "custom" then return end
-    ns.db.bars[index] = barDefaults(index)
+function ns.DeleteBar(index)
+    ns.db.bars[index] = barDefaults()
     ns.Refresh()
 end
 
 function ns.BarHasCategory(index, key)
-    if index == ns.COMBINED_BAR then return ns.db.bars[index].categories[key] == true end
-    return ns.db.routes[key] == index
+    local bar = ns.db.bars[index]
+    return bar.created and bar.categories[key] == true
 end
 
 function ns.BarCategories(index)
@@ -120,11 +133,12 @@ function ns.BarCategories(index)
     return list
 end
 
--- Unlocks the handles and marks one bar as the one being placed.
 function ns.PlaceBar(index)
-    ns.placing = index
-    ns.db.bars[index].enabled = true
-    ns.SetLocked(false)
+    local bar = ns.db.bars[index]
+    if not bar.created then return end
+    bar.enabled, bar.locked = true, false
+    ns.db.showHandles = true
+    ns.Refresh()
 end
 
 function ns.NudgeBar(index, dx, dy)
@@ -152,7 +166,7 @@ HC:Init({
     end,
     diagnostics = function()
         return "Bars enabled: " .. tostring(ns.db.enabled)
-            .. "\nBars locked: " .. tostring(ns.db.locked)
+            .. "\nDrag handles: " .. tostring(ns.db.showHandles)
             .. "\nRefresh pending: " .. tostring(ns.pendingRefresh == true)
     end,
     about = {
@@ -164,15 +178,16 @@ HC:Init({
         ns.Refresh()
     end },
     lock = { help = "Lock bar positions", run = function() ns.SetLocked(true) end },
-    unlock = { help = "Show the drag handles", run = function() ns.SetLocked(false) end },
+    unlock = { help = "Unlock bar positions", run = function() ns.SetLocked(false) end },
 })
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "routes", "enabled", "locked", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "enabled", "showHandles", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()
+        ns.SelectBar(ns.selectedBar)
         ns.Refresh()
     end,
     unsafe = ns.InCombat,
