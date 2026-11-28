@@ -48,3 +48,27 @@ equal(ns.Classify(1, 0, 3, "Flask of the Titans", false), "flasks", "flasks keep
 equal(ns.Classify(2, 0, 2, "Elixir of the Mongoose", false), "elixirs", "elixirs get their own category")
 equal(ns.Classify(3, 0, 1, "Major Healing Potion", false), "healthPotions", "potion subclass splits by kind")
 print("categories: potion and flask splits passed")
+
+-- Professions: the highest known rank of each, plus spellbook abilities.
+local known = { [3102] = true, [2550] = true, [2656] = true, [13262] = true }
+IsPlayerSpell = function(id) return known[id] == true end
+local function professions()
+    local ids = {}
+    for _, entry in ipairs(ns.ScanInventory().professions) do
+        equal(entry.kind, "spell", "professions are spells")
+        ids[#ids + 1] = entry.id
+    end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+equal(professions(), "2656,3102,13262", "Classic Era finds the highest Cooking rank, Smelting and Disenchant")
+GetProfessions = function() return 1, nil, 2 end
+GetProfessionInfo = function(index) return "P" .. index, 0, 0, 0, index == 1 and 2 or 1, index == 1 and 10 or 20 end
+C_SpellBook = { GetSpellBookItemInfo = function(slot)
+    return ({ [11] = { spellID = 900001 }, [12] = { spellID = 900002, isPassive = true }, [21] = { spellID = 2656 } })[slot]
+end }
+Enum = { SpellBookSpellBank = { Player = 0 } }
+equal(professions(), "2656,3102,13262,900001", "Retail adds active spellbook profession abilities once each")
+known, GetProfessions, GetProfessionInfo, C_SpellBook = {}, nil, nil, nil
+equal(professions(), "", "no professions, no buttons")
+print("professions: ranks and the spellbook passed")

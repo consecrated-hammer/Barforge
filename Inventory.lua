@@ -13,6 +13,7 @@ ns.categories = {
     { key = "buffFood", label = "Buff Food", legacyBar = 5 },
     { key = "mounts", label = "Mounts", legacyBar = 6 },
     { key = "toys", label = "Toys", legacyBar = 7 },
+    { key = "professions", label = "Professions", legacyBar = 0 },
     { key = "quest", label = "Quest items", legacyBar = 8 },
     { key = "bandages", label = "Bandages", legacyBar = 9 },
     { key = "scrolls", label = "Scrolls", legacyBar = 10 },
@@ -263,6 +264,77 @@ local function collectMounts(list)
     end
 end
 
+-- Profession spells: what opens each profession window, plus the ones you
+-- cast from it (Smelting, Disenchant, Basic Campfire).  Each list runs from
+-- highest rank to lowest, and the highest one known is used.  Classic Era
+-- (Forever) has no profession API, so this list is how it finds them.
+local professionSpells = {
+    { 11611, 3464, 3101, 2259 },       -- Alchemy
+    { 9785, 3538, 3100, 2018 },        -- Blacksmithing
+    { 18260, 3413, 3102, 2550 },       -- Cooking
+    { 13920, 7413, 7412, 7411 },       -- Enchanting
+    { 12656, 4038, 4037, 4036 },       -- Engineering
+    { 10846, 7924, 3274, 3273 },       -- First Aid
+    { 10662, 3811, 3104, 2108 },       -- Leatherworking
+    { 12180, 3910, 3909, 3908 },       -- Tailoring
+    { 45357 },                         -- Inscription
+    { 25229 },                         -- Jewelcrafting
+    { 2656 },                          -- Smelting
+    { 13262 },                         -- Disenchant
+    { 31252 },                         -- Prospecting
+    { 51005 },                         -- Milling
+    { 818 },                           -- Basic Campfire
+    { 80451 },                         -- Survey
+}
+
+local function spellKnown(id)
+    return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id)) or false
+end
+
+local function spellIcon(id)
+    local getter = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
+    return getter and ns.Plain(getter(id))
+end
+
+-- Retail lists each profession's abilities in the spellbook; read those too,
+-- so newer profession spells this list doesn't name still show.
+local function spellbookProfessions(add)
+    if not (GetProfessions and GetProfessionInfo) then return end
+    local book = C_SpellBook
+    for _, index in ipairs({ GetProfessions() }) do
+        if index then
+            local _, _, _, _, count, offset = GetProfessionInfo(index)
+            for slot = (offset or 0) + 1, (offset or 0) + (count or 0) do
+                local id, passive
+                if book and book.GetSpellBookItemInfo and Enum and Enum.SpellBookSpellBank then
+                    local info = book.GetSpellBookItemInfo(slot, Enum.SpellBookSpellBank.Player)
+                    id, passive = info and info.spellID, info and info.isPassive
+                elseif GetSpellBookItemInfo then
+                    local _, spell = GetSpellBookItemInfo(slot, BOOKTYPE_PROFESSION or "professions")
+                    id = spell
+                    passive = IsPassiveSpell and IsPassiveSpell(slot, BOOKTYPE_PROFESSION or "professions")
+                end
+                if id and not passive then add(ns.Plain(id)) end
+            end
+        end
+    end
+end
+
+local function collectProfessions(list)
+    local added = {}
+    local function add(id)
+        if not id or added[id] then return end
+        added[id] = true
+        list[#list + 1] = { id = id, icon = spellIcon(id), level = 0, kind = "spell" }
+    end
+    spellbookProfessions(add)
+    for _, ranks in ipairs(professionSpells) do
+        for _, id in ipairs(ranks) do
+            if spellKnown(id) then add(id); break end
+        end
+    end
+end
+
 function ns.CustomEntry(entry)
     local id, kind = entry.id, entry.kind
     local icon
@@ -324,6 +396,7 @@ function ns.ScanInventory()
     end
     collectToys(grouped, found)
     collectMounts(grouped.mounts)
+    collectProfessions(grouped.professions)
     ns.waitingItems = uncached
     for _, list in pairs(grouped) do table.sort(list, priority) end
     return grouped

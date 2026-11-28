@@ -23,6 +23,7 @@ Look.categoryIcons = {
     flasks = ICON .. "INV_Potion_62", elixirs = ICON .. "INV_Potion_32", hearth = ICON .. "INV_Misc_Rune_01",
     food = ICON .. "INV_Misc_Food_15", drink = ICON .. "INV_Drink_05", buffFood = ICON .. "Spell_Misc_Food",
     mounts = ICON .. "Ability_Mount_RidingHorse", toys = ICON .. "INV_Misc_Spyglass_03",
+    professions = ICON .. "Trade_BlackSmithing",
     quest = ICON .. "INV_Misc_Note_06", bandages = ICON .. "INV_Misc_Bandage_15",
     scrolls = ICON .. "INV_Scroll_03", enhancements = ICON .. "INV_Stone_SharpeningStone_01",
     utility = ICON .. "INV_Misc_Gear_01",

@@ -19,7 +19,7 @@ local flyouts, flyoutLabels = { "AUTO", "UP", "DOWN", "LEFT", "RIGHT" }, { "Auto
 local bestLabels = {
     healthPotions = "Heals most", stones = "Heals most", bandages = "Heals most",
     manaPotions = "Most mana", food = "Restores most", drink = "Restores most",
-    hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order",
+    hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order", professions = "Fixed order",
 }
 local function choiceLabel(key, mode)
     if mode == "LAST" then return "Last used" end

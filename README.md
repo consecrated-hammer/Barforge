@@ -94,6 +94,11 @@ your bags.
   or favourites when you have some and every toy when you don't (the
   default). Searching or filtering the Toy Box doesn't change the bar. Journal
   and Toy Box features depend on the APIs the client exposes.
+- The Professions category holds the profession spells you know: the ones
+  that open each profession (Cooking, Alchemy, First Aid and so on) and ones
+  you cast from them, such as Smelting, Disenchant and Basic Campfire. On
+  Forever it uses the highest rank you've learned. On Retail it also adds
+  every active ability in the spellbook's profession section.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.
 
