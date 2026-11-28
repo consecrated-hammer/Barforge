@@ -18,6 +18,7 @@ ns.categories = {
 }
 
 local consumableClass = Enum and Enum.ItemClass and Enum.ItemClass.Consumable or 0
+local tradeGoodsClass = Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods or 7
 local questClass = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
 local miscClass = Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous or 15
 local consumable = Enum and Enum.ItemConsumableSubclass or {}
@@ -60,31 +61,38 @@ end
 -- ("while drinking"); anything that also restores health, like a mage's
 -- conjured food, stays Food. Without tooltip text, the use spell's name
 -- (Drink, Food, Refreshment) decides. Both checks read English text.
-local function isDrink(id, text)
+local function isDrink(text, spell)
     if text then
         local drinking, eating = text:find("drinking", 1, true), text:find("eating", 1, true)
         local mana, health = text:find("mana", 1, true), text:find("health", 1, true)
         if eating or health then return false end
         if drinking or mana then return true end
     end
-    local getter = C_Item and C_Item.GetItemSpell or GetItemSpell
-    local spell = getter and ns.Plain(getter(id))
-    return type(spell) == "string" and spell:lower() == "drink"
+    return spell == "drink"
 end
 
--- Older data can put consumables in the generic subclass, even on modern clients.
-function ns.Classify(id, class, subclass, name, quest)
+local function isMeal(text, spell)
+    return spell == "food" or spell == "drink" or spell == "refreshment"
+        or (text and (text:find("while eating", 1, true) or text:find("while drinking", 1, true)))
+end
+
+-- Older data can put edible items outside the Food & Drink subclass.
+function ns.Classify(id, class, subclass, name, quest, spell)
     if hearthItems[id] or name:lower():find("hearthstone", 1, true) then return "hearth" end
     if quest or class == questClass then return "quest" end
     if class == miscClass and subclass == 5 then return "mounts" end
+    spell = type(spell) == "string" and spell:lower() or nil
+    local category = class == consumableClass and bySubclass[subclass]
+    local text
+    if category == "food" or class == tradeGoodsClass or (class == consumableClass and not category) then
+        text = tooltipText(id)
+    end
     if class == consumableClass then
         name = name:lower()
         if name:find("healthstone", 1, true) then return "stones" end
-        local category = bySubclass[subclass]
-        local text = (category == "food" or not category) and tooltipText(id) or nil
         if category == "food" then
             if hasWellFed(text) then return "buffFood" end
-            return isDrink(id, text) and "drink" or "food"
+            return isDrink(text, spell) and "drink" or "food"
         end
         if category then return category end
         if hasWellFed(text) then return "buffFood" end
@@ -96,6 +104,10 @@ function ns.Classify(id, class, subclass, name, quest)
         if name:match("^scroll of ") then return "scrolls" end
         if name:match("^flask of ") or name:match("^elixir of ") then return "flasks" end
         if name:find("potion", 1, true) then return "potions" end
+    end
+    if isMeal(text, spell) then
+        if hasWellFed(text) then return "buffFood" end
+        return isDrink(text, spell) and "drink" or "food"
     end
     return "utility"
 end
@@ -147,6 +159,8 @@ end
 local function priority(first, second)
     if (first.id == 6948) ~= (second.id == 6948) then return first.id == 6948 end
     if first.level ~= second.level then return first.level > second.level end
+    local firstCount, secondCount = first.count or math.huge, second.count or math.huge
+    if firstCount ~= secondCount then return firstCount < secondCount end
     return first.id < second.id
 end
 
@@ -225,11 +239,14 @@ function ns.ScanInventory()
         name = ns.Plain(name)
         if not name then
             uncached[id] = true
-        elseif ns.Plain(itemSpell(id)) then
-            entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
-            local category = ns.Classify(id, ns.Plain(class), ns.Plain(subclass), name, entry.quest)
-            local list = grouped[category]
-            list[#list + 1] = entry
+        else
+            local spell = ns.Plain(itemSpell(id))
+            if spell then
+                entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
+                local category = ns.Classify(id, ns.Plain(class), ns.Plain(subclass), name, entry.quest, spell)
+                local list = grouped[category]
+                list[#list + 1] = entry
+            end
         end
     end
     collectToys(grouped, found)

@@ -39,3 +39,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Put an Assign categories button directly below Bar name.
 - Choose which end each bar grows from and layer its buttons above action bars.
 - Show item counts on main buttons and flyouts, including single items.
+- Prefer smaller stacks at the same item level and put edible reagents in Food or Drink.

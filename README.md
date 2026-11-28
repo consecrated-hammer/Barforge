@@ -58,8 +58,8 @@ your bags.
   Food until this is localised.
 - Bars used or customised in older builds carry over as regular bars.
   Fresh settings start with an empty Bars page.
-- Potions and other bag choices prefer higher item level. Hearths prefers
-  the standard Hearthstone as the first choice. The Hearthstones category also
+- Bag choices prefer higher item level, then the smaller total stack, then
+  the lower item ID. Hearths prefers the standard Hearthstone. The Hearthstones category also
   looks for the Dalaran and Garrison Hearthstones and the Innkeeper’s
   Daughter in the Toy Box.
 - The Mounts category includes bag mount items and favourite collected journal

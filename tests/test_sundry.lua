@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev10" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev11" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -73,6 +73,7 @@ local function run(forever, saved)
         end,
         GetItemSpell = function(id)
             if id == 20 then return "Drink", 1020 end
+            if id == 6289 then return "Food", 5004 end
             if id ~= 16 then return "Use", id + 1000 end
         end,
     }
@@ -126,7 +127,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev10 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev11 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -207,6 +208,23 @@ local function run(forever, saved)
     equal(ns.frames[15].flyouts.drink.buttons[1]:GetAttribute("item1"), "item:20", "drink found by its use spell")
     equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:19", "food that also restores mana stays Food")
     equal(#ns.frames[4].flyouts.food.buttons, 1, "drinks are not offered as food")
+    local foodList
+    catalog[6289] = { "Raw Longjaw Mud Snapper", 15, forever and 7 or 0, 0 }
+    catalog[414] = { "Dalaran Sharp", 15, 0, 5 }
+    bag[#bag + 1] = { 414, 5 }
+    bag[#bag + 1] = { 6289, 2 }
+    ns.Refresh()
+    foodList = ns.currentInventory.food
+    equal(foodList[1].id, 6289, "smaller stack wins the item-level tie")
+    equal(foodList[2].id, 414, "edible raw fish and cheese share Food")
+    equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:414", "fish and cheese use one button and flyout")
+    equal(#ns.currentInventory.utility, 0, "edible raw fish does not get a separate utility cell")
+    bag[#bag][2] = 5
+    ns.Refresh()
+    equal(ns.currentInventory.food[1].id, 414, "lower item ID breaks a tie in both level and count")
+    table.remove(bag)
+    table.remove(bag)
+    ns.Refresh()
     local _, _, _, drinkX, drinkY = ns.frames[15]:GetPoint()
     local _, _, _, foodX, foodY = ns.frames[4]:GetPoint()
     assert(drinkX ~= foodX or drinkY ~= foodY, "Drink has its own position")
