@@ -41,3 +41,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Show item counts on main buttons and flyouts, including single items.
 - Prefer smaller stacks at the same item level and put edible reagents in Food or Drink.
 - Remove or restore individual category items on each bar under Categories → Items.
+- Add None to category assignments to clear a category from all bars.

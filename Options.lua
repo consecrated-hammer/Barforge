@@ -261,7 +261,7 @@ end
 -- ── Category rows ─────────────────────────────────────────────────────────
 
 local function categoryAssignmentButton(frame, row, key, x)
-    local hint = "Tick a bar to assign this category. Untick it to remove the whole category from that bar."
+    local hint = "Tick or untick individual bars. Choose None to clear all assignments for this category."
     local title = UI.FontString(row, "GameFontHighlightSmall", "muted")
     title:SetPoint("TOPLEFT", x, -6)
     title:SetText("Bars")
@@ -274,13 +274,15 @@ local function categoryAssignmentButton(frame, row, key, x)
             if ns.BarHasCategory(index, key) then labels[#labels + 1] = ns.BarLabel(index) end
         end
         local count = #labels
-        button:SetText(count == 0 and "No bars" or (count == 1 and labels[1] or (count .. " bars")))
+        button:SetText(count == 0 and "None" or (count == 1 and labels[1] or (count .. " bars")))
     end
     local function open(self)
-        local menu = {}
+        local menu, assigned = {}, false
         for index, bar in ipairs(ns.db.bars) do
             if bar.created then
-                menu[#menu + 1] = { text = ns.BarLabel(index), checked = ns.BarHasCategory(index, key),
+                local checked = ns.BarHasCategory(index, key)
+                assigned = assigned or checked
+                menu[#menu + 1] = { text = ns.BarLabel(index), checked = checked,
                     func = function()
                         bar.categories[key] = not bar.categories[key] or nil
                         ns.Refresh()
@@ -290,6 +292,12 @@ local function categoryAssignmentButton(frame, row, key, x)
             end
         end
         if #menu == 0 then menu[1] = { text = "Add a bar in Bars first", title = true } end
+        menu[#menu + 1] = { text = "None", checked = not assigned, func = function()
+            if not assigned then return end
+            for _, bar in ipairs(ns.db.bars) do bar.categories[key] = nil end
+            ns.Refresh()
+            render()
+        end }
         HC.Menu:Open(menu, self, 190)
     end
     button:SetScript("OnClick", open)

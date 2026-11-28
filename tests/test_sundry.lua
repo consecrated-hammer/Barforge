@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev12" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev13" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -127,7 +127,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev12 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev13 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -319,6 +319,21 @@ local function run(forever, saved)
     equal(potions.buttons[2]:GetAttribute("item1"), "item:14", "second category gets a secure button")
     assign("flasks", "Potions")
     equal(ns.BarHasCategory(1, "flasks"), false, "category menu also removes assignments")
+    assign("flasks", "Potions")
+    assign("flasks", "None")
+    equal(ns.BarHasCategory(1, "flasks"), false, "None clears the first assignment")
+    equal(ns.BarHasCategory(2, "flasks"), false, "None also clears the other assignment")
+    equal(ns.BarHasCategory(1, "potions"), true, "None leaves other categories assigned")
+    equal(ns.categoryBarControls.flasks:GetText(), "None", "dropdown shows the cleared state")
+    wow.Click(ns.categoryBarControls.flasks)
+    local lastOption
+    for _, row in ipairs(ns.HammerCore.Menu.items) do
+        if row:IsShown() then lastOption = row.spec end
+    end
+    equal(lastOption.text, "None", "None appears after named bars")
+    equal(lastOption.checked, true, "None is checked when unassigned")
+    ns.HammerCore.Menu:Close()
+    assign("flasks", "Flasks")
 
     settings:Select("Bars")
     wow.Click(ns.addBarButton)
