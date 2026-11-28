@@ -341,6 +341,89 @@ function ns.HideDragPreview()
     if preview then preview:Hide() end
 end
 
+-- The settings preview, as in Salve and Buffsmith: while settings are open
+-- and the preview is on, the bar being edited is drawn where it sits, with
+-- its own icons in bar order, even when its visibility rules hide it.  When
+-- the live bar is already showing, only the outline is drawn on top so the
+-- icons don't appear twice.  Like the drag preview it is plain textures.
+local settingsPreview
+local function previewIcons(index)
+    local icons = {}
+    for _, button in ipairs(ns.BarButtons(index)) do
+        if button.category then
+            local list = ns.currentInventory and ns.currentInventory[button.category.key]
+            local first = list and list[1]
+            icons[#icons + 1] = first and first.icon or Look.categoryIcons[button.category.key]
+        else
+            local live = ns.CustomEntry(button.entry)
+            icons[#icons + 1] = live and live.icon or EMPTY_ICON
+        end
+    end
+    return icons
+end
+
+function ns.PreviewOn() return ns.previewOn == true end
+
+function ns.SetPreview(on)
+    ns.previewOn = on and true or nil
+    ns.RefreshPreview()
+end
+
+function ns.RefreshPreview()
+    local index = ns.selectedBar
+    local config = index and ns.db.bars[index]
+    local settings = ns.HammerCore.Settings
+    local open = settings and settings.IsShown and settings:IsShown()
+    if not (ns.previewOn and open and config and config.created) then
+        if settingsPreview then settingsPreview:Hide() end
+        return
+    end
+    if not settingsPreview then
+        settingsPreview = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        settingsPreview:SetFrameStrata("FULLSCREEN")
+        settingsPreview:EnableMouse(false)
+        Theme.Surface(settingsPreview, "transparent", "edge")
+        settingsPreview.icons = {}
+        settingsPreview.label = settingsPreview:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        settingsPreview.label:SetPoint("BOTTOMLEFT", settingsPreview, "TOPLEFT", 0, 4)
+        ns.settingsPreview = settingsPreview
+    end
+    local view, frame = settingsPreview, ns.frames[index]
+    local icons = previewIcons(index)
+    local sample = #icons == 0
+    if sample then icons = { EMPTY_ICON, EMPTY_ICON, EMPTY_ICON } end
+    local live = frame and frame:IsShown() and (frame.used or 0) > 0
+    local baseX, baseY = ns.BarPosition(index)
+    local layout = barLayout(config, #icons, baseX, baseY)
+    view:ClearAllPoints()
+    view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
+    view:SetSize(layout.width, layout.height)
+    if live then view:SetBackdropColor(0, 0, 0, 0) else view:SetBackdropColor(Look.Unpack("ghost")) end
+    view:SetBackdropBorderColor(Look.Unpack("sundry"))
+    view.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
+    for i = 1, math.max(#icons, #view.icons) do
+        local texture = view.icons[i]
+        if not texture then
+            texture = view:CreateTexture(nil, "ARTWORK")
+            texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            view.icons[i] = texture
+        end
+        if icons[i] and not live then
+            texture:SetTexture(icons[i])
+            texture:SetAlpha(sample and 0.35 or 0.9)
+            texture:SetSize(config.size - 2, config.size - 2)
+            texture:ClearAllPoints()
+            local offsetX, offsetY = buttonOffset(layout, i)
+            texture:SetPoint("TOPLEFT", view, "TOPLEFT", offsetX + 1, offsetY - 1)
+            texture:Show()
+        else
+            texture:Hide()
+        end
+    end
+    view.index, view.live = index, live
+    view:Show()
+end
+
 local function updateBarAlpha(frame, fade)
     if frame.grip.moving then
         frame:SetAlpha(0)
@@ -704,6 +787,7 @@ function ns.Refresh()
         ns.SortByBarOrder(i, groups, function(group) return group.order end)
         renderBar(i, ns.db.bars[i], groups)
     end
+    ns.RefreshPreview()
 end
 
 function ns.QueueRefresh()

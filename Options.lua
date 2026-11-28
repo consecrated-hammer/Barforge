@@ -49,6 +49,7 @@ function ns.SelectBar(index)
         end
     end
     ns.selectedBar = index or 1
+    ns.RefreshPreview()
 end
 
 -- Opens the editor on one bar. The on-screen handles call this on click.
@@ -907,8 +908,18 @@ local function buildVisibility(panel)
     return layout()
 end
 
+-- As in Salve and Buffsmith: the header shows the bar being edited on screen.
+local PREVIEW_ACTION = {
+    text = function() return ns.PreviewOn() and "Hide preview" or "Show live preview" end,
+    onClick = function()
+        ns.SetPreview(not ns.PreviewOn())
+        refreshPage()
+    end,
+    hint = "Show the bar you're editing where it sits on screen, even when its visibility rules hide it.",
+}
+
 HC.Settings:NewPage({ name = PAGE_BARS, description = "Each bar's buttons, layout, and visibility.",
-    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1,
+    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1, headerAction = PREVIEW_ACTION,
     pinned = { height = PICKER_H, build = buildPicker },
     tabs = {
         { name = TAB_CONTENTS, build = buildContents },
