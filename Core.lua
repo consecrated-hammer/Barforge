@@ -15,7 +15,7 @@ local function barDefaults()
         created = false, enabled = true, locked = false, size = 36, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
-        splitCategories = true,
+        splitCategories = true, handle = "START",
     }
 end
 

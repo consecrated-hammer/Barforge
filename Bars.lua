@@ -211,36 +211,65 @@ local function setEntry(button, entry, size, category)
     button:SetShown(entry ~= nil)
 end
 
-local function gripOffsetY(config)
-    return config.direction == "UP" and -(config.size + HANDLE_SIZE + HANDLE_GAP) or HANDLE_GAP
+-- Where the handle sits: START keeps it at the first icon, on the side
+-- away from growth; the rest are sides and corners of the whole bar.
+ns.handlePositions = { "START", "TOP", "BOTTOM", "LEFT", "RIGHT", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+ns.handlePositionLabels = { "Start of bar", "Top", "Bottom", "Left", "Right", "Top left", "Top right", "Bottom left", "Bottom right" }
+
+-- The handle's bottom-left corner relative to the bar's top-left corner.
+local function gripOffset(config, width, height, firstX, firstY)
+    local size, h, g = config.size, HANDLE_SIZE, HANDLE_GAP
+    local position = config.handle or "START"
+    local inset = (size - h) / 2
+    local top, bottom, middle = g, -height - g - h, -height / 2 - h / 2
+    if position == "TOP" then return (width - h) / 2, top end
+    if position == "BOTTOM" then return (width - h) / 2, bottom end
+    if position == "LEFT" then return -g - h, middle end
+    if position == "RIGHT" then return width + g, middle end
+    if position == "TOPLEFT" then return inset, top end
+    if position == "TOPRIGHT" then return width - size + inset, top end
+    if position == "BOTTOMLEFT" then return inset, bottom end
+    if position == "BOTTOMRIGHT" then return width - size + inset, bottom end
+    return firstX + inset, firstY + (config.direction == "UP" and -(size + h + g) or g)
 end
 
--- Positions are saved at the first icon, even when the bar grows backwards.
+local function barShape(config, count)
+    local direction, size = config.direction, config.size
+    local horizontal = direction == "RIGHT" or direction == "LEFT"
+    local length = math.max(1, count) * (size + GAP) - GAP
+    local width, height = horizontal and length or size, horizontal and size or length
+    local firstX = direction == "LEFT" and width - size or 0
+    local firstY = direction == "UP" and size - height or 0
+    return width, height, firstX, firstY, horizontal
+end
+
+-- Positions are saved at the first icon, even when the bar grows backwards
+-- or the handle sits elsewhere.
 local function gripPosition(grip)
     local cx, cy = UIParent:GetCenter()
     local left, bottom = grip:GetLeft(), grip:GetBottom()
     if not (cx and cy and left and bottom) then return nil end
     local config = ns.db.bars[grip.index]
-    return left - cx - (config.size - HANDLE_SIZE) / 2, bottom - cy - gripOffsetY(config)
+    local frame = ns.frames[grip.index]
+    local width, height, firstX, firstY = barShape(config, frame and frame.used or 0)
+    local dx, dy = gripOffset(config, width, height, firstX, firstY)
+    return left - cx - dx + firstX, bottom - cy - dy + firstY
 end
 
 local function barLayout(config, count, anchorX, anchorY)
     local direction, size = config.direction, config.size
-    local horizontal = direction == "RIGHT" or direction == "LEFT"
+    local width, height, firstX, firstY, horizontal = barShape(config, count)
     local step = size + GAP
-    local length = math.max(1, count) * step - GAP
-    local width, height = horizontal and length or size, horizontal and size or length
-    local firstX = direction == "LEFT" and width - size or 0
-    local firstY = direction == "UP" and size - height or 0
     local x, y = anchorX - firstX, anchorY - firstY
+    local gripX, gripY = gripOffset(config, width, height, firstX, firstY)
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
     if halfW > 0 and halfH > 0 then
-        local above = direction ~= "UP" and HANDLE_SIZE + HANDLE_GAP or 0
-        local below = direction == "UP" and HANDLE_SIZE + HANDLE_GAP or 0
-        x = math.max(-halfW, math.min(halfW - width, x))
-        y = math.min(halfH - above, math.max(-halfH + height + below, y))
+        -- Keep the bar and its handle on screen together.
+        x = math.max(-halfW - math.min(0, gripX), math.min(halfW - math.max(width, gripX + HANDLE_SIZE), x))
+        y = math.min(halfH - math.max(0, gripY + HANDLE_SIZE), math.max(-halfH + math.max(height, -gripY), y))
     end
     return {
+        gripX = gripX, gripY = gripY,
         x = x, y = y, width = width, height = height, firstX = firstX, firstY = firstY,
         horizontal = horizontal,
         stepX = horizontal and (direction == "LEFT" and -step or step) or 0,
@@ -511,8 +540,7 @@ local function renderBar(index, config, groups)
     frame:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
     if not frame.grip.moving then
         frame.grip:ClearAllPoints()
-        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER",
-            layout.x + layout.firstX + (size - HANDLE_SIZE) / 2, layout.y + layout.firstY + gripOffsetY(config))
+        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", layout.x + layout.gripX, layout.y + layout.gripY)
     end
     local side = config.flyout
     if side == "AUTO" then

@@ -512,6 +512,27 @@ local function run(forever, saved)
         equal(select(5, food:GetPoint()), dragY, direction .. " lands at preview y")
     end
 
+    -- Every handle position keeps the bar still when the handle is dropped
+    -- where it already sits, and the side positions sit beside the bar.
+    config.direction, config.x, config.y = "RIGHT", -100, -60
+    for _, position in ipairs(ns.handlePositions) do
+        config.handle = position
+        ns.Refresh()
+        local _, _, _, handleX, handleY = foodGrip:GetPoint()
+        local _, _, _, frameX, frameY = food:GetPoint()
+        if position == "RIGHT" then equal(handleX, frameX + food:GetWidth() + 2, "a right handle sits past the last icon") end
+        if position == "LEFT" then equal(handleX, frameX - 12, "a left handle sits before the first icon") end
+        if position == "BOTTOM" then equal(handleY, frameY - food:GetHeight() - 12, "a bottom handle sits under the bar") end
+        foodGrip.GetLeft = function() return 640 + handleX end
+        foodGrip.GetBottom = function() return 400 + handleY end
+        foodGrip.scripts.OnDragStart(foodGrip)
+        foodGrip.scripts.OnDragStop(foodGrip)
+        equal(config.x, -100, position .. " handle keeps the saved x")
+        equal(config.y, -60, position .. " handle keeps the saved y")
+    end
+    config.handle = nil
+    ns.Refresh()
+
     foodGrip.scripts.OnDragStart(foodGrip)
     ns.SetLocked(true)
     equal(food:GetAlpha(), 1, "locking during a drag restores the bar")

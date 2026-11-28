@@ -693,6 +693,9 @@ local function buildLayout(panel)
     end, hasSelectedBar)
     add(function(frame, y)
         _, y = UI.Header(frame, "Position", y, Look.barIcon)
+        local handleGet, handleSet = barSetting("handle")
+        _, y = UI.Dropdown(frame, "Handle position", "Where this bar's drag handle sits.", y,
+            ns.handlePositions, ns.handlePositionLabels, function() return handleGet() or "START" end, handleSet)
         _, y = UI.Text(frame, "Drag the bar's handle on screen, or nudge it here. Shift-click nudges 10 px.", y)
         local where
         where, y = UI.Text(frame, "", y, "text")

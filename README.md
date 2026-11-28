@@ -14,6 +14,8 @@ your bags.
 3. Drag the small gold square to move the bar. While you drag, a preview
    shows where the icons will land. Right-click the square to edit the bar,
    lock or unlock its position, reset its position, or open Sundry settings.
+   Each bar's **Handle position** setting moves the square to a side or
+   corner of the bar.
 4. Click an icon to use the displayed choice. Hover a button with a **+** to
    see alternatives. Right-click the button to keep its flyout open.
 
