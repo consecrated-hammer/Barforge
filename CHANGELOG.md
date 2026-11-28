@@ -38,3 +38,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Assign categories to any number of bars and choose each bar's icon size in Layout.
 - Put an Assign categories button directly below Bar name.
 - Choose which end each bar grows from and layer its buttons above action bars.
+- Show item counts on main buttons and flyouts, including single items.

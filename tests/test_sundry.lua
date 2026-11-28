@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev9" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev10" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -59,6 +59,13 @@ local function run(forever, saved)
         end,
     }
     C_Item = {
+        GetItemCount = function(id)
+            local count = 0
+            for _, slot in ipairs(bag) do
+                if slot[1] == id then count = count + slot[2] end
+            end
+            return count
+        end,
         GetItemInfo = function(id)
             local entry = catalog[id]
             if not entry or (id == 17 and not ready) then return end
@@ -119,7 +126,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev9 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev10 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -176,6 +183,22 @@ local function run(forever, saved)
     local potions = ns.frames[1]
     equal(potions.buttons[1]:GetAttribute("item1"), "item:11", "higher level potion selected")
     equal(potions.buttons[1].count:GetText(), 6, "stacks merge")
+    equal(ns.frames[2].buttons[1].count:GetText(), 1, "a single item shows its count")
+    local alternativeCount = potions.flyouts.potions.buttons[1]
+    equal(alternativeCount.count:GetText(), 3, "the flyout shows its own stack count")
+    bag[2][2] = 1
+    event("BAG_UPDATE_COOLDOWN")
+    equal(alternativeCount.count:GetText(), 1, "a flyout shows a count of one")
+    for _, button in ipairs({ potions.buttons[1], alternativeCount }) do
+        local labels = button.count:GetParent()
+        assert(labels:GetFrameLevel() > button.cooldown:GetFrameLevel(), "counts sit above cooldowns")
+        equal(labels:IsMouseEnabled(), false, "count overlay leaves hover and clicks to the button")
+    end
+    bag[2][2] = 0
+    event("BAG_UPDATE_COOLDOWN")
+    equal(alternativeCount.count:GetText(), 0, "a depleted assigned item shows zero while awaiting refresh")
+    bag[2][2] = 3
+    event("BAG_UPDATE_COOLDOWN")
     equal(ns.frames[2].buttons[1]:GetAttribute("item1"), "item:14", "flasks get their own bar")
     equal(ns.frames[3].buttons[1]:GetAttribute("item1"), "item:6948", "bag hearthstone is first")
     equal(ns.frames[4].buttons[1]:GetAttribute("item1"), "item:12", "ordinary food")
