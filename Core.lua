@@ -12,7 +12,7 @@ local legacyStarter = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = tr
 
 local function barDefaults()
     return {
-        created = false, enabled = true, locked = false, size = 36, direction = "HORIZONTAL", flyout = "AUTO",
+        created = false, enabled = true, locked = false, size = 36, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {},
     }
@@ -23,6 +23,11 @@ local function defaults()
         alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {} }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
+end
+
+local function normalizeDirection(bar)
+    if bar.direction == "HORIZONTAL" then bar.direction = "RIGHT"
+    elseif bar.direction == "VERTICAL" then bar.direction = "DOWN" end
 end
 
 local function changedLegacyBar(bar, baseline)
@@ -41,6 +46,7 @@ local function migrateLayout(layout)
     if not bars or (bars[1] and bars[1].created ~= nil) then return end
     for index, bar in ipairs(bars) do
         local baseline = barDefaults()
+        normalizeDirection(bar)
         bar.created = changedLegacyBar(bar, baseline)
         bar.categories = bar.categories or {}
         for _, category in ipairs(ns.categories) do
@@ -82,6 +88,7 @@ local function initDefaults()
     end
     for index, values in ipairs(initial.bars) do
         db.bars[index] = db.bars[index] or {}
+        normalizeDirection(db.bars[index])
         for key, value in pairs(values) do
             if db.bars[index][key] == nil then db.bars[index][key] = value end
         end

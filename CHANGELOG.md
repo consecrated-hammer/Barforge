@@ -37,3 +37,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Start with player-created bars and give each a gold handle with a right-click menu.
 - Assign categories to any number of bars and choose each bar's icon size in Layout.
 - Put an Assign categories button directly below Bar name.
+- Choose which end each bar grows from and layer its buttons above action bars.

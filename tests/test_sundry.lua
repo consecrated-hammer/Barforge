@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev8" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev9" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -119,7 +119,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev8 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev9 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -128,7 +128,7 @@ local function run(forever, saved)
     if saved then
         local db = ns.db
         equal(db.bars[2].x, 321, "legacy bar position kept")
-        equal(db.bars[3].direction, "VERTICAL", "legacy layout kept")
+        equal(db.bars[3].direction, "DOWN", "legacy vertical layout still grows down")
         equal(ns.BarHasCategory(7, "flasks"), true, "legacy route kept")
         equal(db.primaryModes.potions, "LAST", "legacy priority kept")
         equal(db.bars[12].label, "Mine", "custom bar name kept")
@@ -162,6 +162,7 @@ local function run(forever, saved)
     settings:Select("Edit bar", "Contents")
     assert(#settings:Search("Show when", 40) >= 1, "bar visibility settings are searchable")
     assert(#settings:Search("Icon size", 40) >= 1, "icon size is searchable")
+    assert(#settings:Search("Grow from", 40) >= 1, "growth setting is searchable")
     local created = { [1] = { "Potions", "potions", "stones" }, [2] = { "Flasks", "flasks" },
         [3] = { "Hearths", "hearth" }, [4] = { "Food", "food" }, [5] = { "Buff Food", "buffFood" },
         [6] = { "Mounts", "mounts" }, [7] = { "Toys", "toys" }, [8] = { "Quests", "quest" },
@@ -192,6 +193,10 @@ local function run(forever, saved)
     assert(potionX ~= flaskX, "bar anchors are independent")
 
     local flyout = potions.flyouts.potions
+    equal(potions:GetFrameStrata(), "HIGH", "bars are layered above action bars")
+    equal(potions.buttons[1]:GetFrameStrata(), "HIGH", "primary buttons get the raised interaction layer")
+    equal(flyout.buttons[1]:GetFrameStrata(), "HIGH", "flyout buttons get the raised interaction layer")
+    equal(potions.grip:GetFrameStrata(), "HIGH", "handles share the raised interaction layer")
     equal(flyout:IsShown(), false, "flyout starts closed")
     combat = true
     potions.buttons[1]:secureClick("RightButton")
@@ -379,7 +384,7 @@ local function run(forever, saved)
     local _, _, _, barX, barY = food:GetPoint()
     equal(barX, previewX, "the bar lands where the preview showed")
     equal(barY, previewY, "the bar lands where the preview showed")
-    ns.db.bars[4].direction = "VERTICAL"
+    ns.db.bars[4].direction = "DOWN"
     ns.Refresh()
     foodGrip.GetLeft, foodGrip.GetBottom = function() return 100 end, function() return 700 end
     foodGrip.scripts.OnDragStart(foodGrip)
@@ -392,12 +397,44 @@ local function run(forever, saved)
     local _, _, _, bx, by = food:GetPoint()
     equal(bx, vx, "vertical bar lands on its preview")
     equal(by, vy, "vertical bar lands on its preview")
+    local config = ns.db.bars[4]
+    config.x, config.y = -100, -60
+    for _, fixture in ipairs({ { "UP", 0, 40 }, { "LEFT", -40, 0 } }) do
+        local direction, stepX, stepY = unpack(fixture)
+        config.direction = direction
+        ns.Refresh()
+        local _, _, _, frameX, frameY = food:GetPoint()
+        local _, _, _, firstX, firstY = food.buttons[1]:GetPoint()
+        local _, _, _, secondX, secondY = food.buttons[2]:GetPoint()
+        equal(frameX + firstX, config.x, direction .. " keeps the first icon's x")
+        equal(frameY + firstY, config.y, direction .. " keeps the first icon's y")
+        equal(secondX - firstX, stepX, direction .. " uses the expected x stride")
+        equal(secondY - firstY, stepY, direction .. " uses the expected y stride")
+        local _, _, _, handleX, handleY = foodGrip:GetPoint()
+        if direction == "UP" then equal(handleY, config.y - 48, "handle stays below upward growth") end
+        config.categories.drink = nil
+        ns.Refresh()
+        equal(select(4, foodGrip:GetPoint()), handleX, direction .. " keeps the handle still as contents change")
+        equal(select(5, foodGrip:GetPoint()), handleY, direction .. " keeps the handle still as contents change")
+        config.categories.drink = true
+        ns.Refresh()
+        foodGrip.GetLeft = function() return 640 + handleX + 30 end
+        foodGrip.GetBottom = function() return 400 + handleY + 20 end
+        foodGrip.scripts.OnDragStart(foodGrip)
+        local _, _, _, dragX, dragY = view:GetPoint()
+        equal(select(4, view.icons[2]:GetPoint()), secondX + 1, direction .. " preview uses the same x offset")
+        equal(select(5, view.icons[2]:GetPoint()), secondY - 1, direction .. " preview uses the same y offset")
+        foodGrip.scripts.OnDragStop(foodGrip)
+        equal(select(4, food:GetPoint()), dragX, direction .. " lands at preview x")
+        equal(select(5, food:GetPoint()), dragY, direction .. " lands at preview y")
+    end
+
     foodGrip.scripts.OnDragStart(foodGrip)
     ns.SetLocked(true)
     equal(food:GetAlpha(), 1, "locking during a drag restores the bar")
     equal(view:IsShown(), false, "locking during a drag hides the preview")
     ns.SetLocked(false)
-    ns.db.bars[4].direction = "HORIZONTAL"
+    ns.db.bars[4].direction = "RIGHT"
     ns.db.bars[4].categories.drink = nil
     ns.ResetPosition(4)
     ns.db.bars[13].created = true

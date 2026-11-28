@@ -12,7 +12,8 @@ local PAGE_BARS, PAGE_EDIT, PAGE_CATEGORIES = "Bars", "Edit bar", "Categories"
 local TAB_CONTENTS, TAB_LAYOUT, TAB_VISIBILITY = "Contents", "Layout", "Visibility"
 local ROW_H, MAX_ENTRIES = 56, 12
 
-local directions, directionLabels = { "HORIZONTAL", "VERTICAL" }, { "Horizontal", "Vertical" }
+local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
+local directionLabels = { "Left (grow right)", "Right (grow left)", "Top (grow down)", "Bottom (grow up)" }
 local flyouts, flyoutLabels = { "AUTO", "UP", "DOWN", "LEFT", "RIGHT" }, { "Automatic", "Up", "Down", "Left", "Right" }
 local choiceValues = { "PRIORITY", "LAST", "SHUFFLE" }
 local choiceLabels = { "Highest priority", "Last used", "Shuffle after use" }
@@ -669,7 +670,7 @@ local function buildLayout(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Buttons", y, Look.barIcon)
         local get, set = barSetting("direction")
-        _, y = UI.Dropdown(frame, "Direction", "Which way the bar grows from its handle.", y, directions, directionLabels, get, set)
+        _, y = UI.Dropdown(frame, "Grow from", "The first icon and handle stay at this end as the bar fills.", y, directions, directionLabels, get, set)
         get, set = barSetting("size")
         _, y = UI.Slider(frame, "Icon size", "Change this bar's button size.", y, 24, 56, 2, get, set,
             function(value) return value .. " px" end)

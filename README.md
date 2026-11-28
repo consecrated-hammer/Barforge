@@ -22,7 +22,7 @@ your bags.
 - **Bars** creates, enables, and edits player-made bars. **Contents** is
   where you name or delete a bar and add individual items, spells, or toys.
   Drop an entry into the editor, pick one you own, or enter an ID, link, or
-  name. **Layout** includes per-bar direction, icon size, flyout direction,
+  name. **Layout** includes where each bar grows from, icon size, flyout direction,
   and position. **Visibility** sets combat, target, group, and mount rules,
   with options for vehicles, pet battles, and fading until mouseover.
 - **Categories** assigns each category to one or more bars. **Show first**

@@ -143,6 +143,7 @@ end
 
 local function createButton(parent, owner)
     local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,BackdropTemplate")
+    button:SetFrameStrata("HIGH")
     button:SetAttribute("useOnKeyDown", false)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     Theme.Surface(button, "field", "edge")
@@ -206,29 +207,45 @@ local function setEntry(button, entry, size, category)
     button:SetShown(entry ~= nil)
 end
 
--- Where a bar's top-left lands for a handle at its current spot.
+local function gripOffsetY(config)
+    return config.direction == "UP" and -(config.size + HANDLE_SIZE + HANDLE_GAP) or HANDLE_GAP
+end
+
+-- Positions are saved at the first icon, even when the bar grows backwards.
 local function gripPosition(grip)
     local cx, cy = UIParent:GetCenter()
     local left, bottom = grip:GetLeft(), grip:GetBottom()
     if not (cx and cy and left and bottom) then return nil end
-    return left - cx - (ns.db.bars[grip.index].size - HANDLE_SIZE) / 2, bottom - cy - HANDLE_GAP
+    local config = ns.db.bars[grip.index]
+    return left - cx - (config.size - HANDLE_SIZE) / 2, bottom - cy - gripOffsetY(config)
 end
 
--- A bar's size for a number of buttons; an empty bar keeps one slot.
-function ns.BarSize(config, count)
-    local length = math.max(1, count) * (config.size + GAP) - GAP
-    if config.direction == "HORIZONTAL" then return length, config.size end
-    return config.size, length
-end
-
--- Keeps the bar and its handle on screen, as rendering does.
-function ns.ClampPosition(x, y, width, height)
+local function barLayout(config, count, anchorX, anchorY)
+    local direction, size = config.direction, config.size
+    local horizontal = direction == "RIGHT" or direction == "LEFT"
+    local step = size + GAP
+    local length = math.max(1, count) * step - GAP
+    local width, height = horizontal and length or size, horizontal and size or length
+    local firstX = direction == "LEFT" and width - size or 0
+    local firstY = direction == "UP" and size - height or 0
+    local x, y = anchorX - firstX, anchorY - firstY
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
     if halfW > 0 and halfH > 0 then
+        local above = direction ~= "UP" and HANDLE_SIZE + HANDLE_GAP or 0
+        local below = direction == "UP" and HANDLE_SIZE + HANDLE_GAP or 0
         x = math.max(-halfW, math.min(halfW - width, x))
-        y = math.min(halfH - HANDLE_SIZE - HANDLE_GAP, math.max(-halfH + height, y))
+        y = math.min(halfH - above, math.max(-halfH + height + below, y))
     end
-    return x, y
+    return {
+        x = x, y = y, width = width, height = height, firstX = firstX, firstY = firstY,
+        horizontal = horizontal,
+        stepX = horizontal and (direction == "LEFT" and -step or step) or 0,
+        stepY = horizontal and 0 or (direction == "UP" and step or -step),
+    }
+end
+
+local function buttonOffset(layout, index)
+    return layout.firstX + (index - 1) * layout.stepX, layout.firstY + (index - 1) * layout.stepY
 end
 
 -- The drag preview is a plain frame of textures. It never takes the mouse and
@@ -252,15 +269,13 @@ function ns.UpdateDragPreview(index)
     local x, y = gripPosition(frame.grip)
     if not x then return end
     local count = frame.used or 0
-    local width, height = ns.BarSize(config, count)
-    x, y = ns.ClampPosition(x, y, width, height)
+    local layout = barLayout(config, count, x, y)
     local view = ensurePreview()
     view:ClearAllPoints()
-    view:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
-    view:SetSize(width, height)
+    view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
+    view:SetSize(layout.width, layout.height)
     view:SetBackdropColor(Look.Unpack("ghost"))
     view:SetBackdropBorderColor(Look.Unpack("sundry"))
-    local horizontal, step = config.direction == "HORIZONTAL", config.size + GAP
     for i = 1, math.max(1, count, #view.icons) do
         local texture = view.icons[i]
         if not texture and i <= math.max(1, count) then
@@ -275,15 +290,15 @@ function ns.UpdateDragPreview(index)
                 texture:SetAlpha(count > 0 and 0.85 or 0.35)
                 texture:SetSize(config.size - 2, config.size - 2)
                 texture:ClearAllPoints()
-                texture:SetPoint("TOPLEFT", view, "TOPLEFT",
-                    (horizontal and (i - 1) * step or 0) + 1, -(horizontal and 0 or (i - 1) * step) - 1)
+                local offsetX, offsetY = buttonOffset(layout, i)
+                texture:SetPoint("TOPLEFT", view, "TOPLEFT", offsetX + 1, offsetY - 1)
                 texture:Show()
             else
                 texture:Hide()
             end
         end
     end
-    view.index, view.x, view.y = index, x, y
+    view.index, view.x, view.y = index, layout.x, layout.y
     view:Show()
 end
 
@@ -328,6 +343,8 @@ end
 
 local function createBar(index)
     local frame = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    -- Put Sundry ahead of action-bar buttons without raising it over dialogs.
+    frame:SetFrameStrata("HIGH")
     frame:Hide()
     frame.buttons, frame.flyouts = {}, {}
 
@@ -336,7 +353,7 @@ local function createBar(index)
     local grip = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
     grip:Hide()
     grip:SetSize(HANDLE_SIZE, HANDLE_SIZE)
-    grip:SetFrameStrata("MEDIUM")
+    grip:SetFrameStrata("HIGH")
     grip:SetMovable(true)
     grip:SetClampedToScreen(true)
     grip:RegisterForDrag("LeftButton")
@@ -429,6 +446,7 @@ local function placeFlyout(frame, button, side, size, entries, oldOpen)
     end
     if not panel then
         panel = CreateFrame("Frame", nil, frame, "SecureHandlerBaseTemplate")
+        panel:SetFrameStrata("HIGH")
         panel:SetFrameLevel(frame:GetFrameLevel() + 6)
         panel.buttons = {}
         frame.flyouts[key] = panel
@@ -470,8 +488,6 @@ local function renderBar(index, config, groups)
     frame = frame or createBar(index)
 
     local size = config.size
-    local step = size + GAP
-    local horizontal = config.direction == "HORIZONTAL"
     -- Only a pinned flyout survives a rebuild; a hover flyout closes.
     local pinned = frame:GetAttribute("sundryPinned")
     local oldOpen = pinned and frame.flyouts[pinned] and frame.flyouts[pinned]:IsShown() and pinned or nil
@@ -483,20 +499,20 @@ local function renderBar(index, config, groups)
     local used = active and #groups or 0
     frame.used, frame.active = used, active
     if frame.grip.moving and (not active or config.locked) then frame.grip:cancelDrag() end
-    local width, height = ns.BarSize(config, used)
     local baseX, baseY = ns.BarPosition(index)
-    local x, y = ns.ClampPosition(baseX, baseY, width, height)
-    frame:SetSize(width, height)
+    local layout = barLayout(config, used, baseX, baseY)
+    frame:SetSize(layout.width, layout.height)
     frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
+    frame:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
     if not frame.grip.moving then
         frame.grip:ClearAllPoints()
-        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", x + (size - HANDLE_SIZE) / 2, y + HANDLE_GAP)
+        frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER",
+            layout.x + layout.firstX + (size - HANDLE_SIZE) / 2, layout.y + layout.firstY + gripOffsetY(config))
     end
     local side = config.flyout
     if side == "AUTO" then
-        if horizontal then side = y > 0 and "DOWN" or "UP"
-        else side = x > 0 and "LEFT" or "RIGHT" end
+        if layout.horizontal then side = layout.y - layout.height / 2 > 0 and "DOWN" or "UP"
+        else side = layout.x + layout.width / 2 > 0 and "LEFT" or "RIGHT" end
     end
     for i = 1, math.max(used, #frame.buttons) do
         local group = i <= used and groups[i]
@@ -508,8 +524,7 @@ local function renderBar(index, config, groups)
         setEntry(button, group and group.entries[1] or nil, size, group and group.key)
         button.tooltipAnchor = group and #group.entries > 1 and side == "RIGHT" and "ANCHOR_LEFT" or nil
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT",
-            horizontal and (i - 1) * step or 0, horizontal and 0 or -(i - 1) * step)
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", buttonOffset(layout, i))
         if group then
             button.flyoutKey = group.key
             placeFlyout(frame, button, side, size, group.entries, oldOpen)
