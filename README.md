@@ -54,15 +54,15 @@ your bags.
 - Food and drink share one item subclass. Sundry puts an item on Drink when
   its tooltip says it restores mana “while drinking” and nothing about health
   or eating. Food that restores health and mana, such as conjured food, stays
-  on Food. Without tooltip data, which is the case on WoW Forever and for
-  uncached items, the item's use spell decides: “Drink” goes to Drink.
+  on Food. Without tooltip data, such as for uncached items, the item's use
+  spell decides: “Drink” goes to Drink.
   Both checks read English text, so other client languages put drinks on
   Food until this is localised.
 - Bars used or customised in older builds carry over as regular bars.
   Fresh settings start with an empty Bars page.
 - Potions split into Health potions, Mana potions, and Other potions
   (rejuvenation, protection, and utility potions). The tooltip decides, or
-  the English item name where there's no tooltip data, as on WoW Forever.
+  the English item name where there's no tooltip data.
   Flasks and Elixirs are separate categories.
 - Food, drink, and buff food put whatever restores the most first, where the
   tooltip says. Prepared food goes ahead of edible cooking reagents, like
