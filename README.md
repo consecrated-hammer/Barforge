@@ -1,10 +1,19 @@
 # Barforge
 
-**Auto-filling utility bars for your items, spells, and toys.**
+**Auto-filling utility bars for your items, spells and toys.**<br>_No more digging through four bags for the good potion mid-pull._
 
-Barforge is a Retail and WoW Forever prototype. Each bar has its own position,
-size, layout, and visibility. Items are grouped by category as they arrive in
-your bags.
+[![Retail](https://img.shields.io/badge/retail-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/barforge) [![WoW Forever](https://img.shields.io/badge/wow%20forever-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/barforge) [![Release](https://img.shields.io/github/v/release/consecrated-hammer/Barforge?style=flat-square&color=4c9a7a&label=release)](https://github.com/consecrated-hammer/Barforge/releases) [![License](https://img.shields.io/badge/license-GPL--3.0-4c9a7a?style=flat-square)](https://github.com/consecrated-hammer/Barforge/blob/main/LICENSE.txt)
+
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/z3xKxRygDc) [![GitHub](https://img.shields.io/badge/github-source-6e7681?style=flat-square&logo=github&logoColor=white)](https://github.com/consecrated-hammer/Barforge) [![Buy Me a Coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/consecratedhammer)
+
+Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https://discord.gg/z3xKxRygDc). Bug reports go in `#bug-reports`, or you can open a [GitHub issue](https://github.com/consecrated-hammer/Barforge/issues).
+
+---
+
+Barforge makes bars that fill themselves from your bags, spellbook, mount
+journal and Toy Box, for Retail and WoW Forever. Each bar has its own
+position, size, layout and visibility, and its buttons keep up as items come
+and go.
 
 ## Getting started
 
@@ -68,7 +77,7 @@ your bags.
 | `/barforge profile [name]` | List profiles or switch to one |
 | `/barforge help` | List commands |
 
-## Prototype behaviour
+## How it sorts things
 
 - Automatic categories use bag item class and subclass, with a few name
   fallbacks for older item data. Buff Food uses the English “Well Fed” line

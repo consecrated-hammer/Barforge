@@ -271,6 +271,7 @@ HC:Init({
     savedVariable = "BarforgeDB",
     icon = ICON,
     db = function() return ns.db end,
+    whatsNew = ns.WHATS_NEW,
     onSettingsShown = function()
         if ns.db.previewWindowOpen ~= false then ns.Preview:Show() end
         ns.RefreshPreview()
@@ -288,7 +289,7 @@ HC:Init({
             .. "\nRefresh pending: " .. tostring(ns.pendingRefresh == true)
     end,
     about = {
-        note = "Auto-filling utility bars for your bag items.",
+        note = "Auto-filling utility bars for your items, spells and toys.",
     },
     resetPosition = function() ns.ResetPosition() end,
     toggle = { help = "Show or hide all bars", run = function()

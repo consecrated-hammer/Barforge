@@ -1,14 +1,17 @@
 ## Interface: 16001
 ## Title: Barforge (WoW Forever)
 ## Author: consecrated-hammer
-## Version: 0.1.0-dev13
-## X-ReleaseDate: 2026-11-28
+## Version: 1.0.0
+## X-ReleaseDate: 2026-11-29
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## AllowLoadGameType: camelot
 ## SavedVariables: BarforgeDB
 ## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## X-License: GPL-3.0
+## X-Website: https://github.com/consecrated-hammer/Barforge
+## X-CurseForge: https://www.curseforge.com/wow/addons/barforge
+## X-Curse-Project-ID: 1838603
 
 Libs\HammerCore\HammerCore.xml
 Inventory.lua
@@ -16,5 +19,6 @@ Look.lua
 Choices.lua
 Bars.lua
 Preview.lua
+WhatsNew.lua
 Core.lua
 Options.lua
