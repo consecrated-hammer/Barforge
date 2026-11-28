@@ -36,3 +36,4 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Let Combined Bar run alongside dedicated and custom bars.
 - Start with player-created bars and give each a gold handle with a right-click menu.
 - Assign categories to any number of bars and choose each bar's icon size in Layout.
+- Put an Assign categories button directly below Bar name.

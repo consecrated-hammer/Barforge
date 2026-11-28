@@ -26,7 +26,7 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev7" } })
+    wow.Install({ Sundry = { Version = "0.1.0-dev8" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     SundryDB = saved
     UIParent:SetSize(1280, 800)
@@ -119,7 +119,7 @@ local function run(forever, saved)
     event("ADDON_LOADED", "Sundry")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev7 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Sundry v0.1.0-dev8 loaded - type /sundry for settings, /sundry help for commands",
         "standard login line")
     SlashCmdList.SUNDRY("")
     local settings = ns.HammerCore.Settings
@@ -154,6 +154,12 @@ local function run(forever, saved)
     wow.Click(ns.addBarButton)
     equal(ns.selectedBar, 1, "Add bar opens the new bar")
     equal(settings.selected, "Edit bar", "new bar opens the editor")
+    local assignButton = assert(wow.FindButton("Assign categories"))
+    equal(wow.Visible(assignButton), true, "new bar offers category assignment")
+    wow.Click(assignButton)
+    equal(settings.selected, "Categories", "assignment button opens Categories")
+    equal(ns.selectedBar, 1, "assignment button keeps the new bar selected")
+    settings:Select("Edit bar", "Contents")
     assert(#settings:Search("Show when", 40) >= 1, "bar visibility settings are searchable")
     assert(#settings:Search("Icon size", 40) >= 1, "icon size is searchable")
     local created = { [1] = { "Potions", "potions", "stones" }, [2] = { "Flasks", "flasks" },
