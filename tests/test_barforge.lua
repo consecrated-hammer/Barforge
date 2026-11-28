@@ -202,14 +202,44 @@ local function run(forever, saved)
     equal(ns.Preview.note:GetText(), "Bar 1  ·  nothing on it yet", "an empty bar previews sample slots")
     equal(ns.Preview.icons[1]:IsShown(), true, "sample slots are drawn")
     ns.SetBarCategory(1, "potions", true)
-    equal(ns.Preview.note:GetText(), "Bar 1", "the preview follows changes to the bar")
+    equal(ns.Preview.note:GetText(), "Bar 1  ·  hover a + to open its choices, right-click to pin", "the preview follows changes to the bar")
     local previewGroups = ns.PreviewGroups(1)
     local choices = #previewGroups[1].icons - 1
     assert(choices > 0, "the potion fixture has alternatives to preview")
-    equal(ns.Preview.flyoutCells, math.min(choices, ns.db.bars[1].alternatives), "the preview draws the flyout's choices")
-    wow.Click(ns.Preview.flyouts)
-    equal(ns.Preview.flyoutCells, 0, "Show flyouts can be turned off")
-    wow.Click(ns.Preview.flyouts)
+    -- The preview behaves like the bar: hover opens, leaving closes, and
+    -- right-click pins, following this bar's own flyout settings.
+    local group = ns.Preview.groups[1]
+    equal(#group.choices, math.min(choices, ns.db.bars[1].alternatives), "the flyout holds the bar's number of choices")
+    equal(group.choices[1]:IsShown(), false, "flyouts start closed, as on the bar")
+    local main = group.main
+    main.IsMouseOver = function() return true end
+    main.scripts.OnEnter(main)
+    equal(group.choices[1]:IsShown(), true, "hovering a + opens its flyout")
+    main.IsMouseOver = function() return false end
+    main.scripts.OnLeave(main)
+    ns.Preview:CheckHover(0.1)
+    equal(group.choices[1]:IsShown(), true, "the flyout waits a moment after the pointer leaves")
+    ns.Preview:CheckHover(0.3)
+    equal(group.choices[1]:IsShown(), false, "then closes")
+    main.scripts.OnClick(main, "RightButton")
+    ns.Preview:CheckHover(1)
+    equal(group.choices[1]:IsShown(), true, "right-click pins it open")
+    ns.Refresh()
+    equal(ns.Preview.groups[1].choices[1]:IsShown(), true, "a pinned flyout survives a refresh")
+    main = ns.Preview.groups[1].main
+    main.scripts.OnClick(main, "RightButton")
+    equal(ns.Preview.groups[1].choices[1]:IsShown(), false, "right-click again unpins it")
+    ns.db.bars[1].hoverFlyouts = false
+    ns.Preview:Refresh()
+    main = ns.Preview.groups[1].main
+    main.scripts.OnEnter(main)
+    equal(ns.Preview.groups[1].choices[1]:IsShown(), false, "with hover flyouts off, hovering does nothing")
+    ns.db.bars[1].hoverFlyouts = true
+    ns.db.bars[1].mouseover = true
+    ns.Preview:Refresh()
+    equal(ns.Preview.frame:GetAlpha(), 0.18, "Fade until mouseover previews too")
+    ns.db.bars[1].mouseover = false
+    ns.Preview:Refresh()
     equal(ns.Preview.scrolls, false, "a small bar doesn't scroll")
     local realWidth = UIParent.GetWidth
     UIParent.GetWidth = function() return 300 end

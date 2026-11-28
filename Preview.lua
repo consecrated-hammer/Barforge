@@ -74,12 +74,6 @@ function Preview:Create()
     local onScreen = windowSwitch(controls, "Show on screen too",
         "Also draw the bar where it sits on screen, even when its visibility rules hide it.")
     onScreen:SetPoint("TOPLEFT", WINDOW_PAD - 14, -40)
-    local flyouts = windowSwitch(controls, "Show flyouts", "Draw each category's other choices, the way they open on the bar.")
-    flyouts:SetPoint("TOPLEFT", controls, "TOP", 0, -40)
-    flyouts:SetScript("OnClick", function()
-        ns.db.previewFlyouts = ns.db.previewFlyouts == false
-        Preview:Refresh()
-    end)
     openWith:SetScript("OnClick", function()
         ns.db.previewWindowOpen = ns.db.previewWindowOpen == false
         Preview:RefreshControls()
@@ -128,7 +122,9 @@ function Preview:Create()
     handle:SetSize(ns.BarGeometry.HANDLE_SIZE, ns.BarGeometry.HANDLE_SIZE)
 
     self.window, self.note, self.viewport, self.canvas, self.frame, self.handle = win, note, viewport, canvas, frame, handle
-    self.openWith, self.inFront, self.onScreen, self.flyouts = openWith, inFront, onScreen, flyouts
+    self.openWith, self.inFront, self.onScreen = openWith, inFront, onScreen
+    -- Hover flyouts close a moment after the pointer leaves, as on the bar.
+    win:SetScript("OnUpdate", function(_, elapsed) Preview:CheckHover(elapsed) end)
     self:ApplyLayer()
     return win
 end
@@ -144,7 +140,6 @@ function Preview:RefreshControls()
     self.openWith:SetChecked(ns.db.previewWindowOpen ~= false)
     self.inFront:SetChecked(ns.db.previewWindowOnTop ~= false)
     self.onScreen:SetChecked(ns.PreviewOn())
-    self.flyouts:SetChecked(ns.db.previewFlyouts ~= false)
 end
 
 function Preview:IsShown()
@@ -171,22 +166,115 @@ function Preview:Toggle()
     if self:IsShown() then self:Hide() else self:Show() end
 end
 
--- One square per button, laid out exactly as the bar lays them out.
-local function square(self, i)
-    local square = self.icons[i]
-    if square then return square end
+-- The preview works like the bar: hover a category for its flyout (when the
+-- bar opens flyouts on hover), right-click to pin or unpin it, and tooltips
+-- and fading follow the bar's own settings.  Clicks never use anything.
+local GRACE = 0.3
+
+local function cell(self, i)
+    local button = self.icons[i]
+    if button then return button end
     local T = ns.HammerCore.Theme
-    square = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
-    T.Surface(square, "field", "edge")
-    square.icon = square:CreateTexture(nil, "ARTWORK")
-    square.icon:SetPoint("TOPLEFT", 1, -1)
-    square.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    square.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    square.marker = square:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    square.marker:SetPoint("TOPRIGHT", -2, -1)
-    T.Text(square.marker, "accent")
-    self.icons[i] = square
-    return square
+    button = CreateFrame("Button", nil, self.frame, "BackdropTemplate")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    T.Surface(button, "field", "edge")
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetPoint("TOPLEFT", 1, -1)
+    button.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    button.marker = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    button.marker:SetPoint("TOPRIGHT", -2, -1)
+    T.Text(button.marker, "accent")
+    button:SetScript("OnEnter", function(b) Preview:Enter(b) end)
+    button:SetScript("OnLeave", function(b) Preview:Leave(b) end)
+    button:SetScript("OnClick", function(b, mouse) Preview:Click(b, mouse) end)
+    self.icons[i] = button
+    return button
+end
+
+local function config() return ns.db.bars[ns.selectedBar] end
+
+function Preview:ShowTooltip(button)
+    local bar = config()
+    local entry = button.entry
+    if not (bar and bar.tooltips and entry and GameTooltip) then return end
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    if entry.kind == "spell" then GameTooltip:SetSpellByID(entry.id)
+    elseif entry.kind == "toy" and GameTooltip.SetToyByItemID then GameTooltip:SetToyByItemID(entry.id)
+    else GameTooltip:SetItemByID(entry.id) end
+    if button.flyout then
+        GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
+            or "Right-click for other choices.")
+    end
+    GameTooltip:Show()
+end
+
+function Preview:Open(group, pinned)
+    for index, other in ipairs(self.groups or {}) do
+        for _, choice in ipairs(other.choices) do choice:SetShown(index == group) end
+    end
+    self.open, self.pinned, self.idle = group, pinned and group or nil, 0
+end
+
+function Preview:Close()
+    for _, other in ipairs(self.groups or {}) do
+        for _, choice in ipairs(other.choices) do choice:Hide() end
+    end
+    self.open, self.pinned = nil, nil
+end
+
+function Preview:Enter(button)
+    self.hovering = true
+    self:ShowTooltip(button)
+    local bar = config()
+    if button.flyout and bar and bar.hoverFlyouts ~= false and self.pinned ~= button.group then
+        self:Open(button.group, false)
+    end
+    self.idle = 0
+    self:ApplyFade()
+end
+
+function Preview:Leave(button)
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+    self.idle = 0
+end
+
+function Preview:Click(button, mouse)
+    if mouse ~= "RightButton" or not button.flyout then return end
+    if self.pinned == button.group then self:Close() else self:Open(button.group, true) end
+end
+
+local function over(frame) return frame:IsShown() and frame.IsMouseOver and frame:IsMouseOver() end
+
+-- A hover flyout stays while the pointer is on its button or its choices.
+function Preview:CheckHover(elapsed)
+    local group = self.open and self.groups and self.groups[self.open]
+    local inside = false
+    if group then
+        inside = over(group.main)
+        for _, choice in ipairs(group.choices) do inside = inside or over(choice) end
+    end
+    if group and not self.pinned then
+        if inside then self.idle = 0
+        else
+            self.idle = (self.idle or 0) + (elapsed or 0)
+            if self.idle >= GRACE then self:Close() end
+        end
+    end
+    self:ApplyFade()
+end
+
+-- "Fade until mouseover" previews too: faint until the pointer is over it.
+function Preview:ApplyFade()
+    local bar = config()
+    if not (self.frame and bar) then return end
+    local near = self.frame.IsMouseOver and self.frame:IsMouseOver()
+    for _, group in ipairs(self.groups or {}) do
+        near = near or over(group.main)
+        for _, choice in ipairs(group.choices) do near = near or over(choice) end
+    end
+    self.frame:SetAlpha(bar.mouseover and not near and 0.18 or 1)
 end
 
 local function capped()
@@ -201,10 +289,11 @@ function Preview:Refresh()
     if not self:IsShown() then return end
     self:RefreshControls()
     local index = ns.selectedBar
-    local config = index and ns.db.bars[index]
-    if not (config and config.created) then
+    local bar = index and ns.db.bars[index]
+    if not (bar and bar.created) then
         self.note:SetText("Add a bar to preview it.")
         self.frame:Hide()
+        self.groups = {}
         self.viewport:SetSize(WINDOW_MIN_WIDTH - WINDOW_PAD * 2, 80)
         self.window:SetSize(WINDOW_MIN_WIDTH, WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H + 80 + WINDOW_PAD)
         self.dock:Refresh()
@@ -214,55 +303,75 @@ function Preview:Refresh()
     local groups = ns.PreviewGroups(index)
     local sample = #groups == 0
     if sample then
-        for i = 1, 3 do groups[i] = { icons = { geometry.EMPTY_ICON }, sample = true } end
+        for i = 1, 3 do groups[i] = { icons = { geometry.EMPTY_ICON }, entries = {}, sample = true } end
     end
+    local openBefore, pinnedBefore = self.open, self.pinned
 
-    local size, step = config.size, config.size + geometry.GAP
+    local size, step = bar.size, bar.size + geometry.GAP
     local baseX, baseY = ns.BarPosition(index)
-    local layout = geometry.layout(config, #groups, 0, 0)
-    local side = ns.FlyoutSide(config, geometry.layout(config, #groups, baseX, baseY))
-    local showFlyouts = ns.db.previewFlyouts ~= false
-    local limit = config.alternatives or 4
+    local layout = geometry.layout(bar, #groups, 0, 0)
+    local side = ns.FlyoutSide(bar, geometry.layout(bar, #groups, baseX, baseY))
+    local limit = bar.alternatives or 4
     local dx = ({ LEFT = -1, RIGHT = 1 })[side] or 0
     local dy = ({ UP = 1, DOWN = -1 })[side] or 0
 
-    -- Extents in the frame's own units, y growing downwards.
+    -- Extents cover every flyout's reach, so opening one never resizes the
+    -- window; y grows downwards here.
     local left, top, right, bottom = 0, 0, layout.width, layout.height
     local used = 0
-    local function place(x, y, texture, alpha, marker)
+    local function place(x, y, texture, entry)
         used = used + 1
-        local cell = square(self, used)
-        cell:SetSize(size, size)
-        cell:ClearAllPoints()
-        cell:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, y)
-        cell.icon:SetTexture(texture)
-        cell:SetAlpha(alpha)
-        cell.marker:SetText(marker or "")
-        cell:Show()
+        local button = cell(self, used)
+        button:SetSize(size, size)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, y)
+        button.icon:SetTexture(texture)
+        button.entry, button.flyout, button.group = entry, nil, nil
+        button.marker:SetText("")
+        button:SetAlpha(1)
         left, right = math.min(left, x), math.max(right, x + size)
         top, bottom = math.min(top, -y), math.max(bottom, -y + size)
+        return button
     end
+    self.groups = {}
     for i, group in ipairs(groups) do
         local x, y = geometry.offset(layout, i)
-        local choices = #group.icons - 1
-        local alpha = group.sample and 0.35 or (group.category and choices < 0 and 0.35 or 1)
-        place(x, y, group.icons[1], alpha, group.category and choices > 0 and "+" or nil)
-        if showFlyouts and group.category then
-            for k = 1, math.min(choices, limit) do
-                place(x + dx * k * step, y + dy * k * step, group.icons[k + 1], 0.6)
+        local main = place(x, y, group.icons[1], group.entries[1])
+        main:SetAlpha((group.sample or group.empty) and 0.35 or 1)
+        main:Show()
+        local choices = {}
+        local count = group.category and math.min(#group.entries - 1, limit) or 0
+        if count > 0 then
+            main.flyout, main.group = true, i
+            main.marker:SetText("+")
+            for k = 1, count do
+                local choice = place(x + dx * k * step, y + dy * k * step, group.icons[k + 1], group.entries[k + 1])
+                choice.group = i
+                choice:Hide()
+                choices[k] = choice
             end
         end
+        self.groups[i] = { main = main, choices = choices }
     end
     for i = used + 1, #self.icons do self.icons[i]:Hide() end
-    local flyoutCount = used - #groups
-    self.note:SetText(ns.BarLabel(index) .. (sample and "  ·  nothing on it yet" or "")
-        .. (config.enabled and "" or "  ·  turned off"))
+    self.open, self.pinned = nil, nil
+    -- A pinned flyout survives a refresh, as on the bar.
+    if pinnedBefore and self.groups[pinnedBefore] and #self.groups[pinnedBefore].choices > 0 then
+        self:Open(pinnedBefore, true)
+    elseif openBefore and self.groups[openBefore] and #self.groups[openBefore].choices > 0 then
+        self:Open(openBefore, false)
+    end
+
+    local hint = bar.hoverFlyouts ~= false and "hover a + to open its choices, right-click to pin"
+        or "right-click a + to open its choices"
+    self.note:SetText(ns.BarLabel(index) .. (sample and "  ·  nothing on it yet" or ("  ·  " .. hint))
+        .. (bar.enabled and "" or "  ·  turned off"))
 
     local width, height = layout.width, layout.height
-    local showHandle = config.showHandle and true or false
+    local showHandle = bar.showHandle and true or false
     self.handle:SetShown(showHandle)
     if showHandle then
-        local hx, hy = geometry.grip(config, width, height, layout.firstX, layout.firstY)
+        local hx, hy = geometry.grip(bar, width, height, layout.firstX, layout.firstY)
         local h = geometry.HANDLE_SIZE
         self.handle:ClearAllPoints()
         self.handle:SetPoint("BOTTOMLEFT", self.frame, "TOPLEFT", hx, hy)
@@ -287,7 +396,7 @@ function Preview:Refresh()
     self.frame:SetPoint("TOPLEFT", self.canvas, "TOPLEFT",
         (canvasWidth - contentWidth) / 2 - left, -((canvasHeight - contentHeight) / 2 - top))
     self.frame:Show()
-    self.flyoutCells = flyoutCount
+    self:ApplyFade()
     self.window:SetSize(viewWidth + WINDOW_PAD * 2, WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H + viewHeight + WINDOW_PAD)
     self.dock:Refresh()
 end

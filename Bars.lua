@@ -654,17 +654,22 @@ end
 function ns.PreviewGroups(index)
     local groups = {}
     for _, button in ipairs(ns.BarButtons(index)) do
-        local icons = {}
+        local icons, entries = {}, {}
         if button.category then
             local key = button.category.key
             local list = ns.currentInventory and ns.currentInventory[key] or {}
-            for _, entry in ipairs(ns.CategoryEntries(index, key, list)) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
+            for _, entry in ipairs(ns.CategoryEntries(index, key, list)) do
+                icons[#icons + 1] = entry.icon or EMPTY_ICON
+                entries[#entries + 1] = { kind = entry.kind or "item", id = entry.id }
+            end
             if #icons == 0 then icons[1] = Look.categoryIcons[key] end
         else
             local live = ns.CustomEntry(button.entry)
             icons[1] = live and live.icon or EMPTY_ICON
+            entries[1] = live and { kind = button.entry.kind, id = button.entry.id }
         end
-        groups[#groups + 1] = { icons = icons, category = button.category ~= nil }
+        groups[#groups + 1] = { icons = icons, entries = entries, category = button.category ~= nil,
+            empty = button.category ~= nil and #entries == 0 }
     end
     return groups
 end
