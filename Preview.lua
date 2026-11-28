@@ -38,6 +38,13 @@ function Preview:Create()
         setPoint = function(point) ns.db.previewWindowPoint = point end,
         canDrag = function() return not ns.InCombat() end,
     })
+    -- It starts docked to the left of settings, tops level, so it sits at
+    -- the settings window's top left.  Dragging it away undocks it for good.
+    local state = ns.HammerCore.State()
+    if state and not ns.db.previewDockSeeded then
+        state.previewDockSide, state.previewDockOffset = "LEFT", 0
+        ns.db.previewDockSeeded = true
+    end
     self.dock:Restore()
     win:SetScript("OnShow", function() Preview.dock:Restore() end)
 
@@ -60,7 +67,7 @@ function Preview:Create()
     controls:SetPoint("TOPLEFT", 0, -WINDOW_HEADER)
     controls:SetPoint("TOPRIGHT", 0, -WINDOW_HEADER)
     controls:SetHeight(WINDOW_CONTROLS)
-    local openWith = windowSwitch(controls, "Open with settings", "Open this window whenever Sundry settings open.")
+    local openWith = windowSwitch(controls, "Open with settings", "Open this window whenever Sundry settings open. On by default.")
     openWith:SetPoint("TOPLEFT", WINDOW_PAD - 14, -8)
     local inFront = windowSwitch(controls, "Keep in front", "Keep this window above the settings window.")
     inFront:SetPoint("TOPLEFT", controls, "TOP", -6, -8)
@@ -68,7 +75,7 @@ function Preview:Create()
         "Also draw the bar where it sits on screen, even when its visibility rules hide it.")
     onScreen:SetPoint("TOPLEFT", WINDOW_PAD - 14, -40)
     openWith:SetScript("OnClick", function()
-        ns.db.previewWindowOpen = not ns.db.previewWindowOpen
+        ns.db.previewWindowOpen = ns.db.previewWindowOpen == false
         Preview:RefreshControls()
     end)
     inFront:SetScript("OnClick", function()
@@ -112,7 +119,7 @@ end
 
 function Preview:RefreshControls()
     if not self.window then return end
-    self.openWith:SetChecked(ns.db.previewWindowOpen == true)
+    self.openWith:SetChecked(ns.db.previewWindowOpen ~= false)
     self.inFront:SetChecked(ns.db.previewWindowOnTop ~= false)
     self.onScreen:SetChecked(ns.PreviewOn())
 end

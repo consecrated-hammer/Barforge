@@ -271,7 +271,7 @@ HC:Init({
     icon = ICON,
     db = function() return ns.db end,
     onSettingsShown = function()
-        if ns.db.previewWindowOpen then ns.Preview:Show() end
+        if ns.db.previewWindowOpen ~= false then ns.Preview:Show() end
         ns.RefreshPreview()
     end,
     onSettingsHidden = function()
