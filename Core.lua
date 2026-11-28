@@ -129,8 +129,8 @@ local function splitCategories(layout)
 end
 
 local function initDefaults()
-    if type(SundryDB) ~= "table" then SundryDB = {} end
-    local db, initial = SundryDB, defaults()
+    if type(BarforgeDB) ~= "table" then BarforgeDB = {} end
+    local db, initial = BarforgeDB, defaults()
     ns.db = db
     migrateLayout(db)
     splitCategories(db)
@@ -265,9 +265,9 @@ function ns.ResetPosition(index)
 end
 
 HC:Init({
-    name = "Sundry",
-    command = "sundry",
-    savedVariable = "SundryDB",
+    name = "Barforge",
+    command = "barforge",
+    savedVariable = "BarforgeDB",
     icon = ICON,
     db = function() return ns.db end,
     onSettingsShown = function()

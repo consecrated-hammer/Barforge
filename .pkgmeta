@@ -1,6 +1,6 @@
 # CurseForge packaging, for BigWigsMods/packager.  The repo root is the one
-# Sundry folder; both TOCs ship inside it.
-package-as: Sundry
+# Barforge folder; both TOCs ship inside it.
+package-as: Barforge
 
 # HammerCore is vendored and committed, not a packager external.
 enable-nolib-creation: no

@@ -1,14 +1,14 @@
-# Sundry
+# Barforge
 
 **Auto-filling utility bars for your items, spells, and toys.**
 
-Sundry is a Retail and WoW Forever prototype. Each bar has its own position,
+Barforge is a Retail and WoW Forever prototype. Each bar has its own position,
 size, layout, and visibility. Items are grouped by category as they arrive in
 your bags.
 
 ## Getting started
 
-1. Open `/sundry` and click **Add bar** on the **Bars** page. Give the bar a
+1. Open `/barforge` and click **Add bar** on the **Bars** page. Give the bar a
    name.
 2. On **Contents**, click **Choose categories** and tick what the bar should
    show, or tick bars from each category on **Categories**. You can also add
@@ -29,7 +29,7 @@ your bags.
   the bar you're editing in its own window, docked to settings as in Salve.
   It opens with settings and starts docked at their top left; drag it
   anywhere. It can stay in front, and also draw
-  the bar on screen even while its visibility rules hide it. **Show Sundry bars** on
+  the bar on screen even while its visibility rules hide it. **Show Barforge bars** on
   Visibility hides every bar at once.
   The tabs below edit the picked bar:
   - **Contents** names the bar and lists its buttons, categories and your own
@@ -57,20 +57,20 @@ your bags.
 
 | Command | What it does |
 | --- | --- |
-| `/sundry` | Open settings |
-| `/sundry toggle` | Show or hide all bars |
-| `/sundry lock`, `/sundry unlock` | Hide or show every bar's drag handle |
-| `/sundry reset settings` | Restore factory settings after confirmation |
-| `/sundry reset position` | Return all bars to their starting positions |
-| `/sundry profile [name]` | List profiles or switch to one |
-| `/sundry help` | List commands |
+| `/barforge` | Open settings |
+| `/barforge toggle` | Show or hide all bars |
+| `/barforge lock`, `/barforge unlock` | Hide or show every bar's drag handle |
+| `/barforge reset settings` | Restore factory settings after confirmation |
+| `/barforge reset position` | Return all bars to their starting positions |
+| `/barforge profile [name]` | List profiles or switch to one |
+| `/barforge help` | List commands |
 
 ## Prototype behaviour
 
 - Automatic categories use bag item class and subclass, with a few name
   fallbacks for older item data. Buff Food uses the English “Well Fed” line
   in the item tooltip.
-- Food and drink share one item subclass. Sundry puts an item on Drink when
+- Food and drink share one item subclass. Barforge puts an item on Drink when
   its tooltip says it restores mana “while drinking” and nothing about health
   or eating. Food that restores health and mana, such as conjured food, stays
   on Food. Without tooltip data, such as for uncached items, the item's use
@@ -106,5 +106,5 @@ your bags.
 
 HammerCore provides settings, profiles, the minimap button, and commands.
 The vendored copy is pinned in `Libs/HammerCore/VERSION`.
-Run `lua5.1 tests/test_sundry.lua` and HammerCore's `check.py` and
+Run `lua5.1 tests/test_barforge.lua` and HammerCore's `check.py` and
 `toc_check.py` from this checkout. See [LICENSE.txt](LICENSE.txt) for GPL v3.

@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Title: Sundry (WoW Forever)
+## Title: Barforge (WoW Forever)
 ## Author: consecrated-hammer
 ## Version: 0.1.0-dev13
 ## X-ReleaseDate: 2026-11-28
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## AllowLoadGameType: camelot
-## SavedVariables: SundryDB
+## SavedVariables: BarforgeDB
 ## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## X-License: GPL-3.0

@@ -15,7 +15,7 @@ C_ToyBox = {
 }
 
 local ns = { db = {} }
-assert(loadfile("Inventory.lua"))("Sundry", ns)
+assert(loadfile("Inventory.lua"))("Barforge", ns)
 local function toys()
     local ids = {}
     for _, entry in ipairs(ns.ScanInventory().toys) do ids[#ids + 1] = entry.id end

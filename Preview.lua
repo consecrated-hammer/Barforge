@@ -25,7 +25,7 @@ function Preview:Create()
     local HC = ns.HammerCore
     local UI, T = HC.UI, HC.Theme
 
-    local win = CreateFrame("Frame", "SundryLivePreview", UIParent, "BackdropTemplate")
+    local win = CreateFrame("Frame", "BarforgeLivePreview", UIParent, "BackdropTemplate")
     win:SetFrameStrata("DIALOG")
     win:SetToplevel(true)
     win:SetClampedToScreen(true)
@@ -67,7 +67,7 @@ function Preview:Create()
     controls:SetPoint("TOPLEFT", 0, -WINDOW_HEADER)
     controls:SetPoint("TOPRIGHT", 0, -WINDOW_HEADER)
     controls:SetHeight(WINDOW_CONTROLS)
-    local openWith = windowSwitch(controls, "Open with settings", "Open this window whenever Sundry settings open. On by default.")
+    local openWith = windowSwitch(controls, "Open with settings", "Open this window whenever Barforge settings open. On by default.")
     openWith:SetPoint("TOPLEFT", WINDOW_PAD - 14, -8)
     local inFront = windowSwitch(controls, "Keep in front", "Keep this window above the settings window.")
     inFront:SetPoint("TOPLEFT", controls, "TOP", 0, -8)

@@ -3,7 +3,7 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local Look = ns.Look
 
--- Sundry's settings: one Bars page for whichever bar is picked, and a
+-- Barforge's settings: one Bars page for whichever bar is picked, and a
 -- Categories table. HammerCore adds Visibility, Profiles and
 -- the shared reference pages. Every control writes the same saved settings
 -- the bars read; protected buttons change after combat via ns.Refresh.
@@ -483,7 +483,7 @@ local function buildPicker(frame)
     bin:SetSize(28, 28)
     bin:SetPoint("RIGHT", -12, 0)
     local binIcon = bin:CreateTexture(nil, "ARTWORK")
-    binIcon:SetTexture("Interface\\AddOns\\Sundry\\Textures\\Bin.tga")
+    binIcon:SetTexture("Interface\\AddOns\\Barforge\\Textures\\Bin.tga")
     binIcon:SetSize(18, 18)
     binIcon:SetPoint("CENTER")
     binIcon:SetVertexColor(T.Unpack("muted"))
@@ -542,7 +542,7 @@ local function buildPicker(frame)
             note:SetText("Click Add bar to make your first one.")
             return
         end
-        tag:SetColorTexture(Look.Unpack(bar.enabled and "sundry" or "off"))
+        tag:SetColorTexture(Look.Unpack(bar.enabled and "barforge" or "off"))
         glyph:SetTexture(Look.BarIcon(ns.selectedBar))
         glyph:SetDesaturated(not bar.enabled)
         note:SetText(ns.BarSummary(ns.selectedBar))
@@ -564,7 +564,7 @@ local function dropZone(frame, y)
     local title = singleLine(UI.FontString(zone, "GameFontHighlight"))
     title:SetPoint("TOPLEFT", glyph, "TOPRIGHT", 12, 0)
     title:SetText("Drop an item, spell, or toy here")
-    title:SetTextColor(Look.Unpack("sundry"))
+    title:SetTextColor(Look.Unpack("barforge"))
     local hint = singleLine(UI.FontString(zone, "GameFontHighlightSmall", "muted"))
     hint:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 12, 1)
     hint:SetText("Drag from your bags, spellbook, or Toy Box, or pick from the list below.")
@@ -575,7 +575,7 @@ local function dropZone(frame, y)
         if acceptCursor() then refreshPage() end
     end)
     zone:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(Look.Unpack(cursorEntry() and "sundryHover" or "sundry"))
+        self:SetBackdropBorderColor(Look.Unpack(cursorEntry() and "barforgeHover" or "barforge"))
     end)
     zone:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(Look.Unpack("handleEdge")) end)
     UI.RegisterRow(frame, zone, "Drop an item, spell, or toy")
@@ -712,7 +712,7 @@ local function buildContents(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Add an item, spell, or toy", y, Look.barIcon)
         y = dropZone(frame, y)
-        _, y = UI.SearchPicker(frame, "Pick something you own", "Bag items, mounts, and toys Sundry can see.", y, {
+        _, y = UI.SearchPicker(frame, "Pick something you own", "Bag items, mounts, and toys Barforge can see.", y, {
             items = ownedChoices, width = 300,
             get = function() return "" end,
             set = function(value)
@@ -732,7 +732,7 @@ local function buildContents(panel)
         box:SetPoint("RIGHT", addButton, "LEFT", -8, 0)
         local function submit()
             local kind, id = ns.ParseEntry(box:GetText())
-            if not kind then return HC.Print("Sundry couldn't find that. Try item:123, spell:123, or toy:123.") end
+            if not kind then return HC.Print("Barforge couldn't find that. Try item:123, spell:123, or toy:123.") end
             if ns.AddEntry(ns.selectedBar, kind, id) then
                 draft = ""
                 box:SetText("")
@@ -848,7 +848,7 @@ end
 
 local function liveState()
     local bar = selected()
-    if not ns.db.enabled then return "All Sundry bars are hidden. Turn them back on under Visibility." end
+    if not ns.db.enabled then return "All Barforge bars are hidden. Turn them back on under Visibility." end
     if not bar.enabled then return "This bar is off." end
     if not SecureCmdOptionParse then return nil end
     local result = SecureCmdOptionParse(ns.VisibilityDriver(bar))
@@ -862,7 +862,7 @@ local function buildVisibility(panel)
         local first = singleLine(UI.FontString(card, "GameFontHighlight"))
         first:SetPoint("TOPLEFT", 14, -12)
         first:SetPoint("RIGHT", -14, 0)
-        first:SetTextColor(Look.Unpack("sundry"))
+        first:SetTextColor(Look.Unpack("barforge"))
         local second = singleLine(UI.FontString(card, "GameFontHighlightSmall", "text"))
         second:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, -6)
         second:SetPoint("RIGHT", -14, 0)
@@ -901,7 +901,7 @@ local function buildVisibility(panel)
         get, set = barSetting("mouseover")
         _, y = UI.Check(frame, "Fade until mouseover", "Keep this bar faint until the pointer is over the bar or its flyout.", y, get, set)
         _, y = UI.Header(frame, "Every bar", y, Look.barIcon)
-        _, y = UI.Check(frame, "Show Sundry bars", "Hide or show every Sundry bar at once, as /sundry toggle does.", y,
+        _, y = UI.Check(frame, "Show Barforge bars", "Hide or show every Barforge bar at once, as /barforge toggle does.", y,
             function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
         return y
     end, hasSelectedBar)

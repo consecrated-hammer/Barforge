@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to Sundry are recorded here.
+All notable changes to Barforge are recorded here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
@@ -29,7 +29,7 @@ and Sundry uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a plain summary of when it shows. Click a bar's handle to open it there.
 - Custom bars take drops, a picker of things you own, IDs, links, or names,
   and their buttons can be reordered.
-- Handles have their own Sundry colours, and the bar being placed shows its
+- Handles have their own Barforge colours, and the bar being placed shows its
   footprint even while empty. Layout adds nudge buttons.
 - Hide the original icons during a drag so only the preview follows the handle.
 - Add Combined Bar with an independent list of categories and its own layout.

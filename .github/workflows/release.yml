@@ -42,7 +42,7 @@ jobs:
       - name: Tag must match both TOC versions
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          for toc in Sundry.toc Sundry_Camelot.toc; do
+          for toc in Barforge.toc Barforge_Camelot.toc; do
             version=$(grep -oP '(?<=^## Version:\s).*' "$toc" | tr -d '[:space:]')
             echo "tag=$tag  $toc=$version"
             if [ "$tag" != "$version" ]; then
@@ -63,7 +63,7 @@ jobs:
             echo "::error::CHANGELOG.md needs a heading exactly '## [$tag] - YYYY-MM-DD' (hyphen, not an em dash)."
             exit 1
           fi
-          for toc in Sundry.toc Sundry_Camelot.toc; do
+          for toc in Barforge.toc Barforge_Camelot.toc; do
             release_date=$(sed -n 's/^## X-ReleaseDate:[[:space:]]*//p' "$toc")
             if ! printf '%s' "$release_date" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
               echo "::error::$toc needs '## X-ReleaseDate: YYYY-MM-DD'."

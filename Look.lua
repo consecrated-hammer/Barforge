@@ -1,12 +1,12 @@
 local _, ns = ...
 
--- Sundry's colours and category icons.
+-- Barforge's colours and category icons.
 local Look = {}
 ns.Look = Look
 
 Look.colours = {
-    sundry = { 0.40, 0.80, 0.72, 1 },
-    sundryHover = { 0.58, 0.92, 0.84, 1 },
+    barforge = { 0.40, 0.80, 0.72, 1 },
+    barforgeHover = { 0.58, 0.92, 0.84, 1 },
     handleGold = { 0.58, 0.43, 0.22, 0.96 },
     handleGoldHover = { 1, 0.82, 0.26, 1 },
     handleEdge = { 0.08, 0.06, 0.03, 1 },
@@ -30,7 +30,7 @@ Look.categoryIcons = {
 }
 
 function Look.Unpack(name)
-    return unpack(Look.colours[name] or Look.colours.sundry)
+    return unpack(Look.colours[name] or Look.colours.barforge)
 end
 
 function Look.BarIcon(index)

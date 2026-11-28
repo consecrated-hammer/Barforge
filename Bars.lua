@@ -80,46 +80,46 @@ ns.FLYOUT_GRACE = FLYOUT_GRACE
 
 local TOGGLE_ALTERNATIVES = [=[
     if button == "RightButton" then
-        local key = self:GetAttribute("sundryFlyout")
-        local open = control:GetAttribute("sundryOpen")
+        local key = self:GetAttribute("barforgeFlyout")
+        local open = control:GetAttribute("barforgeOpen")
         local previous = open and control:GetFrameRef(open)
-        local wasPinned = previous and previous:IsShown() and control:GetAttribute("sundryPinned") == open
+        local wasPinned = previous and previous:IsShown() and control:GetAttribute("barforgePinned") == open
         if previous then previous:UnregisterAutoHide(); previous:Hide() end
-        control:SetAttribute("sundryOpen", nil)
-        control:SetAttribute("sundryPinned", nil)
+        control:SetAttribute("barforgeOpen", nil)
+        control:SetAttribute("barforgePinned", nil)
         if key and not (key == open and wasPinned) then
             local panel = control:GetFrameRef(key)
             if panel then
                 panel:UnregisterAutoHide()
                 panel:Show()
-                control:SetAttribute("sundryOpen", key)
-                control:SetAttribute("sundryPinned", key)
+                control:SetAttribute("barforgeOpen", key)
+                control:SetAttribute("barforgePinned", key)
             end
         end
     end
 ]=]
 
 local HOVER_ALTERNATIVES = [=[
-    if not control:GetAttribute("sundryHover") then return end
-    local key = self:GetAttribute("sundryFlyout")
+    if not control:GetAttribute("barforgeHover") then return end
+    local key = self:GetAttribute("barforgeFlyout")
     if not key then return end
-    local open = control:GetAttribute("sundryOpen")
+    local open = control:GetAttribute("barforgeOpen")
     local previous = open and control:GetFrameRef(open)
     if open == key and previous and previous:IsShown() then
-        if control:GetAttribute("sundryPinned") ~= key then
+        if control:GetAttribute("barforgePinned") ~= key then
             previous:RegisterAutoHide(]=] .. FLYOUT_GRACE .. [=[)
             previous:AddToAutoHide(self)
         end
         return
     end
     if previous then previous:UnregisterAutoHide(); previous:Hide() end
-    control:SetAttribute("sundryPinned", nil)
+    control:SetAttribute("barforgePinned", nil)
     local panel = control:GetFrameRef(key)
     if panel then
         panel:Show()
         panel:RegisterAutoHide(]=] .. FLYOUT_GRACE .. [=[)
         panel:AddToAutoHide(self)
-        control:SetAttribute("sundryOpen", key)
+        control:SetAttribute("barforgeOpen", key)
     end
 ]=]
 
@@ -135,7 +135,7 @@ local function tooltip(button)
     else
         GameTooltip:SetItemByID(entry.id)
     end
-    if button:GetAttribute("sundryFlyout") then
+    if button:GetAttribute("barforgeFlyout") then
         GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
             or "Right-click for other choices.")
     end
@@ -206,7 +206,7 @@ local function setEntry(button, entry, size, category)
     button:SetAttribute("item1", kind == "item" and ("item:" .. entry.id) or nil)
     button:SetAttribute("toy1", kind == "toy" and entry.id or nil)
     button:SetAttribute("spell1", kind == "spell" and entry.id or nil)
-    button:SetAttribute("sundryFlyout", nil)
+    button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
     button.icon:SetTexture(entry and (entry.icon or EMPTY_ICON))
     if entry then updateDetails(button) end
@@ -314,7 +314,7 @@ function ns.UpdateDragPreview(index)
     view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
     view:SetSize(layout.width, layout.height)
     view:SetBackdropColor(Look.Unpack("ghost"))
-    view:SetBackdropBorderColor(Look.Unpack("sundry"))
+    view:SetBackdropBorderColor(Look.Unpack("barforge"))
     for i = 1, math.max(1, count, #view.icons) do
         local texture = view.icons[i]
         if not texture and i <= math.max(1, count) then
@@ -406,7 +406,7 @@ function ns.RefreshPreview()
     view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
     view:SetSize(layout.width, layout.height)
     if live then view:SetBackdropColor(0, 0, 0, 0) else view:SetBackdropColor(Look.Unpack("ghost")) end
-    view:SetBackdropBorderColor(Look.Unpack("sundry"))
+    view:SetBackdropBorderColor(Look.Unpack("barforge"))
     view.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
     for i = 1, math.max(#icons, #view.icons) do
         local texture = view.icons[i]
@@ -438,7 +438,7 @@ local function updateBarAlpha(frame, fade)
     end
     local alpha = 1
     if fade then
-        local open = frame:GetAttribute("sundryOpen")
+        local open = frame:GetAttribute("barforgeOpen")
         local flyout = open and frame.flyouts[open]
         if not (frame:IsMouseOver() or (flyout and flyout:IsShown() and flyout:IsMouseOver())) then
             alpha = 0.18
@@ -498,7 +498,7 @@ function ns.MoveBarButton(index, key, offset)
     return false
 end
 
--- Sundry's part of the minimap menu, as in Salve: the drag handle toggle.
+-- Barforge's part of the minimap menu, as in Salve: the drag handle toggle.
 function ns.MenuItems()
     return { { text = ns.IsLocked() and "Show drag handles" or "Hide drag handles",
         func = function()
@@ -544,7 +544,7 @@ end
 
 local function createBar(index)
     local frame = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
-    -- Put Sundry ahead of action-bar buttons without raising it over dialogs.
+    -- Put Barforge ahead of action-bar buttons without raising it over dialogs.
     frame:SetFrameStrata("HIGH")
     frame:Hide()
     frame.index = index
@@ -676,12 +676,12 @@ local function placeFlyout(frame, button, side, size, entries, oldOpen)
         local shift = (i - 1) * (size + GAP) * (reverse and -1 or 1)
         option:SetPoint(edge, panel, edge, sideways and shift or 0, sideways and 0 or shift)
     end
-    button:SetAttribute("sundryFlyout", key)
+    button:SetAttribute("barforgeFlyout", key)
     button.marker:SetText("+")
     panel:SetShown(key == oldOpen)
     if key == oldOpen then
-        frame:SetAttribute("sundryOpen", key)
-        frame:SetAttribute("sundryPinned", key)
+        frame:SetAttribute("barforgeOpen", key)
+        frame:SetAttribute("barforgePinned", key)
     end
 end
 
@@ -693,11 +693,11 @@ local function renderBar(index, config, groups)
 
     local size = config.size
     -- Only a pinned flyout survives a rebuild; a hover flyout closes.
-    local pinned = frame:GetAttribute("sundryPinned")
+    local pinned = frame:GetAttribute("barforgePinned")
     local oldOpen = pinned and frame.flyouts[pinned] and frame.flyouts[pinned]:IsShown() and pinned or nil
-    frame:SetAttribute("sundryOpen", nil)
-    frame:SetAttribute("sundryPinned", nil)
-    frame:SetAttribute("sundryHover", config.hoverFlyouts ~= false)
+    frame:SetAttribute("barforgeOpen", nil)
+    frame:SetAttribute("barforgePinned", nil)
+    frame:SetAttribute("barforgeHover", config.hoverFlyouts ~= false)
     for _, panel in pairs(frame.flyouts) do panel:Hide() end
 
     local used = active and #groups or 0

@@ -28,9 +28,9 @@ local function dev2Save()
 end
 
 local function run(forever, saved)
-    wow.Install({ Sundry = { Version = "0.1.0-dev13" } })
+    wow.Install({ Barforge = { Version = "0.1.0-dev13" } })
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
-    SundryDB = saved
+    BarforgeDB = saved
     UIParent:SetSize(1280, 800)
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
@@ -120,20 +120,20 @@ local function run(forever, saved)
         frame.GetFrameRef = function(self, id) return self.refs[id] end
     end
 
-    local ns = wow.LoadHammerCore("Libs/HammerCore", "Sundry")
-    local toc = forever and "Sundry_Camelot.toc" or "Sundry.toc"
+    local ns = wow.LoadHammerCore("Libs/HammerCore", "Barforge")
+    local toc = forever and "Barforge_Camelot.toc" or "Barforge.toc"
     for line in assert(io.open(toc)):lines() do
         local file = line:match("^(.+%.lua)$")
-        if file then assert(loadfile(file))("Sundry", ns) end
+        if file then assert(loadfile(file))("Barforge", ns) end
     end
     local loader = wow.frames[#wow.frames]
     local function event(name, ...) loader.scripts.OnEvent(loader, name, ...) end
-    event("ADDON_LOADED", "Sundry")
+    event("ADDON_LOADED", "Barforge")
     event("PLAYER_ENTERING_WORLD")
     equal(ns.Classify(21, 0, 5, "Mixed recovery", false), "food", "health and mana stay Food even with drinking wording")
-    equal(wow.LastPrint(), "Sundry v0.1.0-dev13 loaded - type /sundry for settings, /sundry help for commands",
+    equal(wow.LastPrint(), "Barforge v0.1.0-dev13 loaded - type /barforge for settings, /barforge help for commands",
         "standard login line")
-    SlashCmdList.SUNDRY("")
+    SlashCmdList.BARFORGE("")
     local settings = ns.HammerCore.Settings
     equal(settings:IsShown(), true, "slash command opens settings")
     equal(next(settings.errors), nil, "every page and tab builds")
@@ -332,11 +332,11 @@ local function run(forever, saved)
     equal(flyout.autoHide, nil, "hovering a pinned flyout keeps it pinned")
     potions.buttons[1]:secureClick("RightButton")
     equal(flyout:IsShown(), false, "right-click closes a pinned flyout")
-    potions:SetAttribute("sundryHover", false)
+    potions:SetAttribute("barforgeHover", false)
     potions.buttons[1].secure.OnEnter(potions.buttons[1])
     equal(flyout:IsShown(), false, "hover can be turned off")
-    potions:SetAttribute("sundryHover", true)
-    equal(ns.frames[2].buttons[1]:GetAttribute("sundryFlyout"), nil, "a single choice has no flyout")
+    potions:SetAttribute("barforgeHover", true)
+    equal(ns.frames[2].buttons[1]:GetAttribute("barforgeFlyout"), nil, "a single choice has no flyout")
     ns.frames[2].buttons[1].secure.OnEnter(ns.frames[2].buttons[1])
     ready = true
     event("GET_ITEM_INFO_RECEIVED", 17, true)
@@ -486,7 +486,7 @@ local function run(forever, saved)
     menuChoice("Edit this bar")
     equal(ns.selectedBar, 2, "the handle menu opens its own bar")
     grip.scripts.OnClick(grip, "RightButton")
-    menuChoice("Sundry settings")
+    menuChoice("Barforge settings")
     grip.scripts.OnClick(grip, "RightButton")
     menuChoice("Hide this handle")
     equal(ns.IsLocked(2), true, "the handle menu hides this bar's handle")
@@ -752,18 +752,18 @@ local function run(forever, saved)
     equal(ns.db.bars[1].x, 300, "character layout restored")
     equal(ns.BarHasCategory(everyday, "quest"), false, "character profile restores its category assignments")
 
-    SlashCmdList.SUNDRY("unlock")
+    SlashCmdList.BARFORGE("unlock")
     equal(ns.frames[1].grip:IsShown(), true, "unlock makes each handle visible")
-    SlashCmdList.SUNDRY("lock")
+    SlashCmdList.BARFORGE("lock")
     equal(ns.IsLocked(), true, "lock hides the handles")
     equal(ns.frames[1].grip:IsShown(), false, "lock prevents dragging")
     local reloads = wow.reloads
-    SlashCmdList.SUNDRY("reset settings")
-    equal(type(SundryDB), "table", "factory reset waits for confirmation")
+    SlashCmdList.BARFORGE("reset settings")
+    equal(type(BarforgeDB), "table", "factory reset waits for confirmation")
     local reset = wow.popups[#wow.popups]
     assert(reset, "factory reset confirmation opens")
     StaticPopupDialogs[reset].OnAccept()
-    equal(SundryDB, nil, "factory reset clears the saved layout and profiles")
+    equal(BarforgeDB, nil, "factory reset clears the saved layout and profiles")
     equal(wow.reloads, reloads + 1, "factory reset reloads the client")
 end
 
@@ -787,4 +787,4 @@ run(false, dev6Save())
 run(true, dev6Save())
 run(false, dev2Save())
 run(true, dev2Save())
-io.write("Sundry Retail and Forever prototype tests passed\n")
+io.write("Barforge Retail and Forever prototype tests passed\n")
