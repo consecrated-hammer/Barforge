@@ -754,6 +754,7 @@ local function run(forever, saved)
 
     SlashCmdList.BARFORGE("unlock")
     equal(ns.frames[1].grip:IsShown(), true, "unlock makes each handle visible")
+    equal(SLASH_BARFORGE2, "/bf", "/bf is a short alias, like /bs and /cm")
     SlashCmdList.BARFORGE("lock")
     equal(ns.IsLocked(), true, "lock hides the handles")
     equal(ns.frames[1].grip:IsShown(), false, "lock prevents dragging")

@@ -57,7 +57,7 @@ your bags.
 
 | Command | What it does |
 | --- | --- |
-| `/barforge` | Open settings |
+| `/barforge`, `/bf` | Open settings |
 | `/barforge toggle` | Show or hide all bars |
 | `/barforge lock`, `/barforge unlock` | Hide or show every bar's drag handle |
 | `/barforge reset settings` | Restore factory settings after confirmation |

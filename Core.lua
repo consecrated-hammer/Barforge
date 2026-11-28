@@ -267,6 +267,7 @@ end
 HC:Init({
     name = "Barforge",
     command = "barforge",
+    aliases = { "bf" },
     savedVariable = "BarforgeDB",
     icon = ICON,
     db = function() return ns.db end,
