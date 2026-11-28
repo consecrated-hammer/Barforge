@@ -125,7 +125,8 @@ local HOVER_ALTERNATIVES = [=[
 
 local function tooltip(button)
     local entry = button.entry
-    if not entry or not ns.db.tooltips or not GameTooltip then return end
+    local bar = ns.db.bars[button.barIndex]
+    if not entry or not (bar and bar.tooltips) or not GameTooltip then return end
     GameTooltip:SetOwner(button, button.tooltipAnchor or "ANCHOR_RIGHT")
     if entry.kind == "spell" then
         GameTooltip:SetSpellByID(entry.id)
@@ -135,7 +136,7 @@ local function tooltip(button)
         GameTooltip:SetItemByID(entry.id)
     end
     if button:GetAttribute("sundryFlyout") then
-        GameTooltip:AddLine(ns.db.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
+        GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
             or "Right-click for other choices.")
     end
     GameTooltip:Show()
@@ -143,6 +144,7 @@ end
 
 local function createButton(parent, index, owner)
     local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,BackdropTemplate")
+    button.barIndex = index
     button:SetFrameStrata("HIGH")
     button:SetAttribute("useOnKeyDown", false)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -356,7 +358,7 @@ local function updateBarAlpha(frame, fade)
 end
 
 local function updateHandle(frame)
-    frame.grip:SetShown(frame.active and ns.db.showHandles and (frame.used == 0 or frame:IsShown()))
+    frame.grip:SetShown(frame.active and ns.db.bars[frame.index].showHandle and (frame.used == 0 or frame:IsShown()))
 end
 
 -- One saved order per bar mixes categories ("category:food") and manual
@@ -440,6 +442,10 @@ function ns.BarMenuItems(index, anchor)
         { text = "Edit this bar", func = function() ns.OpenBar(index) end },
         { text = "Categories on this bar", func = function() ns.OpenCategoryMenu(index, anchor) end },
         { text = "Reset position", func = function() ns.ResetPosition(index) end },
+        { text = "Hide this handle", func = function()
+            ns.SetLocked(true, index)
+            ns.HammerCore.Print(ns.BarLabel(index) .. " locked - show its handle again from the minimap menu or the bar's Layout tab")
+        end },
         { separator = true },
     }
     for _, item in ipairs(ns.HammerCore.Minimap:MenuItems()) do items[#items + 1] = item end
@@ -469,7 +475,7 @@ local function createBar(index)
     grip:SetBackdropBorderColor(Look.Unpack("handleEdge"))
     grip.index = index
     grip:SetScript("OnClick", function(self)
-        if ns.db.handleRightClick == "SETTINGS" then return ns.OpenBar(index) end
+        if ns.db.bars[index].handleRightClick == "SETTINGS" then return ns.OpenBar(index) end
         ns.HammerCore.Menu:Open(ns.BarMenuItems(index, self), self)
     end)
     grip:SetScript("OnEnter", function(self)
@@ -478,7 +484,7 @@ local function createBar(index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(ns.BarLabel(index))
         GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine(ns.db.handleRightClick == "SETTINGS" and "Right-click: edit this bar"
+        GameTooltip:AddLine(ns.db.bars[index].handleRightClick == "SETTINGS" and "Right-click: edit this bar"
             or "Right-click: menu", 0.85, 0.85, 0.85)
         GameTooltip:Show()
     end)
@@ -495,7 +501,7 @@ local function createBar(index)
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
     end
     grip:SetScript("OnDragStart", function(self)
-        if ns.InCombat() or ns.IsLocked() then return end
+        if ns.InCombat() or ns.IsLocked(index) then return end
         self.moving = true
         self:StartMoving()
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
@@ -547,7 +553,7 @@ end
 local function placeFlyout(frame, button, side, size, entries, oldOpen)
     local key = button.flyoutKey
     local panel = frame.flyouts[key]
-    local limit = math.min(#entries - 1, ns.db.alternatives)
+    local limit = math.min(#entries - 1, ns.db.bars[frame.index].alternatives or 4)
     if limit == 0 then
         if panel then panel:Hide() end
         return
@@ -601,12 +607,12 @@ local function renderBar(index, config, groups)
     local oldOpen = pinned and frame.flyouts[pinned] and frame.flyouts[pinned]:IsShown() and pinned or nil
     frame:SetAttribute("sundryOpen", nil)
     frame:SetAttribute("sundryPinned", nil)
-    frame:SetAttribute("sundryHover", ns.db.hoverFlyouts ~= false)
+    frame:SetAttribute("sundryHover", config.hoverFlyouts ~= false)
     for _, panel in pairs(frame.flyouts) do panel:Hide() end
 
     local used = active and #groups or 0
     frame.used, frame.active = used, active
-    if frame.grip.moving and (not active or ns.IsLocked()) then frame.grip:cancelDrag() end
+    if frame.grip.moving and (not active or ns.IsLocked(index)) then frame.grip:cancelDrag() end
     local baseX, baseY = ns.BarPosition(index)
     local layout = barLayout(config, used, baseX, baseY)
     frame:SetSize(layout.width, layout.height)

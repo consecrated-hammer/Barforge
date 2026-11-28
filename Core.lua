@@ -16,12 +16,12 @@ local function barDefaults()
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
         splitCategories = true, handle = "START",
+        showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
     }
 end
 
 local function defaults()
-    local db = { enabled = true, showHandles = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true,
-        alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO" }
+    local db = { enabled = true, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO" }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
 end
@@ -72,7 +72,21 @@ local function migrateLayout(layout)
     end
     layout.routes = nil
     layout.locked = nil
-    layout.showHandles = true
+end
+
+-- Drag handles, handle right-click and the button settings were once one
+-- setting for every bar.  Each bar starts from whatever that setting was.
+local perBar = { showHandles = "showHandle", handleRightClick = "handleRightClick",
+    tooltips = "tooltips", hoverFlyouts = "hoverFlyouts", alternatives = "alternatives" }
+local function settingsPerBar(layout)
+    for old, new in pairs(perBar) do
+        if layout[old] ~= nil then
+            for _, bar in ipairs(layout.bars or {}) do
+                if type(bar) == "table" and bar[new] == nil then bar[new] = layout[old] end
+            end
+            layout[old] = nil
+        end
+    end
 end
 
 -- Potions became Health, Mana and Other potions, and Flasks and elixirs
@@ -120,9 +134,10 @@ local function initDefaults()
     ns.db = db
     migrateLayout(db)
     splitCategories(db)
+    settingsPerBar(db)
     local profiles = db.hcProfiles
     for _, layout in pairs(profiles and profiles.list or {}) do
-        if type(layout) == "table" then migrateLayout(layout); splitCategories(layout) end
+        if type(layout) == "table" then migrateLayout(layout); splitCategories(layout); settingsPerBar(layout) end
     end
     for key, value in pairs(initial) do
         if db[key] == nil then db[key] = value end
@@ -140,16 +155,23 @@ function ns.InCombat()
     return InCombatLockdown and InCombatLockdown()
 end
 
--- As in Salve, "locked" and "no drag handles" are one state: showHandles.
--- The slash commands, the setting and the menus all come through here.
-function ns.SetLocked(locked)
-    ns.db.showHandles = not locked
+-- As in Salve, "locked" and "no drag handle" are one state, now per bar:
+-- showHandle.  With no index, these act on every bar (slash commands and
+-- the minimap menu); a bar is locked when its handle is hidden.
+function ns.SetLocked(locked, index)
+    for i, bar in ipairs(ns.db.bars) do
+        if not index or i == index then bar.showHandle = not locked end
+    end
     ns.Refresh()
     return locked
 end
 
-function ns.IsLocked()
-    return not ns.db.showHandles
+function ns.IsLocked(index)
+    if index then return not ns.db.bars[index].showHandle end
+    for _, bar in ipairs(ns.db.bars) do
+        if bar.created and bar.showHandle then return false end
+    end
+    return true
 end
 
 -- Category membership and per-bar hidden items, shared by settings and menus.
@@ -253,7 +275,7 @@ HC:Init({
     end,
     diagnostics = function()
         return "Bars enabled: " .. tostring(ns.db.enabled)
-            .. "\nDrag handles: " .. tostring(ns.db.showHandles)
+            .. "\nDrag handles: " .. (ns.IsLocked() and "all hidden" or "shown")
             .. "\nRefresh pending: " .. tostring(ns.pendingRefresh == true)
     end,
     about = {
@@ -277,7 +299,7 @@ HC:Init({
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "enabled", "showHandles", "handleRightClick", "tooltips", "hoverFlyouts", "alternatives", "toyMode", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "enabled", "toyMode", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()

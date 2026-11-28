@@ -20,7 +20,8 @@ local function dev2Save()
     bars[12].enabled, bars[12].label = true, "Mine"
     bars[12].entries = { { kind = "spell", id = 123 }, { kind = "item", id = 14 } }
     bars[1].excluded = { potions = { ["item:10"] = { kind = "item", id = 10, label = "Minor Potion" } } }
-    return { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = bars,
+    return { enabled = true, locked = true, tooltips = false, alternatives = 6, hoverFlyouts = false,
+        showHandles = false, handleRightClick = "SETTINGS", bars = bars,
         routes = { potions = 1, stones = 1, flasks = 7, hearth = 3, food = 4, buffFood = 5, mounts = 6,
             toys = 7, quest = 8, bandages = 9, scrolls = 10, enhancements = 10, utility = 0 },
         primaryModes = { potions = "LAST" }, primaryHistory = {} }
@@ -145,6 +146,13 @@ local function run(forever, saved)
         equal(ns.BarHasCategory(7, "elixirs"), true, "elixirs start on the old flasks bar")
         equal(db.primaryModes.healthPotions, "LAST", "split potion categories inherit the potion priority")
         equal(db.bars[1].excluded.healthPotions["item:10"].id, 10, "items hidden from Potions stay hidden from Health potions")
+        for _, field in ipairs({ { "tooltips", false }, { "alternatives", 6 }, { "hoverFlyouts", false },
+            { "showHandle", false }, { "handleRightClick", "SETTINGS" } }) do
+            equal(db.bars[1][field[1]], field[2], "each bar starts from the old shared " .. field[1])
+            equal(db.bars[12][field[1]], field[2], "custom bars also start from the old shared " .. field[1])
+        end
+        equal(db.tooltips, nil, "the shared tooltips setting is retired")
+        equal(db.showHandles, nil, "the shared handle setting is retired")
         equal(db.bars[1].excluded.manaPotions["item:10"].id, 10, "items hidden from Potions stay hidden from Mana potions")
         equal(db.bars[12].label, "Mine", "custom bar name kept")
         equal(ns.frames[12].buttons[1]:GetAttribute("spell1"), 123, "custom spell still works")
@@ -164,16 +172,18 @@ local function run(forever, saved)
 
     settings:Select("Bars")
     equal(next(ns.frames), nil, "fresh settings start with no bars")
-    equal(wow.Visible(ns.barRows[1]), false, "unused rows are hidden")
+    equal(ns.editPicker.switch:IsShown(), false, "with no bars the picker only offers Add bar")
+    equal(wow.Visible(ns.addBarButton), true, "Add bar sits in the bar picker")
     assert(#settings:Search("Add bar", 40) >= 1, "Add bar is searchable")
     wow.Click(ns.addBarButton)
     equal(ns.selectedBar, 1, "Add bar opens the new bar")
-    equal(settings.selected, "Edit bar", "new bar opens the editor")
+    equal(settings.selected, "Bars", "new bar opens on the same page")
+    equal(ns.editPicker.switch:IsShown(), true, "a picked bar shows its on/off switch")
     equal(wow.Visible(ns.categoryPicker), true, "a new bar offers its categories on the same page")
     wow.Click(ns.categoryPicker)
     equal(ns.HammerCore.Menu.items[1].spec.text, "Categories on Bar 1", "the category menu belongs to the new bar")
     ns.HammerCore.Menu:Close()
-    equal(settings.selected, "Edit bar", "choosing categories stays on the bar")
+    equal(settings.selected, "Bars", "choosing categories stays on the bar")
     assert(#settings:Search("Show when", 40) >= 1, "bar visibility settings are searchable")
     assert(#settings:Search("Icon size", 40) >= 1, "icon size is searchable")
     assert(#settings:Search("Grow from", 40) >= 1, "growth setting is searchable")
@@ -361,7 +371,15 @@ local function run(forever, saved)
     equal(menuStarting("Flasks").spec.checked, false, "the menu reopens with the new state")
     ns.HammerCore.Menu:Close()
     settings:Select("Categories")
-    assert(ns.categoryDetails.flasks:GetText():find("On Flasks", 1, true), "Categories shows which bars use a category")
+    equal(ns.categoryOptions.flasks.bars:GetText(), "On Flasks", "Categories shows which bar uses a category")
+    -- The Bars menu on a category ticks it onto any number of bars.
+    ns.OpenCategoryBars("flasks")
+    menuChoice("Potions")
+    equal(ns.BarHasCategory(1, "flasks"), true, "the category's Bars menu adds it to a bar")
+    equal(ns.categoryOptions.flasks.bars:GetText(), "On 2 bars", "more than one bar shows a count")
+    menuChoice("Potions")
+    equal(ns.BarHasCategory(1, "flasks"), false, "the menu reopens and removes it again")
+    ns.HammerCore.Menu:Close()
     -- Each category's options say what best means for it; Toys also picks which toys.
     equal(ns.categoryOptions.food.options:GetText(), "Restores most", "food names its best-first order")
     equal(ns.categoryOptions.healthPotions.options:GetText(), "Heals most", "health potions name their order")
@@ -385,14 +403,13 @@ local function run(forever, saved)
     wow.Click(ns.addBarButton)
     equal(ns.selectedBar, 11, "new custom bar takes the first free slot")
     equal(ns.db.bars[11].enabled, true, "new custom bar is on")
-    equal(settings.selected, "Edit bar", "new custom bar opens the editor")
-    equal(settings.pages["Edit bar"].selectedTab, "Contents", "editor opens on contents")
+    equal(settings.selected, "Bars", "new custom bar opens on the Bars page")
+    equal(settings.pages.Bars.selectedTab, "Contents", "editor opens on contents")
     equal(wow.Visible(ns.dropZone), true, "custom bar shows the drop zone")
     assert(#settings:Search("Pick something you own", 40) >= 1, "owned picker is searchable for a custom bar")
     equal(wow.Visible(ns.buttonRows[1]), false, "empty bar has no button rows")
-    settings:Select("Bars")
-    equal(wow.Visible(ns.barRows[11]), true, "new custom bar is listed")
-    settings:Select("Edit bar", "Contents")
+    equal(ns.editPicker.pick:GetText(), ns.BarLabel(11), "the picker shows the new bar")
+    settings:Select("Bars", "Contents")
     ns.entryInput:SetText("spell:123")
     wow.Click(ns.entryAdd)
     local custom = ns.frames[11]
@@ -440,20 +457,32 @@ local function run(forever, saved)
     grip.scripts.OnClick(grip, "RightButton")
     menuChoice("Sundry settings")
     grip.scripts.OnClick(grip, "RightButton")
+    menuChoice("Hide this handle")
+    equal(ns.IsLocked(2), true, "the handle menu hides this bar's handle")
+    equal(grip:IsShown(), false, "a hidden handle locks its bar")
+    equal(ns.IsLocked(4), false, "other bars keep their handles")
+    grip.scripts.OnDragStart(grip)
+    equal(grip.moving, nil, "a hidden handle cannot start a drag")
+    ns.SetLocked(false)
+    grip.scripts.OnClick(grip, "RightButton")
     menuChoice("Hide drag handles")
-    equal(ns.IsLocked(), true, "the handle menu hides the handles, as in Salve")
-    equal(grip:IsShown(), false, "hidden handles lock every bar")
+    equal(ns.IsLocked(), true, "the minimap part of the menu hides every handle, as in Salve")
+    equal(ns.frames[4].grip:IsShown(), false, "hidden handles lock every bar")
     grip.scripts.OnDragStart(grip)
     equal(grip.moving, nil, "a hidden handle cannot start a drag")
     equal(ns.MenuItems()[1].text, "Show drag handles", "the minimap menu offers them back")
     ns.MenuItems()[1].func()
     equal(grip:IsShown(), true, "the minimap menu shows the handles again")
-    ns.db.handleRightClick = "SETTINGS"
+    ns.db.bars[2].handleRightClick = "SETTINGS"
     ns.selectedBar = 1
     grip.scripts.OnClick(grip, "RightButton")
     equal(ns.selectedBar, 2, "Open settings mode goes straight to the bar")
-    equal(settings.selected, "Edit bar", "Open settings mode opens the editor")
-    ns.db.handleRightClick = "MENU"
+    equal(settings.selected, "Bars", "Open settings mode opens the bar's settings")
+    ns.db.bars[2].handleRightClick = "MENU"
+    -- Button settings are per bar too.
+    settings:Select("Bars", "Buttons")
+    assert(#settings:Search("Show item tooltips", 40) >= 1, "per-bar tooltips are searchable")
+    assert(#settings:Search("Show drag handle", 40) >= 1, "the per-bar handle switch is searchable")
 
     -- The drag preview follows the handle and matches where the bar lands.
     ns.SetLocked(false)
@@ -584,7 +613,7 @@ local function run(forever, saved)
     UIParent.GetCenter = nil
 
     ns.SetLocked(false)
-    equal(ns.db.showHandles, true, "unlocking shows the handles")
+    equal(ns.db.bars[4].showHandle, true, "unlocking shows the handles")
     local beforeX = ns.BarPosition(4)
     ns.NudgeBar(4, 5, 0)
     equal(ns.BarPosition(4), beforeX + 5, "nudge moves the bar")

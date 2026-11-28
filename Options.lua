@@ -3,13 +3,13 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local Look = ns.Look
 
--- Sundry's settings: a Bars overview, one Edit bar page for whichever bar is
--- picked, and a Categories table. HammerCore adds Visibility, Profiles and
+-- Sundry's settings: one Bars page for whichever bar is picked, and a
+-- Categories table. HammerCore adds Visibility, Profiles and
 -- the shared reference pages. Every control writes the same saved settings
 -- the bars read; protected buttons change after combat via ns.Refresh.
 
-local PAGE_BARS, PAGE_EDIT, PAGE_CATEGORIES, PAGE_GENERAL = "Bars", "Edit bar", "Categories", "General"
-local TAB_CONTENTS, TAB_LAYOUT, TAB_VISIBILITY = "Contents", "Layout", "Visibility"
+local PAGE_BARS, PAGE_CATEGORIES = "Bars", "Categories"
+local TAB_CONTENTS, TAB_LAYOUT, TAB_BUTTONS, TAB_VISIBILITY = "Contents", "Layout", "Buttons", "Visibility"
 local ROW_H, MAX_ENTRIES = 56, 12
 
 local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
@@ -54,7 +54,7 @@ end
 -- Opens the editor on one bar. The on-screen handles call this on click.
 function ns.OpenBar(index, tab)
     ns.SelectBar(index)
-    return HC.Settings:Show(PAGE_EDIT, tab)
+    return HC.Settings:Show(PAGE_BARS, tab)
 end
 
 -- ── Shared pieces ─────────────────────────────────────────────────────────
@@ -269,7 +269,28 @@ local function barsWith(key)
     for index in ipairs(ns.db.bars) do
         if ns.BarHasCategory(index, key) then names[#names + 1] = ns.BarLabel(index) end
     end
-    return #names > 0 and ("On " .. table.concat(names, ", ")) or "Not on a bar"
+    if #names == 0 then return "Not on a bar" end
+    if #names == 1 then return "On " .. names[1] end
+    return "On " .. #names .. " bars"
+end
+
+-- Ticks which bars show one category; the menu reopens after each tick.
+function ns.OpenCategoryBars(key, anchor)
+    local menu = { { text = "Show on", title = true } }
+    for index, bar in ipairs(ns.db.bars) do
+        if bar.created then
+            local on = ns.BarHasCategory(index, key)
+            menu[#menu + 1] = { text = ns.BarLabel(index), checked = on, func = function()
+                ns.SetBarCategory(index, key, not on)
+                refreshPage()
+                ns.OpenCategoryBars(key, anchor)
+            end }
+        end
+    end
+    if #menu == 1 then menu[2] = { text = "No bars yet. Add one on Bars.", disabled = true } end
+    menu[#menu + 1] = { separator = true }
+    menu[#menu + 1] = { text = "Done", func = function() end }
+    return HC.Menu:Open(menu, anchor, 200)
 end
 
 -- One row per category: what's in the bags, which bars show it, and what
@@ -288,8 +309,16 @@ local function categoryRow(frame, y, category)
     local detail = singleLine(UI.FontString(row, "GameFontHighlightSmall", "muted"))
     detail:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 10, 1)
     local choiceX = row.hcWidth - UI.CELL_INSET - 190
-    detail:SetPoint("RIGHT", row, "LEFT", choiceX - 10, 0)
-    name:SetPoint("RIGHT", row, "LEFT", choiceX - 10, 0)
+    local barsX = choiceX - 10 - 150
+    detail:SetPoint("RIGHT", row, "LEFT", barsX - 10, 0)
+    name:SetPoint("RIGHT", row, "LEFT", barsX - 10, 0)
+    local barsTitle = UI.FontString(row, "GameFontHighlightSmall", "muted")
+    barsTitle:SetPoint("TOPLEFT", barsX, -6)
+    barsTitle:SetText("Bars")
+    local bars = UI.SelectButton(row, 150, 26)
+    bars:SetPoint("TOPLEFT", barsX, -21)
+    UI.AttachHint(bars, category.label .. " bars", "Tick every bar that should show this category.")
+    bars:SetScript("OnClick", function(self) ns.OpenCategoryBars(key, self) end)
     local title = UI.FontString(row, "GameFontHighlightSmall", "muted")
     title:SetPoint("TOPLEFT", choiceX, -6)
     title:SetText("Options")
@@ -328,9 +357,10 @@ local function categoryRow(frame, y, category)
         HC.Menu:Open(menu, options, 220)
     end
     options:SetScript("OnClick", open)
-    row.options, row.openOptions = options, open
+    row.options, row.openOptions, row.bars = options, open, bars
     UI.OnRefresh(frame, function()
-        detail:SetText(categorySummary(key) .. "  ·  " .. barsWith(key))
+        detail:SetText(categorySummary(key))
+        bars:SetText(barsWith(key))
         options:SetText(summary())
     end)
     ns.categoryOptions = ns.categoryOptions or {}
@@ -377,89 +407,16 @@ function ns.OpenItemsMenu(index, key, anchor)
     return HC.Menu:Open(menu, anchor, 260)
 end
 
--- ── Bars overview ─────────────────────────────────────────────────────────
-
-local function barRow(frame, y, index)
-    local row = plumb(UI.Row(frame, y, ROW_H), frame)
-    row.hcHintTitle = "Bar " .. index
-    UI.RegisterRow(frame, row, row.hcHintTitle)
-    local tag = row:CreateTexture(nil, "ARTWORK")
-    tag:SetPoint("TOPLEFT")
-    tag:SetPoint("BOTTOMLEFT")
-    tag:SetWidth(3)
-    local glyph = icon(row, 32)
-    glyph:SetPoint("LEFT", UI.CELL_INSET, 0)
-    local name = singleLine(UI.FontString(row, "GameFontHighlight"))
-    name:SetPoint("TOPLEFT", glyph, "TOPRIGHT", 12, 0)
-    local summary = singleLine(UI.FontString(row, "GameFontHighlightSmall", "muted"))
-    summary:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 12, 1)
-
-    local edit = UI.Button(row, 70, 24, "primary")
-    edit:SetPoint("RIGHT", -UI.CELL_INSET, 0)
-    edit:SetText("Edit")
-    UI.AttachHint(edit, "Edit", "Change this bar's contents, layout, and when it shows.")
-    edit:SetScript("OnClick", function() ns.OpenBar(index) end)
-    local switch = UI.Switch(row)
-    switch:SetSize(110, 28)
-    switch:SetPoint("RIGHT", edit, "LEFT", -10, 0)
-    UI.AttachHint(switch, "On or off", "Turn this bar on or off. A bar shows once it has something to use.")
-    switch:SetScript("OnClick", function()
-        local bar = ns.db.bars[index]
-        bar.enabled = not bar.enabled
-        ns.Refresh()
-        refreshPage()
-    end)
-    summary:SetPoint("RIGHT", switch, "LEFT", -10, 0)
-    row.edit, row.switch = edit, switch
-
-    UI.OnRefresh(frame, function()
-        local bar = ns.db.bars[index]
-        tag:SetColorTexture(Look.Unpack(bar.enabled and "sundry" or "off"))
-        glyph:SetTexture(Look.BarIcon(index))
-        glyph:SetDesaturated(not bar.enabled)
-        name:SetText(ns.BarLabel(index))
-        T.Text(name, bar.enabled and "text" or "muted")
-        summary:SetText(ns.BarSummary(index))
-        switch:SetChecked(bar.enabled)
-        switch.Text:SetText(bar.enabled and "On" or "Off")
-    end)
-    ns.barRows = ns.barRows or {}
-    ns.barRows[index] = row
-    return row.hcNextY
-end
-
 local function firstBar()
     for index, bar in ipairs(ns.db.bars) do
         if bar.created then return index end
     end
 end
 
-local function buildBars(panel)
-    local add, layout = flow(panel)
-    add(function(frame, y)
-        local new
-        new, y = UI.ActionButton(frame, y, "Add bar", function()
-            local index = ns.NewBar()
-            if index then ns.OpenBar(index, TAB_CONTENTS) end
-        end, "Create a bar and give it a name.", "primary")
-        UI.OnRefresh(frame, function()
-            local room = false
-            for _, bar in ipairs(ns.db.bars) do
-                if not bar.created then room = true; break end
-            end
-            UI.SetEnabled(new, room)
-        end)
-        ns.addBarButton = new
-        return y
-    end)
-    add(function(frame, y)
-        _, y = UI.Text(frame, "Add a bar, then choose its categories and items.", y)
-        return y
-    end, function() return not firstBar() end)
-    for index = 1, ns.maxBars do
-        add(function(frame, y) return barRow(frame, y, index) end, function() return ns.db.bars[index].created end)
+local function hasRoom()
+    for _, bar in ipairs(ns.db.bars) do
+        if not bar.created then return true end
     end
-    return layout()
 end
 
 -- ── Edit bar: picker ──────────────────────────────────────────────────────
@@ -503,18 +460,42 @@ local function buildPicker(frame)
         ns.Refresh()
         refreshPage()
     end)
-    local pickX = UI.CONTENT_WIDTH - 110 - 8 - 200
+    local addBar = UI.Button(card, 80, 26, "primary")
+    addBar:SetPoint("RIGHT", switch, "LEFT", -10, -6)
+    addBar:SetText("Add bar")
+    UI.AttachHint(addBar, "Add bar", "Create a bar and give it a name.")
+    addBar:SetScript("OnClick", function()
+        local index = ns.NewBar()
+        if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage() end
+    end)
+    ns.addBarButton = addBar
+    ns.NewBarAndOpen = function()
+        local index = ns.NewBar()
+        if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage() end
+    end
+    local pickX = UI.CONTENT_WIDTH - 110 - 10 - 80 - 10 - 200
     local pick = UI.CompactSelect(card, "Editing", "Pick the bar to edit. You can also right-click a bar's gold handle on screen.",
         pickX, -8, 200, pickerChoices, function() return select(2, pickerChoices()) end,
         function() return ns.selectedBar end, function(value) ns.SelectBar(value) end)
     note:SetPoint("RIGHT", card, "LEFT", pickX - 12, 0)
     name:SetPoint("RIGHT", card, "LEFT", pickX - 12, 0)
-    card.pick, card.switch = pick, switch
+    card.pick, card.switch, card.add = pick, switch, addBar
     ns.editPicker = card
 
     UI.OnRefresh(card, function()
         local bar = selected()
-        card:SetShown(bar.created)
+        UI.SetEnabled(addBar, hasRoom())
+        pick:SetShown(bar.created)
+        if pick.hcTitle then pick.hcTitle:SetShown(bar.created) end
+        switch:SetShown(bar.created)
+        if not bar.created then
+            tag:SetColorTexture(Look.Unpack("off"))
+            glyph:SetTexture(Look.barIcon)
+            glyph:SetDesaturated(true)
+            name:SetText("No bars yet")
+            note:SetText("Add a bar, then choose what goes on it.")
+            return
+        end
         tag:SetColorTexture(Look.Unpack(bar.enabled and "sundry" or "off"))
         glyph:SetTexture(Look.BarIcon(ns.selectedBar))
         glyph:SetDesaturated(not bar.enabled)
@@ -653,7 +634,7 @@ end
 local function buildContents(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
-        _, y = UI.PageLink(frame, y, "Add a bar first", PAGE_BARS)
+        _, y = UI.Text(frame, "Add a bar above to start.", y)
         return y
     end, function() return not hasSelectedBar() end)
     add(function(frame, y)
@@ -721,17 +702,30 @@ local function buildContents(panel)
         return y
     end, hasSelectedBar)
     add(function(frame, y)
-        _, y = UI.ActionButton(frame, y, "Delete this bar", function()
+        local new, delete
+        new, y = UI.ActionButton(frame, y, "Add bar", function() ns.NewBarAndOpen() end,
+            "Create another bar. The picker above has the same button.", "primary")
+        delete = UI.Button(frame, 160, 26, "danger")
+        delete:SetPoint("LEFT", new, "RIGHT", 10, 0)
+        delete:SetText("Delete this bar")
+        UI.AttachHint(delete, "Delete this bar", "Remove this bar from the current profile.")
+        UI.RegisterRow(frame, delete, "Delete this bar")
+        delete:SetScript("OnClick", function()
             local index = ns.selectedBar
             HC.Dialog:Confirm({ title = "Delete " .. ns.BarLabel(index), text = "Remove this bar, its categories and its items?",
                 accept = "Delete", onAccept = function()
                     ns.DeleteBar(index)
-                    if firstBar() then ns.OpenBar(firstBar()) else HC.Settings:Show(PAGE_BARS) end
+                    ns.SelectBar(firstBar())
                     refreshPage()
                 end })
-        end, "Remove this bar from the current profile.", "danger")
+        end)
+        UI.OnRefresh(frame, function()
+            UI.SetEnabled(new, hasRoom())
+            delete:SetShown(hasSelectedBar())
+        end)
+        ns.contentsAddBar, ns.deleteBarButton = new, delete
         return y
-    end, hasSelectedBar)
+    end)
     return layout()
 end
 
@@ -756,16 +750,19 @@ local function buildLayout(panel)
         return y
     end, hasSelectedBar)
     add(function(frame, y)
-        local get, set = barSetting("flyout")
-        _, y = UI.Dropdown(frame, "Flyout direction", "Where right-click choices open. Automatic picks the side with more room.", y,
-            flyouts, flyoutLabels, get, set)
+        _, y = UI.Header(frame, "Drag handle", y, Look.barIcon)
+        _, y = UI.Check(frame, "Show drag handle", "Drag the gold handle to move this bar. Hiding it locks the bar in place.", y,
+            function() return not ns.IsLocked(ns.selectedBar) end, function(value) ns.SetLocked(not value, ns.selectedBar) end)
+        local handleGet, handleSet = barSetting("handle")
+        _, y = UI.Dropdown(frame, "Handle position", "Where this bar's drag handle sits.", y,
+            ns.handlePositions, ns.handlePositionLabels, function() return handleGet() or "START" end, handleSet)
+        local clickGet, clickSet = barSetting("handleRightClick")
+        _, y = UI.Dropdown(frame, "Handle right-click", "Menu has this bar's options, then the minimap button's menu. Open settings goes straight to this bar.", y,
+            { "MENU", "SETTINGS" }, { "Menu", "Open settings" }, function() return clickGet() or "MENU" end, clickSet)
         return y
     end, hasSelectedBar)
     add(function(frame, y)
         _, y = UI.Header(frame, "Position", y, Look.barIcon)
-        local handleGet, handleSet = barSetting("handle")
-        _, y = UI.Dropdown(frame, "Handle position", "Where this bar's drag handle sits.", y,
-            ns.handlePositions, ns.handlePositionLabels, function() return handleGet() or "START" end, handleSet)
         _, y = UI.Text(frame, "Drag the bar's gold handle on screen, or nudge it here. Shift-click nudges 10 px.", y)
         local where
         where, y = UI.Text(frame, "", y, "text")
@@ -793,6 +790,29 @@ local function buildLayout(panel)
             ns.ResetPosition(ns.selectedBar)
             refreshPage()
         end, "Move this bar back to its starting spot.")
+        return y
+    end, hasSelectedBar)
+    return layout()
+end
+
+-- ── Edit bar: buttons ─────────────────────────────────────────────────────
+
+local function buildButtons(panel)
+    local add, layout = flow(panel)
+    add(function(frame, y)
+        _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
+        local get, set = barSetting("tooltips")
+        _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons.", y, get, set)
+        _, y = UI.Header(frame, "Flyouts", y, Look.barIcon)
+        local hoverGet, hoverSet = barSetting("hoverFlyouts")
+        _, y = UI.Check(frame, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,
+            function() return hoverGet() ~= false end, hoverSet)
+        local countGet, countSet = barSetting("alternatives")
+        _, y = UI.Slider(frame, "Flyout choices", "How many alternatives a category's flyout shows.", y, 1, 8, 1,
+            function() return countGet() or 4 end, countSet)
+        get, set = barSetting("flyout")
+        _, y = UI.Dropdown(frame, "Flyout direction", "Where the choices open. Automatic picks the side with more room.", y,
+            flyouts, flyoutLabels, get, set)
         return y
     end, hasSelectedBar)
     return layout()
@@ -854,60 +874,42 @@ local function buildVisibility(panel)
         end
         get, set = barSetting("mouseover")
         _, y = UI.Check(frame, "Fade until mouseover", "Keep this bar faint until the pointer is over the bar or its flyout.", y, get, set)
-        _, y = UI.SettingLink(frame, y, "Hide every bar at once", PAGE_GENERAL, "Show bars")
         return y
     end, hasSelectedBar)
     return layout()
 end
 
-HC.Settings:NewPage({ name = PAGE_BARS, description = "Create bars, then edit each one's buttons, layout, and visibility.",
-    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1, build = buildBars })
+local ALL_BARS = {
+    text = function() return ns.db.enabled and "Hide all bars" or "Show all bars" end,
+    onClick = function()
+        ns.db.enabled = not ns.db.enabled
+        ns.Refresh()
+        refreshPage()
+    end,
+    hint = "Hide or show every Sundry bar at once, as /sundry toggle does.",
+}
 
-HC.Settings:NewPage({ name = PAGE_EDIT, description = "Buttons, layout, and visibility for one bar.",
-    icon = "Interface\\Icons\\INV_Misc_Gear_01", columns = 1,
+HC.Settings:NewPage({ name = PAGE_BARS, description = "Pick a bar, or add one, then set its buttons, layout, and visibility.",
+    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1, headerAction = ALL_BARS,
     pinned = { height = PICKER_H, build = buildPicker },
     tabs = {
         { name = TAB_CONTENTS, build = buildContents },
         { name = TAB_LAYOUT, build = buildLayout },
+        { name = TAB_BUTTONS, build = buildButtons },
         { name = TAB_VISIBILITY, build = buildVisibility },
     } })
 
 -- ── Categories ────────────────────────────────────────────────────────────
 
 local function buildCategories(panel, y)
-    _, y = UI.Text(panel, "What each category's button offers first, and settings only that category has. Choose a bar's categories on Edit bar.", y)
+    _, y = UI.Text(panel, "Which bars show each category, what its button offers first, and settings only that category has.", y)
     _, y = UI.Header(panel, "Categories", y, "Interface\\Icons\\INV_Misc_Key_03")
     for _, category in ipairs(ns.categories) do y = categoryRow(panel, y, category) end
     return y
 end
 
-HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "What each category offers first, and its own settings.",
+HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "Which bars show each category, and its own settings.",
     columns = 1, icon = "Interface\\Icons\\INV_Misc_Key_03", build = buildCategories })
-
--- ── General ───────────────────────────────────────────────────────────────
-
-local function buildGeneral(panel, y)
-    _, y = UI.Header(panel, "All bars", y)
-    _, y = UI.Check(panel, "Show bars", "Show or hide every Sundry bar.", y,
-        function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
-    _, y = UI.Header(panel, "Drag handles", y)
-    _, y = UI.Check(panel, "Show drag handles", "Drag a bar's gold handle to move it. Hiding the handles locks every bar in place.", y,
-        function() return not ns.IsLocked() end, function(value) ns.SetLocked(not value) end)
-    _, y = UI.Dropdown(panel, "Handle right-click", "Menu has this bar's options, then the minimap button's menu. Open settings goes straight to the bar.", y,
-        { "MENU", "SETTINGS" }, { "Menu", "Open settings" },
-        function() return ns.db.handleRightClick or "MENU" end, function(value) ns.db.handleRightClick = value end)
-    _, y = UI.Header(panel, "Buttons", y)
-    _, y = UI.Check(panel, "Show item tooltips", "Show Blizzard tooltips when you hover over a bar button.", y,
-        function() return ns.db.tooltips end, function(value) ns.db.tooltips = value end)
-    _, y = UI.Check(panel, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,
-        function() return ns.db.hoverFlyouts ~= false end, function(value) ns.db.hoverFlyouts = value; ns.Refresh() end)
-    _, y = UI.Slider(panel, "Flyout choices", "How many alternatives to show when you right-click a category.", y, 1, 8, 1,
-        function() return ns.db.alternatives end, function(value) ns.db.alternatives = value; ns.Refresh() end)
-    return y
-end
-
-HC.Settings:NewPage({ name = PAGE_GENERAL, description = "Settings for every bar.",
-    columns = 1, icon = "Interface\\Icons\\INV_Misc_Gear_02", build = buildGeneral })
 
 HC.Profiles:NewPage({ extra = function(panel, y)
     _, y = UI.Text(panel, "Profiles save your bars, category assignments, and manual entries.", y, "muted")

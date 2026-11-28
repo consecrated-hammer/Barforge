@@ -8,37 +8,41 @@ your bags.
 
 ## Getting started
 
-1. Open `/sundry` and choose **Bars → Add bar**. Give the bar a name.
-2. On the bar's **Contents** tab, click **Choose categories** and tick what
-   the bar should show. You can also add your own items, spells, or toys.
+1. Open `/sundry` and click **Add bar** on the **Bars** page. Give the bar a
+   name.
+2. On **Contents**, click **Choose categories** and tick what the bar should
+   show, or tick bars from each category on **Categories**. You can also add
+   your own items, spells, or toys.
 3. Drag the small gold square to move the bar. While you drag, a preview
    shows where the icons will land. Right-click the square for this bar's
-   options and the minimap menu, or set **Handle right-click** on **General**
-   to open the bar's settings instead. Each bar's **Handle position** setting
-   moves the square to a side or corner of the bar.
+   options and the minimap menu. Each bar's **Layout** tab can hide the
+   square, move it to a side or corner, or make right-click open the bar's
+   settings instead.
 4. Click an icon to use the displayed choice. Hover a button with a **+** to
    see alternatives. Right-click the button to keep its flyout open.
 
 ## Settings
 
-- **Bars** lists your bars. **Edit** opens one:
+- **Bars** picks a bar at the top, with **Add bar** and its on/off switch
+  beside it. **Hide all bars** in the page header hides every bar at once.
+  The tabs below edit the picked bar:
   - **Contents** names the bar and lists its buttons, categories and your own
     items together, in bar order. The arrows move a button earlier or later.
     **Items** on a category ticks which of its items this bar shows.
     **Choose categories** adds or removes categories. Below that, drop an
     item, spell, or toy in, pick one you own, or enter an ID, link, or name.
-  - **Layout** sets where the bar grows from, icon size, flyout direction,
-    handle position, and nudges.
+  - **Layout** sets where the bar grows from, icon size, the drag handle
+    (shown or hidden, where it sits, and what right-click does), and nudges.
+    As in Salve, hiding a bar's drag handle locks it in place.
+  - **Buttons** sets item tooltips, hover flyouts, how many choices a flyout
+    shows, and which way it opens.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
-- **Categories** has an **Options** menu per category: what its button
-  offers first (the best one, such as **Heals most** or **Restores most**,
-  **Last used**, or **Shuffle after use**), plus settings only that category
-  has. Toys also picks favourites only, favourites or all, or every owned
-  toy. Each row also says which bars show the category.
-- **General** shows or hides every bar, the drag handles, item tooltips, and
-  hover flyouts, and sets **Handle right-click** and the flyout size.
-  As in Salve, hiding the drag handles locks every bar in place.
+- **Categories** has two menus per category. **Bars** ticks every bar that
+  shows it. **Options** picks what its button offers first (the best one,
+  such as **Heals most** or **Restores most**, **Last used**, or **Shuffle
+  after use**), plus settings only that category has. Toys also picks
+  favourites only, favourites or all, or every owned toy.
 - **Profiles** saves bar positions, visibility, categories, and manual
   entries. Use a shared active profile across the account or assign a
   profile to each character.
@@ -49,7 +53,7 @@ your bags.
 | --- | --- |
 | `/sundry` | Open settings |
 | `/sundry toggle` | Show or hide all bars |
-| `/sundry lock`, `/sundry unlock` | Hide or show the drag handles |
+| `/sundry lock`, `/sundry unlock` | Hide or show every bar's drag handle |
 | `/sundry reset settings` | Restore factory settings after confirmation |
 | `/sundry reset position` | Return all bars to their starting positions |
 | `/sundry profile [name]` | List profiles or switch to one |
