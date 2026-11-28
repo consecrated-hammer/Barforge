@@ -24,7 +24,7 @@ your bags.
 ## Settings
 
 - **Bars** picks a bar at the top, with its on/off switch, and **Add bar**
-  in the page header. **Show Sundry bars** on Visibility hides every bar at once.
+  just above it. **Show Sundry bars** on Visibility hides every bar at once.
   The tabs below edit the picked bar:
   - **Contents** names the bar and lists its buttons, categories and your own
     items together, in bar order. The arrows move a button earlier or later.

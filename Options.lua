@@ -432,14 +432,26 @@ local function pickerChoices()
     return values, labels
 end
 
-local PICKER_H = 74
+local PICKER_H = 112
+local CARD_H = 64
 
--- The bar being edited: the dropdown is its name, with what's on it
--- underneath and its on/off switch at the right.  Add bar is in the header.
+-- A small "Your bars" heading with Add bar at its right, then the bar being
+-- edited: the dropdown is its name, what's on it sits underneath, and its
+-- on/off switch is at the right.
 local function buildPicker(frame)
+    local heading = UI.FontString(frame, "GameFontHighlightSmall", "muted")
+    heading:SetPoint("TOPLEFT", UI.PAD + 2, -14)
+    heading:SetText("YOUR BARS")
+    local addBar = UI.Button(frame, 100, 24, "primary")
+    addBar:SetPoint("TOPRIGHT", frame, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH, -6)
+    addBar:SetText("+ Add bar")
+    UI.AttachHint(addBar, "Add bar", "Create a bar and give it a name.")
+    addBar:SetScript("OnClick", function() ns.NewBarAndOpen() end)
+    ns.addBarButton = addBar
+
     local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    card:SetPoint("TOPLEFT", UI.PAD, -4)
-    card:SetSize(UI.CONTENT_WIDTH, PICKER_H - 10)
+    card:SetPoint("TOPLEFT", UI.PAD, -38)
+    card:SetSize(UI.CONTENT_WIDTH, CARD_H)
     T.Surface(card, "raised", "edge")
     plumb(card, frame)
     local tag = card:CreateTexture(nil, "ARTWORK")
@@ -466,8 +478,8 @@ local function buildPicker(frame)
     end
 
     local switch = UI.Switch(card)
-    switch:SetSize(96, 28)
-    switch:SetPoint("RIGHT", -8, 0)
+    switch:SetSize(120, 28)
+    switch:SetPoint("RIGHT", -6, 0)
     UI.AttachHint(switch, "On or off", "Turn this bar on or off. A bar shows once it has something to use.")
     switch:SetScript("OnClick", function()
         selected().enabled = not selected().enabled
@@ -483,6 +495,7 @@ local function buildPicker(frame)
 
     UI.OnRefresh(card, function()
         local bar = selected()
+        UI.SetEnabled(addBar, hasRoom())
         pick:SetShown(bar.created)
         switch:SetShown(bar.created)
         empty:SetShown(not bar.created)
@@ -490,7 +503,7 @@ local function buildPicker(frame)
             tag:SetColorTexture(Look.Unpack("off"))
             glyph:SetTexture(Look.barIcon)
             glyph:SetDesaturated(true)
-            note:SetText("Add bar, at the top, makes your first one.")
+            note:SetText("Click Add bar to make your first one.")
             return
         end
         tag:SetColorTexture(Look.Unpack(bar.enabled and "sundry" or "off"))
@@ -878,14 +891,8 @@ local function buildVisibility(panel)
     return layout()
 end
 
-local ADD_BAR = {
-    text = "Add bar",
-    onClick = function() ns.NewBarAndOpen() end,
-    hint = "Create a bar and give it a name.",
-}
-
 HC.Settings:NewPage({ name = PAGE_BARS, description = "Each bar's buttons, layout, and visibility.",
-    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1, headerAction = ADD_BAR,
+    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1,
     pinned = { height = PICKER_H, build = buildPicker },
     tabs = {
         { name = TAB_CONTENTS, build = buildContents },
