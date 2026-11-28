@@ -359,19 +359,91 @@ local function updateHandle(frame)
     frame.grip:SetShown(frame.active and ns.db.showHandles and (frame.used == 0 or frame:IsShown()))
 end
 
-function ns.BarMenuItems(index)
-    local bar = ns.db.bars[index]
-    return {
+-- One saved order per bar mixes categories ("category:food") and manual
+-- entries ("item:123"). Anything not yet ordered keeps the default order:
+-- categories in catalogue order, then entries in the order they were added.
+function ns.SortByBarOrder(index, list, keyOf)
+    local order, rank = ns.db.bars[index].order, {}
+    for position, key in ipairs(type(order) == "table" and order or {}) do rank[key] = position end
+    local base = {}
+    for position, item in ipairs(list) do base[item] = position end
+    table.sort(list, function(a, b)
+        local ra, rb = rank[keyOf(a)], rank[keyOf(b)]
+        if ra and rb then return ra < rb end
+        if ra or rb then return ra ~= nil end
+        return base[a] < base[b]
+    end)
+    return list
+end
+
+-- Every button this bar can show, in order, whether or not it has
+-- something in the bags right now.
+function ns.BarButtons(index)
+    local bar, list = ns.db.bars[index], {}
+    for _, category in ipairs(ns.categories) do
+        if bar.categories[category.key] then
+            list[#list + 1] = { key = "category:" .. category.key, category = category }
+        end
+    end
+    for _, entry in ipairs(bar.entries) do list[#list + 1] = { key = ns.EntryKey(entry), entry = entry } end
+    return ns.SortByBarOrder(index, list, function(item) return item.key end)
+end
+
+-- Moves one button earlier (-1) or later (1), saving the whole order.
+function ns.MoveBarButton(index, key, offset)
+    local list = ns.BarButtons(index)
+    for position, item in ipairs(list) do
+        local target = list[position + offset]
+        if item.key == key and target then
+            list[position], list[position + offset] = target, item
+            local order = {}
+            for i, button in ipairs(list) do order[i] = button.key end
+            ns.db.bars[index].order = order
+            ns.Refresh()
+            return true
+        end
+    end
+    return false
+end
+
+-- Sundry's part of the minimap menu, as in Salve: the drag handle toggle.
+function ns.MenuItems()
+    return { { text = ns.IsLocked() and "Show drag handles" or "Hide drag handles",
+        func = function()
+            ns.SetLocked(not ns.IsLocked())
+            ns.HammerCore.Print(ns.IsLocked() and "drag handles hidden"
+                or "drag handles shown - grab the small gold square by each bar")
+        end } }
+end
+
+-- Ticks categories on and off for one bar; the menu reopens after each tick.
+function ns.OpenCategoryMenu(index, anchor)
+    local menu = { { text = "Categories on " .. ns.BarLabel(index), title = true } }
+    for _, category in ipairs(ns.categories) do
+        local on = ns.BarHasCategory(index, category.key)
+        local count = #((ns.currentInventory and ns.currentInventory[category.key]) or {})
+        menu[#menu + 1] = { text = category.label .. (count > 0 and ("  (" .. count .. ")") or ""), checked = on,
+            func = function()
+                ns.SetBarCategory(index, category.key, not on)
+                ns.OpenCategoryMenu(index, anchor)
+            end }
+    end
+    menu[#menu + 1] = { separator = true }
+    menu[#menu + 1] = { text = "Done", func = function() end }
+    return ns.HammerCore.Menu:Open(menu, anchor, 220)
+end
+
+-- The handle's right-click menu: this bar's actions, then the minimap menu.
+function ns.BarMenuItems(index, anchor)
+    local items = {
         { text = ns.BarLabel(index), title = true },
         { text = "Edit this bar", func = function() ns.OpenBar(index) end },
-        { text = bar.locked and "Unlock position" or "Lock position", func = function()
-            bar.locked = not bar.locked
-            ns.Refresh()
-        end },
+        { text = "Categories on this bar", func = function() ns.OpenCategoryMenu(index, anchor) end },
         { text = "Reset position", func = function() ns.ResetPosition(index) end },
         { separator = true },
-        { text = "Open Sundry settings", func = function() ns.HammerCore.Settings:Show("Bars") end },
     }
+    for _, item in ipairs(ns.HammerCore.Minimap:MenuItems()) do items[#items + 1] = item end
+    return items
 end
 
 local function createBar(index)
@@ -397,15 +469,17 @@ local function createBar(index)
     grip:SetBackdropBorderColor(Look.Unpack("handleEdge"))
     grip.index = index
     grip:SetScript("OnClick", function(self)
-        ns.HammerCore.Menu:Open(ns.BarMenuItems(index), self)
+        if ns.db.handleRightClick == "SETTINGS" then return ns.OpenBar(index) end
+        ns.HammerCore.Menu:Open(ns.BarMenuItems(index, self), self)
     end)
     grip:SetScript("OnEnter", function(self)
         self:SetBackdropColor(Look.Unpack("handleGoldHover"))
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(ns.BarLabel(index))
-        GameTooltip:AddLine(ns.db.bars[index].locked and "Position locked." or "Drag to move this bar.", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("Right-click for options.", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(ns.db.handleRightClick == "SETTINGS" and "Right-click: edit this bar"
+            or "Right-click: menu", 0.85, 0.85, 0.85)
         GameTooltip:Show()
     end)
     grip:SetScript("OnLeave", function(self)
@@ -421,7 +495,7 @@ local function createBar(index)
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
     end
     grip:SetScript("OnDragStart", function(self)
-        if ns.InCombat() or ns.db.bars[index].locked then return end
+        if ns.InCombat() or ns.IsLocked() then return end
         self.moving = true
         self:StartMoving()
         updateBarAlpha(frame, ns.db.bars[index].mouseover)
@@ -532,7 +606,7 @@ local function renderBar(index, config, groups)
 
     local used = active and #groups or 0
     frame.used, frame.active = used, active
-    if frame.grip.moving and (not active or config.locked) then frame.grip:cancelDrag() end
+    if frame.grip.moving and (not active or ns.IsLocked()) then frame.grip:cancelDrag() end
     local baseX, baseY = ns.BarPosition(index)
     local layout = barLayout(config, used, baseX, baseY)
     frame:SetSize(layout.width, layout.height)
@@ -603,7 +677,9 @@ function ns.Refresh()
                 for index, groups in ipairs(byBar) do
                     if ns.BarHasCategory(index, category.key) then
                         local entries = ns.CategoryEntries(index, category.key, list)
-                        if #entries > 0 then groups[#groups + 1] = { key = category.key, entries = entries } end
+                        if #entries > 0 then
+                            groups[#groups + 1] = { key = category.key, order = "category:" .. category.key, entries = entries }
+                        end
                     end
                 end
             end
@@ -613,12 +689,15 @@ function ns.Refresh()
                 for _, stored in ipairs(bar.entries) do
                     local entry = ns.CustomEntry(stored)
                     local groups = byBar[index]
-                    if entry then groups[#groups + 1] = { entries = { entry } } end
+                    if entry then groups[#groups + 1] = { order = ns.EntryKey(stored), entries = { entry } } end
                 end
             end
         end
     end
-    for i, groups in ipairs(byBar) do renderBar(i, ns.db.bars[i], groups) end
+    for i, groups in ipairs(byBar) do
+        ns.SortByBarOrder(i, groups, function(group) return group.order end)
+        renderBar(i, ns.db.bars[i], groups)
+    end
 end
 
 function ns.QueueRefresh()

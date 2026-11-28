@@ -166,12 +166,11 @@ local function run(forever, saved)
     wow.Click(ns.addBarButton)
     equal(ns.selectedBar, 1, "Add bar opens the new bar")
     equal(settings.selected, "Edit bar", "new bar opens the editor")
-    local assignButton = assert(wow.FindButton("Assign categories"))
-    equal(wow.Visible(assignButton), true, "new bar offers category assignment")
-    wow.Click(assignButton)
-    equal(settings.selected, "Categories", "assignment button opens Categories")
-    equal(ns.selectedBar, 1, "assignment button keeps the new bar selected")
-    settings:Select("Edit bar", "Contents")
+    equal(wow.Visible(ns.categoryPicker), true, "a new bar offers its categories on the same page")
+    wow.Click(ns.categoryPicker)
+    equal(ns.HammerCore.Menu.items[1].spec.text, "Categories on Bar 1", "the category menu belongs to the new bar")
+    ns.HammerCore.Menu:Close()
+    equal(settings.selected, "Edit bar", "choosing categories stays on the bar")
     assert(#settings:Search("Show when", 40) >= 1, "bar visibility settings are searchable")
     assert(#settings:Search("Icon size", 40) >= 1, "icon size is searchable")
     assert(#settings:Search("Grow from", 40) >= 1, "growth setting is searchable")
@@ -334,33 +333,32 @@ local function run(forever, saved)
         end
         error("missing menu choice " .. label)
     end
-    local function assign(key, name)
-        settings:Select("Categories")
-        wow.Click(ns.categoryBarControls[key])
-        menuChoice(name)
+    -- Category menu entries read "Flasks  (1)" while something is in the bags.
+    local function menuStarting(prefix)
+        for _, row in ipairs(ns.HammerCore.Menu.items) do
+            if row:IsShown() and row.spec.text:sub(1, #prefix) == prefix then return row end
+        end
+        error("missing menu choice starting " .. prefix)
+    end
+    local function assign(key, index)
+        local label
+        for _, category in ipairs(ns.categories) do if category.key == key then label = category.label end end
+        ns.OpenCategoryMenu(index)
+        wow.Click(menuStarting(label))
         ns.HammerCore.Menu:Close()
     end
-    assign("flasks", "Potions")
-    equal(ns.BarHasCategory(1, "flasks"), true, "category menu adds a bar assignment")
-    equal(ns.BarHasCategory(2, "flasks"), true, "existing assignment stays on")
+    assign("flasks", 1)
+    equal(ns.BarHasCategory(1, "flasks"), true, "the bar's category menu adds a category")
+    equal(ns.BarHasCategory(2, "flasks"), true, "another bar keeps the same category")
     equal(potions.buttons[2]:GetAttribute("item1"), "item:14", "second category gets a secure button")
-    assign("flasks", "Potions")
-    equal(ns.BarHasCategory(1, "flasks"), false, "category menu also removes assignments")
-    assign("flasks", "Potions")
-    assign("flasks", "None")
-    equal(ns.BarHasCategory(1, "flasks"), false, "None clears the first assignment")
-    equal(ns.BarHasCategory(2, "flasks"), false, "None also clears the other assignment")
-    equal(ns.BarHasCategory(1, "potions"), true, "None leaves other categories assigned")
-    equal(ns.categoryBarControls.flasks:GetText(), "None", "dropdown shows the cleared state")
-    wow.Click(ns.categoryBarControls.flasks)
-    local lastOption
-    for _, row in ipairs(ns.HammerCore.Menu.items) do
-        if row:IsShown() then lastOption = row.spec end
-    end
-    equal(lastOption.text, "None", "None appears after named bars")
-    equal(lastOption.checked, true, "None is checked when unassigned")
+    ns.OpenCategoryMenu(1)
+    equal(menuStarting("Flasks").spec.checked, true, "the menu ticks categories already on the bar")
+    wow.Click(menuStarting("Flasks"))
+    equal(ns.BarHasCategory(1, "flasks"), false, "the category menu also removes a category")
+    equal(menuStarting("Flasks").spec.checked, false, "the menu reopens with the new state")
     ns.HammerCore.Menu:Close()
-    assign("flasks", "Flasks")
+    settings:Select("Categories")
+    assert(ns.categoryDetails.flasks:GetText():find("On Flasks", 1, true), "Categories shows which bars use a category")
 
     settings:Select("Bars")
     wow.Click(ns.addBarButton)
@@ -370,7 +368,7 @@ local function run(forever, saved)
     equal(settings.pages["Edit bar"].selectedTab, "Contents", "editor opens on contents")
     equal(wow.Visible(ns.dropZone), true, "custom bar shows the drop zone")
     assert(#settings:Search("Pick something you own", 40) >= 1, "owned picker is searchable for a custom bar")
-    equal(wow.Visible(ns.entryRows[1]), false, "empty bar has no entry rows")
+    equal(wow.Visible(ns.buttonRows[1]), false, "empty bar has no button rows")
     settings:Select("Bars")
     equal(wow.Visible(ns.barRows[11]), true, "new custom bar is listed")
     settings:Select("Edit bar", "Contents")
@@ -387,10 +385,10 @@ local function run(forever, saved)
     ns.entryInput:SetText("|cffffffff|Hitem:12:0:0|h[Cheese]|h|r")
     ns.entryInput.scripts.OnEnterPressed(ns.entryInput)
     equal(custom.buttons[3]:GetAttribute("item1"), "item:12", "pasted link adds an item")
-    equal(wow.Visible(ns.entryRows[3]), true, "each entry gets a row")
-    wow.Click(ns.entryRows[3].up)
+    equal(wow.Visible(ns.buttonRows[3]), true, "each entry gets a row")
+    wow.Click(ns.buttonRows[3].up)
     equal(custom.buttons[2]:GetAttribute("item1"), "item:12", "earlier moves a button up the bar")
-    wow.Click(ns.entryRows[1].remove)
+    wow.Click(ns.buttonRows[1].remove)
     equal(#ns.db.bars[11].entries, 2, "remove takes the entry off")
     equal(custom.buttons[1]:GetAttribute("item1"), "item:12", "remaining entries keep their order")
     equal(ns.ParseEntry("nonsense:5"), nil, "unknown kinds are rejected")
@@ -419,13 +417,22 @@ local function run(forever, saved)
     menuChoice("Edit this bar")
     equal(ns.selectedBar, 2, "the handle menu opens its own bar")
     grip.scripts.OnClick(grip, "RightButton")
-    menuChoice("Lock position")
-    grip.scripts.OnDragStart(grip)
-    equal(grip.moving, nil, "a locked gold handle cannot start a drag")
-    equal(grip:IsShown(), true, "a locked handle keeps its options accessible")
+    menuChoice("Sundry settings")
     grip.scripts.OnClick(grip, "RightButton")
-    menuChoice("Unlock position")
-    equal(ns.db.bars[2].locked, false, "the menu unlocks the bar")
+    menuChoice("Hide drag handles")
+    equal(ns.IsLocked(), true, "the handle menu hides the handles, as in Salve")
+    equal(grip:IsShown(), false, "hidden handles lock every bar")
+    grip.scripts.OnDragStart(grip)
+    equal(grip.moving, nil, "a hidden handle cannot start a drag")
+    equal(ns.MenuItems()[1].text, "Show drag handles", "the minimap menu offers them back")
+    ns.MenuItems()[1].func()
+    equal(grip:IsShown(), true, "the minimap menu shows the handles again")
+    ns.db.handleRightClick = "SETTINGS"
+    ns.selectedBar = 1
+    grip.scripts.OnClick(grip, "RightButton")
+    equal(ns.selectedBar, 2, "Open settings mode goes straight to the bar")
+    equal(settings.selected, "Edit bar", "Open settings mode opens the editor")
+    ns.db.handleRightClick = "MENU"
 
     -- The drag preview follows the handle and matches where the bar lands.
     ns.SetLocked(false)
@@ -555,15 +562,15 @@ local function run(forever, saved)
     combat = false
     UIParent.GetCenter = nil
 
-    ns.PlaceBar(4)
-    equal(ns.db.showHandles, true, "placing a bar shows the handles")
-    equal(ns.db.bars[4].locked, false, "placing unlocks the bar")
+    ns.SetLocked(false)
+    equal(ns.db.showHandles, true, "unlocking shows the handles")
     local beforeX = ns.BarPosition(4)
     ns.NudgeBar(4, 5, 0)
     equal(ns.BarPosition(4), beforeX + 5, "nudge moves the bar")
     ns.ResetPosition(4)
     ns.SetLocked(true)
-    equal(ns.db.bars[4].locked, true, "locking preserves the handle but prevents movement")
+    equal(ns.frames[4].grip:IsShown(), false, "locking hides the handle")
+    ns.SetLocked(false)
 
     ns.db.bars[8].enabled = true
     ns.db.bars[8].combat = "OUT"
@@ -605,42 +612,42 @@ local function run(forever, saved)
     end
     equal(ns.db.bars[everyday].size, 48, "settings changes this bar's icon size")
     ns.AddEntry(everyday, "item", 14)
-    assign("potions", "Everyday")
-    assign("quest", "Everyday")
+    assign("potions", everyday)
+    assign("quest", everyday)
     equal(ns.frames[everyday].buttons[1]:GetAttribute("item1"), "item:17", "category on a second bar")
     equal(ns.frames[everyday].buttons[1]:GetWidth(), 48, "each bar has its own icon size")
     equal(potions.buttons[1]:GetWidth(), 36, "the other bar retains its size")
     equal(ns.frames[everyday].buttons[3]:GetAttribute("item1"), "item:14", "a bar can mix categories and manual entries")
-    settings:Select("Categories", "Items")
-    local function chooseItem(label, wanted)
-        local row = settings.pages.Categories.bodies.Items.hcRows[label]
-        for _, widget in ipairs(wow.frames) do
-            if widget.parent == row and rawget(widget, "chevron") then
-                wow.Click(widget)
-                break
-            end
-        end
-        for _, widget in ipairs(wow.frames) do
-            local text = rawget(widget, "label")
-            if type(text) == "table" and text.text == wanted and wow.Visible(widget) then
-                return wow.Click(widget)
-            end
-        end
-        error("missing " .. wanted .. " under " .. label)
-    end
-    chooseItem("Remove item", "Uncached Potion")
+    -- One order mixes categories and items, and the bar follows it.
+    ns.OpenBar(everyday, "Contents")
+    local order = ns.BarButtons(everyday)
+    equal(order[3].key, "item:14", "manual entries start after the categories")
+    wow.Click(ns.buttonRows[3].up)
+    equal(ns.BarButtons(everyday)[2].key, "item:14", "Earlier moves an item ahead of a category")
+    equal(ns.frames[everyday].buttons[2]:GetAttribute("item1"), "item:14", "the bar follows the mixed order")
+    wow.Click(ns.buttonRows[1].down)
+    equal(ns.BarButtons(everyday)[1].key, "item:14", "Later moves a category behind an item")
+    equal(ns.frames[everyday].buttons[1]:GetAttribute("item1"), "item:14", "the first button follows the order")
+    equal(wow.Visible(ns.buttonRows[1].items), false, "an item row has no Items menu")
+    equal(wow.Visible(ns.buttonRows[2].items), true, "a category row has an Items menu")
+    ns.db.bars[everyday].order = nil
+    ns.Refresh()
+    ns.OpenItemsMenu(1, "potions")
+    menuChoice("Uncached Potion")
+    ns.HammerCore.Menu:Close()
     equal(ns.BarHasCategory(1, "potions"), true, "removing an item keeps its category assigned")
     equal(potions.buttons[1]:GetAttribute("item1"), "item:11", "excluded primary no longer appears")
     equal(potions.flyouts.potions.buttons[1]:GetAttribute("item1"), "item:10", "excluded item is gone from the flyout")
     equal(ns.frames[everyday].buttons[1]:GetAttribute("item1"), "item:17", "other bars keep the item")
     ready = false
     ns.Refresh()
-    chooseItem("Restore item", "Uncached Potion")
+    ns.OpenItemsMenu(1, "potions")
+    menuChoice("Uncached Potion  (not in bags)")
+    ns.HammerCore.Menu:Close()
     ready = true
     ns.Refresh()
     equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "an item can be restored while away and returns when available")
-    settings:Select("Categories", "Assignments")
-    assign("potions", "Everyday")
+    assign("potions", everyday)
     equal(ns.BarHasCategory(1, "potions"), true, "removing a duplicate leaves the first bar alone")
 
     local profiles = ns.HammerCore.Profiles
@@ -665,7 +672,8 @@ local function run(forever, saved)
     SlashCmdList.SUNDRY("unlock")
     equal(ns.frames[1].grip:IsShown(), true, "unlock makes each handle visible")
     SlashCmdList.SUNDRY("lock")
-    equal(ns.db.bars[1].locked, true, "lock prevents dragging")
+    equal(ns.IsLocked(), true, "lock hides the handles")
+    equal(ns.frames[1].grip:IsShown(), false, "lock prevents dragging")
     local reloads = wow.reloads
     SlashCmdList.SUNDRY("reset settings")
     equal(type(SundryDB), "table", "factory reset waits for confirmation")

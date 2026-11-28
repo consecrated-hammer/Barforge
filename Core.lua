@@ -20,7 +20,7 @@ local function barDefaults()
 end
 
 local function defaults()
-    local db = { enabled = true, showHandles = true, tooltips = true, hoverFlyouts = true,
+    local db = { enabled = true, showHandles = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true,
         alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO" }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
@@ -80,6 +80,10 @@ end
 -- was, once per bar, so later choices to remove it stick.
 local splits = { potions = { "healthPotions", "manaPotions" }, flasks = { "elixirs" } }
 local function splitCategories(layout)
+    -- Bars no longer lock one at a time; the drag handles are the lock.
+    for _, bar in ipairs(layout.bars or {}) do
+        if type(bar) == "table" then bar.locked = nil end
+    end
     for _, bar in ipairs(layout.bars or {}) do
         if type(bar) == "table" and not bar.splitCategories then
             bar.categories = bar.categories or {}
@@ -127,11 +131,40 @@ function ns.InCombat()
     return InCombatLockdown and InCombatLockdown()
 end
 
+-- As in Salve, "locked" and "no drag handles" are one state: showHandles.
+-- The slash commands, the setting and the menus all come through here.
 function ns.SetLocked(locked)
-    for _, bar in ipairs(ns.db.bars) do
-        if bar.created then bar.locked = locked end
-    end
-    if not locked then ns.db.showHandles = true end
+    ns.db.showHandles = not locked
+    ns.Refresh()
+    return locked
+end
+
+function ns.IsLocked()
+    return not ns.db.showHandles
+end
+
+-- Category membership and per-bar hidden items, shared by settings and menus.
+function ns.SetBarCategory(index, key, on)
+    local bar = ns.db.bars[index]
+    if not (bar and bar.created) then return end
+    bar.categories[key] = on and true or nil
+    ns.Refresh()
+end
+
+function ns.HideFromBar(index, category, entry, label)
+    local bar = ns.db.bars[index]
+    if not (bar and category and entry) then return end
+    bar.excluded[category] = bar.excluded[category] or {}
+    bar.excluded[category][ns.EntryKey(entry)] = { kind = entry.kind or "item", id = entry.id, label = label }
+    ns.Refresh()
+end
+
+function ns.RestoreToBar(index, category, key)
+    local bar = ns.db.bars[index]
+    local hidden = bar and bar.excluded[category]
+    if not hidden then return end
+    hidden[key] = nil
+    if next(hidden) == nil then bar.excluded[category] = nil end
     ns.Refresh()
 end
 
@@ -185,13 +218,6 @@ function ns.BarCategories(index)
     return list
 end
 
-function ns.PlaceBar(index)
-    local bar = ns.db.bars[index]
-    if not bar.created then return end
-    bar.enabled, bar.locked = true, false
-    ns.db.showHandles = true
-    ns.Refresh()
-end
 
 function ns.NudgeBar(index, dx, dy)
     local bar = ns.db.bars[index]
@@ -229,13 +255,20 @@ HC:Init({
         ns.db.enabled = not ns.db.enabled
         ns.Refresh()
     end },
-    lock = { help = "Lock bar positions", run = function() ns.SetLocked(true) end },
-    unlock = { help = "Unlock bar positions", run = function() ns.SetLocked(false) end },
+    minimap = { menu = function() return ns.MenuItems() end },
+    lock = { help = "Hide the drag handles", run = function()
+        ns.SetLocked(true)
+        HC.Print("drag handles hidden")
+    end },
+    unlock = { help = "Show the drag handles", run = function()
+        ns.SetLocked(false)
+        HC.Print("drag handles shown - grab the small gold square by each bar")
+    end },
 })
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "enabled", "showHandles", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "enabled", "showHandles", "handleRightClick", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()
