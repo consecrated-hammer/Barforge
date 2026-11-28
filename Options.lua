@@ -477,9 +477,43 @@ local function buildPicker(frame)
         else HC.Print("every bar slot is in use - delete one to add another") end
     end
 
+    -- Delete sits at the far right as a bin that turns red on hover.
+    local bin = CreateFrame("Button", nil, card)
+    bin:SetSize(28, 28)
+    bin:SetPoint("RIGHT", -12, 0)
+    local binIcon = bin:CreateTexture(nil, "ARTWORK")
+    binIcon:SetTexture("Interface\\AddOns\\Sundry\\Textures\\Bin.tga")
+    binIcon:SetSize(18, 18)
+    binIcon:SetPoint("CENTER")
+    binIcon:SetVertexColor(T.Unpack("muted"))
+    bin.icon = binIcon
+    bin:SetScript("OnEnter", function(self)
+        binIcon:SetVertexColor(T.Unpack("danger"))
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Delete this bar")
+        GameTooltip:AddLine("Removes the bar, its categories and its items. Asks first.", 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    bin:SetScript("OnLeave", function(self)
+        binIcon:SetVertexColor(T.Unpack("muted"))
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    bin:SetScript("OnClick", function()
+        local index = ns.selectedBar
+        HC.Dialog:Confirm({ title = "Delete " .. ns.BarLabel(index), text = "Remove this bar, its categories and its items?",
+            accept = "Delete", onAccept = function()
+                ns.DeleteBar(index)
+                ns.SelectBar(firstBar())
+                refreshPage()
+            end })
+    end)
+    ns.deleteBarButton = bin
+
     local switch = UI.Switch(card)
-    switch:SetSize(120, 28)
-    switch:SetPoint("RIGHT", -6, 0)
+    switch:SetSize(70, 28)
+    switch:SetPoint("RIGHT", bin, "LEFT", -4, 0)
+    switch.Text:Hide()
     UI.AttachHint(switch, "On or off", "Turn this bar on or off. A bar shows once it has something to use.")
     switch:SetScript("OnClick", function()
         selected().enabled = not selected().enabled
@@ -498,6 +532,7 @@ local function buildPicker(frame)
         UI.SetEnabled(addBar, hasRoom())
         pick:SetShown(bar.created)
         switch:SetShown(bar.created)
+        bin:SetShown(bar.created)
         empty:SetShown(not bar.created)
         if not bar.created then
             tag:SetColorTexture(Look.Unpack("off"))
@@ -511,7 +546,6 @@ local function buildPicker(frame)
         glyph:SetDesaturated(not bar.enabled)
         note:SetText(ns.BarSummary(ns.selectedBar))
         switch:SetChecked(bar.enabled)
-        switch.Text:SetText(bar.enabled and "On" or "Off")
     end)
 end
 
@@ -710,31 +744,6 @@ local function buildContents(panel)
         ns.entryInput, ns.entryAdd = box, addButton
         return y
     end, hasSelectedBar)
-    add(function(frame, y)
-        local new, delete
-        new, y = UI.ActionButton(frame, y, "Add bar", function() ns.NewBarAndOpen() end,
-            "Create another bar. The picker above has the same button.", "primary")
-        delete = UI.Button(frame, 160, 26, "danger")
-        delete:SetPoint("LEFT", new, "RIGHT", 10, 0)
-        delete:SetText("Delete this bar")
-        UI.AttachHint(delete, "Delete this bar", "Remove this bar from the current profile.")
-        UI.RegisterRow(frame, delete, "Delete this bar")
-        delete:SetScript("OnClick", function()
-            local index = ns.selectedBar
-            HC.Dialog:Confirm({ title = "Delete " .. ns.BarLabel(index), text = "Remove this bar, its categories and its items?",
-                accept = "Delete", onAccept = function()
-                    ns.DeleteBar(index)
-                    ns.SelectBar(firstBar())
-                    refreshPage()
-                end })
-        end)
-        UI.OnRefresh(frame, function()
-            UI.SetEnabled(new, hasRoom())
-            delete:SetShown(hasSelectedBar())
-        end)
-        ns.contentsAddBar, ns.deleteBarButton = new, delete
-        return y
-    end)
     return layout()
 end
 
@@ -781,11 +790,18 @@ local function buildLayout(panel)
         end)
         local row = UI.Row(frame, y, UI.CELL_H, "Nudge", "Move the bar 1 px, or 10 px with Shift held.")
         local last
-        for _, step in ipairs({ { "Right", 1, 0 }, { "Left", -1, 0 }, { "Down", 0, -1 }, { "Up", 0, 1 } }) do
-            local button = UI.Button(row, 56, 24)
-            if last then button:SetPoint("RIGHT", last, "LEFT", -6, 0)
+        -- The chevron points down; rotate it to face each way.
+        for _, step in ipairs({ { "Right", 1, 0, math.pi / 2 }, { "Left", -1, 0, -math.pi / 2 },
+            { "Down", 0, -1, 0 }, { "Up", 0, 1, math.pi } }) do
+            local button = UI.Button(row, 28, 24)
+            if last then button:SetPoint("RIGHT", last, "LEFT", -4, 0)
             else button:SetPoint("RIGHT", -UI.CELL_INSET, 0) end
-            button:SetText(step[1])
+            local chevron = T.Icon(button:CreateTexture(nil, "OVERLAY"), "Chevron.tga", "text")
+            chevron:SetSize(12, 12)
+            chevron:SetPoint("CENTER")
+            if chevron.SetRotation then chevron:SetRotation(step[4]) end
+            button.arrow = chevron
+            UI.AttachHint(button, "Nudge " .. step[1]:lower(), "1 px, or 10 px with Shift held.")
             local dx, dy = step[2], step[3]
             button:SetScript("OnClick", function()
                 local amount = shiftStep(1, 10)

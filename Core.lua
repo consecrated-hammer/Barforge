@@ -12,7 +12,7 @@ local legacyStarter = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = tr
 
 local function barDefaults()
     return {
-        created = false, enabled = true, locked = false, size = 36, direction = "RIGHT", flyout = "AUTO",
+        created = false, enabled = true, locked = false, size = 42, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
         splitCategories = true, handle = "START",

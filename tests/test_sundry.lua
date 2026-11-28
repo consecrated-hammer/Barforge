@@ -174,7 +174,7 @@ local function run(forever, saved)
     equal(next(ns.frames), nil, "fresh settings start with no bars")
     equal(ns.editPicker.switch:IsShown(), false, "with no bars the picker only offers Add bar")
     equal(wow.Visible(ns.addBarButton), true, "Add bar sits above the bar picker")
-    assert(#settings:Search("Add bar", 40) >= 1, "Add bar is searchable")
+    equal(ns.deleteBarButton:IsShown(), false, "there is nothing to delete without a bar")
     wow.Click(ns.addBarButton)
     equal(ns.selectedBar, 1, "Add bar opens the new bar")
     equal(settings.selected, "Bars", "new bar opens on the same page")
@@ -485,6 +485,8 @@ local function run(forever, saved)
     assert(#settings:Search("Show drag handle", 40) >= 1, "the per-bar handle switch is searchable")
 
     -- The drag preview follows the handle and matches where the bar lands.
+    -- These layout checks use 36 px icons (new bars start at 42).
+    ns.db.bars[4].size = 36
     ns.SetLocked(false)
     ns.db.bars[4].categories.drink = true
     ns.Refresh()
@@ -666,7 +668,7 @@ local function run(forever, saved)
     assign("quest", everyday)
     equal(ns.frames[everyday].buttons[1]:GetAttribute("item1"), "item:17", "category on a second bar")
     equal(ns.frames[everyday].buttons[1]:GetWidth(), 48, "each bar has its own icon size")
-    equal(potions.buttons[1]:GetWidth(), 36, "the other bar retains its size")
+    equal(potions.buttons[1]:GetWidth(), 42, "the other bar keeps the 42 px default")
     equal(ns.frames[everyday].buttons[3]:GetAttribute("item1"), "item:14", "a bar can mix categories and manual entries")
     -- One order mixes categories and items, and the bar follows it.
     ns.OpenBar(everyday, "Contents")
