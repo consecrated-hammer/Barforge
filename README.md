@@ -60,8 +60,14 @@ your bags.
   Food until this is localised.
 - Bars used or customised in older builds carry over as regular bars.
   Fresh settings start with an empty Bars page.
-- Bag choices prefer higher item level, then the smaller total stack, then
-  the lower item ID. Hearths prefers the standard Hearthstone. The Hearthstones category also
+- Potions split into Health potions, Mana potions, and Other potions
+  (rejuvenation, protection, and utility potions). The tooltip decides, or
+  the English item name where there's no tooltip data, as on WoW Forever.
+  Flasks and Elixirs are separate categories.
+- Food, drink, and buff food put whatever restores the most first, where the
+  tooltip says. Prepared food goes ahead of edible cooking reagents, like
+  raw fish. Otherwise, and for other categories, bag choices prefer higher
+  item level, then the smaller total stack, then the lower item ID. Hearths prefers the standard Hearthstone. The Hearthstones category also
   looks for the Dalaran and Garrison Hearthstones and the Innkeeper’s
   Daughter in the Toy Box.
 - The Mounts category includes bag mount items and favourite collected journal

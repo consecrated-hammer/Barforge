@@ -819,7 +819,12 @@ local function buildCategories(panel, y)
 end
 
 local function buildCategoryItems(panel, y)
+    -- Open on the first category with something in the bags.
     local category = ns.categories[1].key
+    for _, item in ipairs(ns.categories) do
+        local list = ns.currentInventory and ns.currentInventory[item.key]
+        if list and #list > 0 then category = item.key; break end
+    end
     local barIndex
     local keys, labels = {}, {}
     for _, item in ipairs(ns.categories) do

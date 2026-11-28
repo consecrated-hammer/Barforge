@@ -141,6 +141,8 @@ local function run(forever, saved)
         equal(db.bars[3].direction, "DOWN", "legacy vertical layout still grows down")
         equal(ns.BarHasCategory(7, "flasks"), true, "legacy route kept")
         equal(db.primaryModes.potions, "LAST", "legacy priority kept")
+        equal(ns.BarHasCategory(7, "elixirs"), true, "elixirs start on the old flasks bar")
+        equal(db.primaryModes.healthPotions, "LAST", "split potion categories inherit the potion priority")
         equal(db.bars[12].label, "Mine", "custom bar name kept")
         equal(ns.frames[12].buttons[1]:GetAttribute("spell1"), 123, "custom spell still works")
         if db.bars[16].created then
@@ -395,7 +397,7 @@ local function run(forever, saved)
     equal(select(2, ns.ParseEntry("6948")), 6948, "a bare number is an item")
     equal(ns.ParseEntry("item:99"), forever and "item" or "toy", "a learned toy is used from the Toy Box")
     equal(ns.BarSummary(11), "2 manual entries", "custom summary counts entries")
-    assert(ns.BarSummary(1):find("Potions, Healthstones", 1, true), "preset summary lists its categories")
+    assert(ns.BarSummary(1):find("Other potions, Healthstones", 1, true), "preset summary lists its categories")
 
     combat = true
     ns.AddEntry(11, "item", 10)

@@ -36,3 +36,15 @@ equal(toys(), "201,202", "a Toy Box search or filter does not empty the bar")
 owned[202] = nil
 equal(toys(), "201", "a toy no longer owned drops off")
 print("toys: modes, usability and the remembered list passed")
+
+-- Potions split by what they restore; flasks and elixirs split by kind.
+equal(ns.PotionKind("use: restores 140 to 180 health.", "Healing Potion"), "healthPotions", "a healing potion")
+equal(ns.PotionKind("use: restores 280 to 360 mana.", "Mana Potion"), "manaPotions", "a mana potion")
+equal(ns.PotionKind("use: restores 90 to 150 mana and 60 to 100 health.", "Minor Rejuvenation Potion"), "potions", "rejuvenation stays Other")
+equal(ns.PotionKind("use: increases your fire resistance.", "Fire Protection Potion"), "potions", "protection stays Other")
+equal(ns.PotionKind(nil, "Major Healing Potion"), "healthPotions", "the name decides without a tooltip")
+equal(ns.PotionKind(nil, "Superior Mana Potion"), "manaPotions", "a mana potion by name")
+equal(ns.Classify(1, 0, 3, "Flask of the Titans", false), "flasks", "flasks keep their category")
+equal(ns.Classify(2, 0, 2, "Elixir of the Mongoose", false), "elixirs", "elixirs get their own category")
+equal(ns.Classify(3, 0, 1, "Major Healing Potion", false), "healthPotions", "potion subclass splits by kind")
+print("categories: potion and flask splits passed")

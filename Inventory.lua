@@ -1,9 +1,12 @@
 local _, ns = ...
 
 ns.categories = {
-    { key = "potions", label = "Potions", legacyBar = 1 },
+    { key = "healthPotions", label = "Health potions", legacyBar = 1 },
+    { key = "manaPotions", label = "Mana potions", legacyBar = 1 },
+    { key = "potions", label = "Other potions", legacyBar = 1 },
     { key = "stones", label = "Healthstones", legacyBar = 1 },
-    { key = "flasks", label = "Flasks and elixirs", legacyBar = 2 },
+    { key = "flasks", label = "Flasks", legacyBar = 2 },
+    { key = "elixirs", label = "Elixirs", legacyBar = 2 },
     { key = "hearth", label = "Hearthstones", legacyBar = 3 },
     { key = "food", label = "Food", legacyBar = 4 },
     { key = "drink", label = "Drink", legacyBar = 15 },
@@ -24,7 +27,7 @@ local miscClass = Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous or 15
 local consumable = Enum and Enum.ItemConsumableSubclass or {}
 local bySubclass = {
     [consumable.Potion or 1] = "potions",
-    [consumable.Elixir or 2] = "flasks",
+    [consumable.Elixir or 2] = "elixirs",
     [consumable.Flask or 3] = "flasks",
     [consumable.Scroll or 4] = "scrolls",
     [consumable.Fooddrink or 5] = "food",
@@ -76,6 +79,22 @@ local function isMeal(text, spell)
         or (text and (text:find("while eating", 1, true) or text:find("while drinking", 1, true)))
 end
 
+-- A potion that restores only health or only mana gets its own category;
+-- rejuvenation, resistance and utility potions stay Other potions.  The
+-- tooltip decides, then the English name.
+function ns.PotionKind(text, name)
+    local health, mana
+    if text and text:find("restores", 1, true) then
+        health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
+    else
+        name = (name or ""):lower()
+        health, mana = name:find("healing potion", 1, true) ~= nil, name:find("mana potion", 1, true) ~= nil
+    end
+    if health and not mana then return "healthPotions" end
+    if mana and not health then return "manaPotions" end
+    return "potions"
+end
+
 -- Older data can put edible items outside the Food & Drink subclass.
 function ns.Classify(id, class, subclass, name, quest, spell)
     if hearthItems[id] or name:lower():find("hearthstone", 1, true) then return "hearth" end
@@ -84,7 +103,7 @@ function ns.Classify(id, class, subclass, name, quest, spell)
     spell = type(spell) == "string" and spell:lower() or nil
     local category = class == consumableClass and bySubclass[subclass]
     local text
-    if category == "food" or class == tradeGoodsClass or (class == consumableClass and not category) then
+    if category == "food" or category == "potions" or class == tradeGoodsClass or (class == consumableClass and not category) then
         text = tooltipText(id)
     end
     if class == consumableClass then
@@ -94,6 +113,7 @@ function ns.Classify(id, class, subclass, name, quest, spell)
             if hasWellFed(text) then return "buffFood" end
             return isDrink(text, spell) and "drink" or "food"
         end
+        if category == "potions" then return ns.PotionKind(text, name) end
         if category then return category end
         if hasWellFed(text) then return "buffFood" end
         if name:find("bandage", 1, true) then return "bandages" end
@@ -102,8 +122,9 @@ function ns.Classify(id, class, subclass, name, quest, spell)
             return "enhancements"
         end
         if name:match("^scroll of ") then return "scrolls" end
-        if name:match("^flask of ") or name:match("^elixir of ") then return "flasks" end
-        if name:find("potion", 1, true) then return "potions" end
+        if name:match("^flask of ") then return "flasks" end
+        if name:match("^elixir of ") then return "elixirs" end
+        if name:find("potion", 1, true) then return ns.PotionKind(text, name) end
     end
     if isMeal(text, spell) then
         if hasWellFed(text) then return "buffFood" end
@@ -168,7 +189,7 @@ function ns.RestoreAmount(text)
     return best
 end
 
-local mealCategories = { food = true, drink = true, buffFood = true }
+local mealCategories = { food = true, drink = true, buffFood = true, healthPotions = true, manaPotions = true }
 
 -- Best first: the bag hearthstone, then whatever restores the most, then
 -- prepared food ahead of edible cooking reagents, then item level.  Among

@@ -15,6 +15,7 @@ local function barDefaults()
         created = false, enabled = true, locked = false, size = 36, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
+        splitCategories = true,
     }
 end
 
@@ -74,14 +75,41 @@ local function migrateLayout(layout)
     layout.showHandles = true
 end
 
+-- Potions became Health, Mana and Other potions, and Flasks and elixirs
+-- became Flasks and Elixirs.  Each new category starts wherever its parent
+-- was, once per bar, so later choices to remove it stick.
+local splits = { potions = { "healthPotions", "manaPotions" }, flasks = { "elixirs" } }
+local function splitCategories(layout)
+    for _, bar in ipairs(layout.bars or {}) do
+        if type(bar) == "table" and not bar.splitCategories then
+            bar.categories = bar.categories or {}
+            for parent, children in pairs(splits) do
+                for _, child in ipairs(children) do
+                    if bar.categories[child] == nil then bar.categories[child] = bar.categories[parent] end
+                end
+            end
+            bar.splitCategories = true
+        end
+    end
+    local modes = layout.primaryModes
+    if type(modes) == "table" then
+        for parent, children in pairs(splits) do
+            for _, child in ipairs(children) do
+                if modes[child] == nil then modes[child] = modes[parent] end
+            end
+        end
+    end
+end
+
 local function initDefaults()
     if type(SundryDB) ~= "table" then SundryDB = {} end
     local db, initial = SundryDB, defaults()
     ns.db = db
     migrateLayout(db)
+    splitCategories(db)
     local profiles = db.hcProfiles
     for _, layout in pairs(profiles and profiles.list or {}) do
-        if type(layout) == "table" then migrateLayout(layout) end
+        if type(layout) == "table" then migrateLayout(layout); splitCategories(layout) end
     end
     for key, value in pairs(initial) do
         if db[key] == nil then db[key] = value end
