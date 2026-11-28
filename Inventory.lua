@@ -320,11 +320,21 @@ local function spellbookProfessions(add)
     end
 end
 
+local function spellName(id)
+    if C_Spell and C_Spell.GetSpellName then return ns.Plain(C_Spell.GetSpellName(id)) end
+    if GetSpellInfo then return ns.Plain((GetSpellInfo(id))) end
+end
+
+-- Forever has the newer spellbook API too, so both paths can find the same
+-- spell under different IDs (ranks); one button per spell name.
 local function collectProfessions(list)
     local added = {}
     local function add(id)
         if not id or added[id] then return end
+        local name = spellName(id)
+        if name and added[name] then return end
         added[id] = true
+        if name then added[name] = true end
         list[#list + 1] = { id = id, icon = spellIcon(id), level = 0, kind = "spell" }
     end
     spellbookProfessions(add)

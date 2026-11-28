@@ -69,6 +69,9 @@ C_SpellBook = { GetSpellBookItemInfo = function(slot)
 end }
 Enum = { SpellBookSpellBank = { Player = 0 } }
 equal(professions(), "2656,3102,13262,900001", "Retail adds active spellbook profession abilities once each")
+C_Spell = { GetSpellName = function(id) return (id == 900001 or id == 3102) and "Cooking" or ("Spell " .. id) end }
+equal(professions(), "2656,13262,900001", "the same spell under another ID shows once")
+C_Spell = nil
 known, GetProfessions, GetProfessionInfo, C_SpellBook = {}, nil, nil, nil
 equal(professions(), "", "no professions, no buttons")
 print("professions: ranks and the spellbook passed")
