@@ -25,8 +25,10 @@ your bags.
 
 - **Bars** picks a bar at the top, with its on/off switch, and **Add bar**
   just above it. The bin beside the switch deletes the bar, after asking.
-  **Show live preview** in the page header draws the bar you're editing on
-  screen, even while its visibility rules hide it. **Show Sundry bars** on
+  **Show live preview** in the page header opens an actual-size preview of
+  the bar you're editing in its own window, docked to settings as in Salve.
+  Drag it anywhere. It can open with settings, stay in front, and also draw
+  the bar on screen even while its visibility rules hide it. **Show Sundry bars** on
   Visibility hides every bar at once.
   The tabs below edit the picked bar:
   - **Contents** names the bar and lists its buttons, categories and your own

@@ -14,5 +14,6 @@ Inventory.lua
 Look.lua
 Choices.lua
 Bars.lua
+Preview.lua
 Core.lua
 Options.lua

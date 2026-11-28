@@ -908,14 +908,11 @@ local function buildVisibility(panel)
     return layout()
 end
 
--- As in Salve and Buffsmith: the header shows the bar being edited on screen.
+-- As in Salve: the header opens the live preview window.
 local PREVIEW_ACTION = {
-    text = function() return ns.PreviewOn() and "Hide preview" or "Show live preview" end,
-    onClick = function()
-        ns.SetPreview(not ns.PreviewOn())
-        refreshPage()
-    end,
-    hint = "Show the bar you're editing where it sits on screen, even when its visibility rules hide it.",
+    text = function() return ns.Preview:IsShown() and "Hide live preview" or "Show live preview" end,
+    onClick = function() ns.Preview:Toggle() end,
+    hint = "An actual-size preview of the bar you're editing in its own window. It docks to settings, or drag it anywhere.",
 }
 
 HC.Settings:NewPage({ name = PAGE_BARS, description = "Each bar's buttons, layout, and visibility.",

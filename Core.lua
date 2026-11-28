@@ -270,8 +270,14 @@ HC:Init({
     savedVariable = "SundryDB",
     icon = ICON,
     db = function() return ns.db end,
-    onSettingsShown = function() ns.RefreshPreview() end,
-    onSettingsHidden = function() ns.RefreshPreview() end,
+    onSettingsShown = function()
+        if ns.db.previewWindowOpen then ns.Preview:Show() end
+        ns.RefreshPreview()
+    end,
+    onSettingsHidden = function()
+        ns.Preview:Hide()
+        ns.RefreshPreview()
+    end,
     status = function()
         return ns.db.enabled and "Bars enabled" or "Bars hidden"
     end,

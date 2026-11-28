@@ -283,6 +283,10 @@ local function buttonOffset(layout, index)
     return layout.firstX + (index - 1) * layout.stepX, layout.firstY + (index - 1) * layout.stepY
 end
 
+-- Shared with the settings preview window (Preview.lua).
+ns.BarGeometry = { layout = barLayout, offset = buttonOffset, grip = gripOffset, shape = barShape,
+    HANDLE_SIZE = HANDLE_SIZE, EMPTY_ICON = EMPTY_ICON }
+
 -- The drag preview is a plain frame of textures. It never takes the mouse and
 -- never touches the protected bar, so it can follow the handle at any time.
 local preview
@@ -362,6 +366,8 @@ local function previewIcons(index)
     return icons
 end
 
+ns.PreviewIcons = previewIcons
+
 function ns.PreviewOn() return ns.previewOn == true end
 
 function ns.SetPreview(on)
@@ -370,6 +376,7 @@ function ns.SetPreview(on)
 end
 
 function ns.RefreshPreview()
+    if ns.Preview then ns.Preview:Refresh() end
     local index = ns.selectedBar
     local config = index and ns.db.bars[index]
     local settings = ns.HammerCore.Settings
