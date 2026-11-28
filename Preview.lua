@@ -74,6 +74,12 @@ function Preview:Create()
     local onScreen = windowSwitch(controls, "Show on screen too",
         "Also draw the bar where it sits on screen, even when its visibility rules hide it.")
     onScreen:SetPoint("TOPLEFT", WINDOW_PAD - 14, -40)
+    local flyouts = windowSwitch(controls, "Show flyouts", "Draw each category's other choices, the way they open on the bar.")
+    flyouts:SetPoint("TOPLEFT", controls, "TOP", 0, -40)
+    flyouts:SetScript("OnClick", function()
+        ns.db.previewFlyouts = ns.db.previewFlyouts == false
+        Preview:Refresh()
+    end)
     openWith:SetScript("OnClick", function()
         ns.db.previewWindowOpen = ns.db.previewWindowOpen == false
         Preview:RefreshControls()
@@ -93,11 +99,27 @@ function Preview:Create()
     note:SetPoint("RIGHT", -WINDOW_PAD, 0)
     note:SetJustifyH("LEFT")
 
-    local viewport = CreateFrame("Frame", nil, win)
+    -- A very large bar scrolls inside a capped window: the wheel scrolls
+    -- up and down, Shift-wheel sideways.
+    local viewport = CreateFrame("ScrollFrame", nil, win)
     viewport:SetPoint("TOPLEFT", WINDOW_PAD, -(WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H))
     T.Fill(viewport:CreateTexture(nil, "BACKGROUND"), "rail"):SetAllPoints()
     if viewport.SetClipsChildren then viewport:SetClipsChildren(true) end
-    local frame = CreateFrame("Frame", nil, viewport)
+    local canvas = CreateFrame("Frame", nil, viewport)
+    canvas:SetSize(1, 1)
+    viewport:SetScrollChild(canvas)
+    viewport:EnableMouseWheel(true)
+    viewport:SetScript("OnMouseWheel", function(self, delta)
+        local sideways = IsShiftKeyDown and IsShiftKeyDown()
+        if sideways and self.SetHorizontalScroll then
+            local range = self:GetHorizontalScrollRange() or 0
+            self:SetHorizontalScroll(math.max(0, math.min(range, (self:GetHorizontalScroll() or 0) - delta * 40)))
+        else
+            local range = self:GetVerticalScrollRange() or 0
+            self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
+        end
+    end)
+    local frame = CreateFrame("Frame", nil, canvas)
     frame:EnableMouse(false)
     local handle = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     T.Surface(handle, "raised", "edge")
@@ -105,8 +127,8 @@ function Preview:Create()
     handle:SetBackdropBorderColor(ns.Look.Unpack("handleEdge"))
     handle:SetSize(ns.BarGeometry.HANDLE_SIZE, ns.BarGeometry.HANDLE_SIZE)
 
-    self.window, self.note, self.viewport, self.frame, self.handle = win, note, viewport, frame, handle
-    self.openWith, self.inFront, self.onScreen = openWith, inFront, onScreen
+    self.window, self.note, self.viewport, self.canvas, self.frame, self.handle = win, note, viewport, canvas, frame, handle
+    self.openWith, self.inFront, self.onScreen, self.flyouts = openWith, inFront, onScreen, flyouts
     self:ApplyLayer()
     return win
 end
@@ -122,6 +144,7 @@ function Preview:RefreshControls()
     self.openWith:SetChecked(ns.db.previewWindowOpen ~= false)
     self.inFront:SetChecked(ns.db.previewWindowOnTop ~= false)
     self.onScreen:SetChecked(ns.PreviewOn())
+    self.flyouts:SetChecked(ns.db.previewFlyouts ~= false)
 end
 
 function Preview:IsShown()
@@ -166,6 +189,14 @@ local function square(self, i)
     return square
 end
 
+local function capped()
+    local width = UIParent.GetWidth and UIParent:GetWidth() or 0
+    local height = UIParent.GetHeight and UIParent:GetHeight() or 0
+    if width <= 0 then width = 1920 end
+    if height <= 0 then height = 1080 end
+    return width * 0.6, height * 0.5
+end
+
 function Preview:Refresh()
     if not self:IsShown() then return end
     self:RefreshControls()
@@ -180,36 +211,54 @@ function Preview:Refresh()
         return
     end
     local geometry = ns.BarGeometry
-    local buttons = ns.BarButtons(index)
-    local icons = ns.PreviewIcons(index)
-    local sample = #icons == 0
-    if sample then icons = { geometry.EMPTY_ICON, geometry.EMPTY_ICON, geometry.EMPTY_ICON } end
+    local groups = ns.PreviewGroups(index)
+    local sample = #groups == 0
+    if sample then
+        for i = 1, 3 do groups[i] = { icons = { geometry.EMPTY_ICON }, sample = true } end
+    end
+
+    local size, step = config.size, config.size + geometry.GAP
+    local baseX, baseY = ns.BarPosition(index)
+    local layout = geometry.layout(config, #groups, 0, 0)
+    local side = ns.FlyoutSide(config, geometry.layout(config, #groups, baseX, baseY))
+    local showFlyouts = ns.db.previewFlyouts ~= false
+    local limit = config.alternatives or 4
+    local dx = ({ LEFT = -1, RIGHT = 1 })[side] or 0
+    local dy = ({ UP = 1, DOWN = -1 })[side] or 0
+
+    -- Extents in the frame's own units, y growing downwards.
+    local left, top, right, bottom = 0, 0, layout.width, layout.height
+    local used = 0
+    local function place(x, y, texture, alpha, marker)
+        used = used + 1
+        local cell = square(self, used)
+        cell:SetSize(size, size)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, y)
+        cell.icon:SetTexture(texture)
+        cell:SetAlpha(alpha)
+        cell.marker:SetText(marker or "")
+        cell:Show()
+        left, right = math.min(left, x), math.max(right, x + size)
+        top, bottom = math.min(top, -y), math.max(bottom, -y + size)
+    end
+    for i, group in ipairs(groups) do
+        local x, y = geometry.offset(layout, i)
+        local choices = #group.icons - 1
+        local alpha = group.sample and 0.35 or (group.category and choices < 0 and 0.35 or 1)
+        place(x, y, group.icons[1], alpha, group.category and choices > 0 and "+" or nil)
+        if showFlyouts and group.category then
+            for k = 1, math.min(choices, limit) do
+                place(x + dx * k * step, y + dy * k * step, group.icons[k + 1], 0.6)
+            end
+        end
+    end
+    for i = used + 1, #self.icons do self.icons[i]:Hide() end
+    local flyoutCount = used - #groups
     self.note:SetText(ns.BarLabel(index) .. (sample and "  ·  nothing on it yet" or "")
         .. (config.enabled and "" or "  ·  turned off"))
 
-    local layout = geometry.layout(config, #icons, 0, 0)
-    local size = config.size
-    for i = 1, math.max(#icons, #self.icons) do
-        local cell = icons[i] and square(self, i) or self.icons[i]
-        if icons[i] then
-            cell:SetSize(size, size)
-            cell:ClearAllPoints()
-            local x, y = geometry.offset(layout, i)
-            cell:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, y)
-            cell.icon:SetTexture(icons[i])
-            cell.icon:SetAlpha(sample and 0.35 or 1)
-            local button = buttons[i]
-            local list = button and button.category and ns.currentInventory and ns.currentInventory[button.category.key]
-            cell.marker:SetText(list and #list > 1 and "+" or "")
-            cell:Show()
-        else
-            cell:Hide()
-        end
-    end
-
-    -- The bar, plus its handle when shown, measured from the bar's corner.
     local width, height = layout.width, layout.height
-    local left, top, right, bottom = 0, 0, width, height
     local showHandle = config.showHandle and true or false
     self.handle:SetShown(showHandle)
     if showHandle then
@@ -220,15 +269,25 @@ function Preview:Refresh()
         left, right = math.min(left, hx), math.max(right, hx + h)
         top, bottom = math.min(top, -(hy + h)), math.max(bottom, -hy)
     end
+
+    -- The canvas holds everything; the viewport shows as much as fits.
     local contentWidth, contentHeight = right - left, bottom - top
-    local innerWidth = math.max(WINDOW_MIN_WIDTH - WINDOW_PAD * 2, contentWidth + 32)
-    local innerHeight = math.max(80, contentHeight + 32)
-    self.viewport:SetSize(innerWidth, innerHeight)
+    local canvasWidth = math.max(WINDOW_MIN_WIDTH - WINDOW_PAD * 2, contentWidth + 32)
+    local canvasHeight = math.max(80, contentHeight + 32)
+    local maxWidth, maxHeight = capped()
+    local viewWidth, viewHeight = math.min(canvasWidth, maxWidth), math.min(canvasHeight, maxHeight)
+    self.canvas:SetSize(canvasWidth, canvasHeight)
+    self.viewport:SetSize(viewWidth, viewHeight)
+    self.scrolls = canvasWidth > viewWidth or canvasHeight > viewHeight
+    if self.scrolls then
+        self.note:SetText(self.note:GetText() .. "  ·  scroll to see it all, Shift-scroll sideways")
+    end
     self.frame:SetSize(width, height)
     self.frame:ClearAllPoints()
-    self.frame:SetPoint("TOPLEFT", self.viewport, "TOPLEFT",
-        (innerWidth - contentWidth) / 2 - left, -((innerHeight - contentHeight) / 2 - top))
+    self.frame:SetPoint("TOPLEFT", self.canvas, "TOPLEFT",
+        (canvasWidth - contentWidth) / 2 - left, -((canvasHeight - contentHeight) / 2 - top))
     self.frame:Show()
-    self.window:SetSize(innerWidth + WINDOW_PAD * 2, WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H + innerHeight + WINDOW_PAD)
+    self.flyoutCells = flyoutCount
+    self.window:SetSize(viewWidth + WINDOW_PAD * 2, WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H + viewHeight + WINDOW_PAD)
     self.dock:Refresh()
 end

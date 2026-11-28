@@ -184,6 +184,9 @@ local function run(forever, saved)
     equal(ns.HammerCore.Menu.items[1].spec.text, "Categories on Bar 1", "the category menu belongs to the new bar")
     ns.HammerCore.Menu:Close()
     equal(settings.selected, "Bars", "choosing categories stays on the bar")
+    local found = settings:Search("Show Barforge bars", 40)
+    equal(#found, 1, "the every-bar switch appears once")
+    equal(found[1].page, "Visibility", "on the standard Visibility page, not inside one bar")
     -- The live preview is a window docked to settings, as in Salve. It opens
     -- with settings by default, docked at their top left.
     local previewWindow = ns.Preview.window
@@ -200,6 +203,21 @@ local function run(forever, saved)
     equal(ns.Preview.icons[1]:IsShown(), true, "sample slots are drawn")
     ns.SetBarCategory(1, "potions", true)
     equal(ns.Preview.note:GetText(), "Bar 1", "the preview follows changes to the bar")
+    local previewGroups = ns.PreviewGroups(1)
+    local choices = #previewGroups[1].icons - 1
+    assert(choices > 0, "the potion fixture has alternatives to preview")
+    equal(ns.Preview.flyoutCells, math.min(choices, ns.db.bars[1].alternatives), "the preview draws the flyout's choices")
+    wow.Click(ns.Preview.flyouts)
+    equal(ns.Preview.flyoutCells, 0, "Show flyouts can be turned off")
+    wow.Click(ns.Preview.flyouts)
+    equal(ns.Preview.scrolls, false, "a small bar doesn't scroll")
+    local realWidth = UIParent.GetWidth
+    UIParent.GetWidth = function() return 300 end
+    ns.Preview:Refresh()
+    equal(ns.Preview.scrolls, true, "a preview wider than the screen allows scrolls")
+    assert(ns.Preview.note:GetText():find("Shift-scroll", 1, true), "and says how")
+    UIParent.GetWidth = realWidth
+    ns.Preview:Refresh()
     ns.SetBarCategory(1, "potions", false)
     wow.Click(ns.Preview.onScreen)
     equal(ns.settingsPreview:IsShown(), true, "Show on screen too draws the bar where it sits")

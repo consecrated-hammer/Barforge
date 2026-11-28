@@ -28,9 +28,10 @@ your bags.
   **Show live preview** in the page header opens an actual-size preview of
   the bar you're editing in its own window, docked to settings as in Salve.
   It opens with settings and starts docked at their top left; drag it
-  anywhere. It can stay in front, and also draw
-  the bar on screen even while its visibility rules hide it. **Show Barforge bars** on
-  Visibility hides every bar at once.
+  anywhere. It shows each category's flyout and scrolls when the bar is very large.
+  It can stay in front, and also draw
+  the bar on screen even while its visibility rules hide it. **Show Barforge bars** on the
+  standard Visibility page hides every bar at once.
   The tabs below edit the picked bar:
   - **Contents** names the bar and lists its buttons, categories and your own
     items together, in bar order. The arrows move a button earlier or later.

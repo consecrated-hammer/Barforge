@@ -285,7 +285,7 @@ end
 
 -- Shared with the settings preview window (Preview.lua).
 ns.BarGeometry = { layout = barLayout, offset = buttonOffset, grip = gripOffset, shape = barShape,
-    HANDLE_SIZE = HANDLE_SIZE, EMPTY_ICON = EMPTY_ICON }
+    HANDLE_SIZE = HANDLE_SIZE, EMPTY_ICON = EMPTY_ICON, GAP = GAP }
 
 -- The drag preview is a plain frame of textures. It never takes the mouse and
 -- never touches the protected bar, so it can follow the handle at any time.
@@ -640,6 +640,35 @@ function ns.BarPosition(index)
     return config.x or (-190 + column * 82), config.y or (-140 + row * 82)
 end
 
+-- Which way flyouts open: the bar's setting, or for Automatic the side of
+-- the screen with more room.
+function ns.FlyoutSide(config, layout)
+    local side = config.flyout
+    if side ~= "AUTO" then return side end
+    if layout.horizontal then return layout.y - layout.height / 2 > 0 and "DOWN" or "UP" end
+    return layout.x + layout.width / 2 > 0 and "LEFT" or "RIGHT"
+end
+
+-- What the bar would show, button by button, for the settings preview:
+-- each button's icons, first the one it offers, then its flyout choices.
+function ns.PreviewGroups(index)
+    local groups = {}
+    for _, button in ipairs(ns.BarButtons(index)) do
+        local icons = {}
+        if button.category then
+            local key = button.category.key
+            local list = ns.currentInventory and ns.currentInventory[key] or {}
+            for _, entry in ipairs(ns.CategoryEntries(index, key, list)) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
+            if #icons == 0 then icons[1] = Look.categoryIcons[key] end
+        else
+            local live = ns.CustomEntry(button.entry)
+            icons[1] = live and live.icon or EMPTY_ICON
+        end
+        groups[#groups + 1] = { icons = icons, category = button.category ~= nil }
+    end
+    return groups
+end
+
 local function placeFlyout(frame, button, side, size, entries, oldOpen)
     local key = button.flyoutKey
     local panel = frame.flyouts[key]
@@ -712,11 +741,7 @@ local function renderBar(index, config, groups)
         frame.grip:ClearAllPoints()
         frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", layout.x + layout.gripX, layout.y + layout.gripY)
     end
-    local side = config.flyout
-    if side == "AUTO" then
-        if layout.horizontal then side = layout.y - layout.height / 2 > 0 and "DOWN" or "UP"
-        else side = layout.x + layout.width / 2 > 0 and "LEFT" or "RIGHT" end
-    end
+    local side = ns.FlyoutSide(config, layout)
     for i = 1, math.max(used, #frame.buttons) do
         local group = i <= used and groups[i]
         local button = frame.buttons[i]

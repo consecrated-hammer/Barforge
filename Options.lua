@@ -900,9 +900,6 @@ local function buildVisibility(panel)
         end
         get, set = barSetting("mouseover")
         _, y = UI.Check(frame, "Fade until mouseover", "Keep this bar faint until the pointer is over the bar or its flyout.", y, get, set)
-        _, y = UI.Header(frame, "Every bar", y, Look.barIcon)
-        _, y = UI.Check(frame, "Show Barforge bars", "Hide or show every Barforge bar at once, as /barforge toggle does.", y,
-            function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
         return y
     end, hasSelectedBar)
     return layout()
@@ -936,6 +933,14 @@ end
 
 HC.Settings:NewPage({ name = PAGE_CATEGORIES, description = "Which bars show each category, and its own settings.",
     columns = 1, icon = "Interface\\Icons\\INV_Misc_Key_03", build = buildCategories })
+
+-- The one setting for every bar sits on the standard Visibility page.
+HC.spec.visibility = function(panel, y)
+    _, y = UI.Header(panel, "Bars", y)
+    _, y = UI.Check(panel, "Show Barforge bars", "Hide or show every Barforge bar at once, as /barforge toggle does.", y,
+        function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
+    return y
+end
 
 HC.Profiles:NewPage({ extra = function(panel, y)
     _, y = UI.Text(panel, "Profiles save your bars, category assignments, and manual entries.", y, "muted")
