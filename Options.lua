@@ -432,10 +432,10 @@ local function pickerChoices()
     return values, labels
 end
 
-local PICKER_H = 60
+local PICKER_H = 74
 
--- One row above the tabs: the bar being edited (the dropdown is its name),
--- what's on it, its on/off switch, then Add bar at the far right.
+-- The bar being edited: the dropdown is its name, with what's on it
+-- underneath and its on/off switch at the right.  Add bar is in the header.
 local function buildPicker(frame)
     local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     card:SetPoint("TOPLEFT", UI.PAD, -4)
@@ -446,33 +446,28 @@ local function buildPicker(frame)
     tag:SetPoint("TOPLEFT", 1, -1)
     tag:SetPoint("BOTTOMLEFT", 1, 1)
     tag:SetWidth(4)
-    local glyph = icon(card, 30)
+    local glyph = icon(card, 40)
     glyph:SetPoint("LEFT", 14, 0)
 
     local pick = UI.CompactSelect(card, "Bar", "Pick the bar to edit. You can also right-click a bar's gold handle on screen.",
         0, 0, 220, pickerChoices, function() return select(2, pickerChoices()) end,
         function() return ns.selectedBar end, function(value) ns.SelectBar(value) end)
     pick:ClearAllPoints()
-    pick:SetPoint("LEFT", glyph, "RIGHT", 12, 0)
+    pick:SetPoint("TOPLEFT", glyph, "TOPRIGHT", 12, 4)
     if pick.hcTitle then pick.hcTitle:Hide() end
     local empty = singleLine(T.Font(UI.FontString(card, "GameFontHighlight"), 14))
     empty:SetPoint("LEFT", glyph, "RIGHT", 12, 0)
     empty:SetText("No bars yet")
 
-    local addBar = UI.Button(card, 90, 26, "primary")
-    addBar:SetPoint("RIGHT", -12, 0)
-    addBar:SetText("Add bar")
-    UI.AttachHint(addBar, "Add bar", "Create a bar and give it a name.")
     ns.NewBarAndOpen = function()
         local index = ns.NewBar()
-        if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage() end
+        if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage()
+        else HC.Print("every bar slot is in use - delete one to add another") end
     end
-    addBar:SetScript("OnClick", function() ns.NewBarAndOpen() end)
-    ns.addBarButton = addBar
 
     local switch = UI.Switch(card)
     switch:SetSize(96, 28)
-    switch:SetPoint("RIGHT", addBar, "LEFT", -8, 0)
+    switch:SetPoint("RIGHT", -8, 0)
     UI.AttachHint(switch, "On or off", "Turn this bar on or off. A bar shows once it has something to use.")
     switch:SetScript("OnClick", function()
         selected().enabled = not selected().enabled
@@ -481,14 +476,13 @@ local function buildPicker(frame)
     end)
 
     local note = singleLine(UI.FontString(card, "GameFontHighlightSmall", "muted"))
-    note:SetPoint("LEFT", pick, "RIGHT", 14, 0)
-    note:SetPoint("RIGHT", switch, "LEFT", -8, 0)
-    card.pick, card.switch, card.add = pick, switch, addBar
+    note:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 14, -2)
+    note:SetPoint("RIGHT", switch, "LEFT", -12, 0)
+    card.pick, card.switch = pick, switch
     ns.editPicker = card
 
     UI.OnRefresh(card, function()
         local bar = selected()
-        UI.SetEnabled(addBar, hasRoom())
         pick:SetShown(bar.created)
         switch:SetShown(bar.created)
         empty:SetShown(not bar.created)
@@ -496,7 +490,7 @@ local function buildPicker(frame)
             tag:SetColorTexture(Look.Unpack("off"))
             glyph:SetTexture(Look.barIcon)
             glyph:SetDesaturated(true)
-            note:SetText("")
+            note:SetText("Add bar, at the top, makes your first one.")
             return
         end
         tag:SetColorTexture(Look.Unpack(bar.enabled and "sundry" or "off"))
@@ -884,8 +878,14 @@ local function buildVisibility(panel)
     return layout()
 end
 
+local ADD_BAR = {
+    text = "Add bar",
+    onClick = function() ns.NewBarAndOpen() end,
+    hint = "Create a bar and give it a name.",
+}
+
 HC.Settings:NewPage({ name = PAGE_BARS, description = "Each bar's buttons, layout, and visibility.",
-    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1,
+    icon = "Interface\\Icons\\INV_Misc_Bag_10", columns = 1, headerAction = ADD_BAR,
     pinned = { height = PICKER_H, build = buildPicker },
     tabs = {
         { name = TAB_CONTENTS, build = buildContents },
