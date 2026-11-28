@@ -29,8 +29,8 @@ your bags.
   the bar you're editing in its own window, docked to settings as in Salve.
   It opens with settings and starts docked at their top left; drag it
   anywhere. It works like the bar: hover a **+** to open its flyout, right-click to
-  pin it, and tooltips and fading follow the bar's settings. It scrolls when
-  the bar is very large.
+  pin it, and tooltips and fading follow the bar's settings. A very large bar
+  scrolls, with scroll bars like the settings pages.
   It can stay in front, and also draw
   the bar on screen even while its visibility rules hide it. **Show Barforge bars** on the
   standard Visibility page hides every bar at once.

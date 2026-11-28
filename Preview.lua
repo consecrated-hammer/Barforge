@@ -102,16 +102,53 @@ function Preview:Create()
     local canvas = CreateFrame("Frame", nil, viewport)
     canvas:SetSize(1, 1)
     viewport:SetScrollChild(canvas)
-    viewport:EnableMouseWheel(true)
-    viewport:SetScript("OnMouseWheel", function(self, delta)
-        local sideways = IsShiftKeyDown and IsShiftKeyDown()
-        if sideways and self.SetHorizontalScroll then
-            local range = self:GetHorizontalScrollRange() or 0
-            self:SetHorizontalScroll(math.max(0, math.min(range, (self:GetHorizontalScroll() or 0) - delta * 40)))
+    -- Thin scroll bars like the settings pages': one at the right, one along
+    -- the bottom, each shown only when there's more to see that way.
+    local function scrollBar(vertical)
+        local bar = CreateFrame("Slider", nil, win)
+        bar:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+        if vertical then
+            bar:SetWidth(4)
+            bar:SetPoint("TOPLEFT", viewport, "TOPRIGHT", 6, 0)
+            bar:SetPoint("BOTTOMLEFT", viewport, "BOTTOMRIGHT", 6, 0)
         else
-            local range = self:GetVerticalScrollRange() or 0
-            self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
+            bar:SetHeight(4)
+            bar:SetPoint("TOPLEFT", viewport, "BOTTOMLEFT", 0, -6)
+            bar:SetPoint("TOPRIGHT", viewport, "BOTTOMRIGHT", 0, -6)
         end
+        T.Fill(bar:CreateTexture(nil, "BACKGROUND"), "edge"):SetAllPoints()
+        local thumb = T.Fill(bar:CreateTexture(nil, "ARTWORK"), "accent")
+        if vertical then thumb:SetSize(4, 36) else thumb:SetSize(36, 4) end
+        if bar.SetThumbTexture then bar:SetThumbTexture(thumb) end
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(0)
+        bar:Hide()
+        bar:SetScript("OnValueChanged", function(_, value)
+            if Preview.syncing then return end
+            if vertical then Preview:ScrollTo(Preview.scrollX, value)
+            else Preview:ScrollTo(value, Preview.scrollY) end
+        end)
+        return bar
+    end
+    local vbar, hbar = scrollBar(true), scrollBar(false)
+    -- Moves the view and keeps both bars in step with it.
+    function Preview:ScrollTo(x, y)
+        local rx, ry = self.rangeX or 0, self.rangeY or 0
+        x = math.max(0, math.min(rx, x or 0))
+        y = math.max(0, math.min(ry, y or 0))
+        if viewport.SetHorizontalScroll then viewport:SetHorizontalScroll(x) end
+        viewport:SetVerticalScroll(y)
+        self.syncing = true
+        hbar:SetMinMaxValues(0, math.max(1, rx)); hbar:SetValue(x); hbar:SetShown(rx > 1)
+        vbar:SetMinMaxValues(0, math.max(1, ry)); vbar:SetValue(y); vbar:SetShown(ry > 1)
+        self.syncing = false
+        self.scrollX, self.scrollY = x, y
+    end
+    viewport:EnableMouseWheel(true)
+    viewport:SetScript("OnMouseWheel", function(_, delta)
+        local sideways = (IsShiftKeyDown and IsShiftKeyDown()) or (Preview.rangeY or 0) <= 1
+        if sideways then Preview:ScrollTo((Preview.scrollX or 0) - delta * 40, Preview.scrollY)
+        else Preview:ScrollTo(Preview.scrollX, (Preview.scrollY or 0) - delta * 40) end
     end)
     local frame = CreateFrame("Frame", nil, canvas)
     frame:EnableMouse(false)
@@ -122,6 +159,7 @@ function Preview:Create()
     handle:SetSize(ns.BarGeometry.HANDLE_SIZE, ns.BarGeometry.HANDLE_SIZE)
 
     self.window, self.note, self.viewport, self.canvas, self.frame, self.handle = win, note, viewport, canvas, frame, handle
+    self.vbar, self.hbar = vbar, hbar
     self.openWith, self.inFront, self.onScreen = openWith, inFront, onScreen
     -- Hover flyouts close a moment after the pointer leaves, as on the bar.
     win:SetScript("OnUpdate", function(_, elapsed) Preview:CheckHover(elapsed) end)
@@ -294,6 +332,8 @@ function Preview:Refresh()
         self.note:SetText("Add a bar to preview it.")
         self.frame:Hide()
         self.groups = {}
+        self.rangeX, self.rangeY = 0, 0
+        self:ScrollTo(0, 0)
         self.viewport:SetSize(WINDOW_MIN_WIDTH - WINDOW_PAD * 2, 80)
         self.window:SetSize(WINDOW_MIN_WIDTH, WINDOW_HEADER + WINDOW_CONTROLS + NOTE_H + 80 + WINDOW_PAD)
         self.dock:Refresh()
@@ -388,9 +428,8 @@ function Preview:Refresh()
     self.canvas:SetSize(canvasWidth, canvasHeight)
     self.viewport:SetSize(viewWidth, viewHeight)
     self.scrolls = canvasWidth > viewWidth or canvasHeight > viewHeight
-    if self.scrolls then
-        self.note:SetText(self.note:GetText() .. "  ·  scroll to see it all, Shift-scroll sideways")
-    end
+    self.rangeX, self.rangeY = canvasWidth - viewWidth, canvasHeight - viewHeight
+    self:ScrollTo(self.scrollX, self.scrollY)
     self.frame:SetSize(width, height)
     self.frame:ClearAllPoints()
     self.frame:SetPoint("TOPLEFT", self.canvas, "TOPLEFT",

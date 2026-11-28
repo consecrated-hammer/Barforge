@@ -241,11 +241,17 @@ local function run(forever, saved)
     ns.db.bars[1].mouseover = false
     ns.Preview:Refresh()
     equal(ns.Preview.scrolls, false, "a small bar doesn't scroll")
+    equal(ns.Preview.hbar:IsShown() or ns.Preview.vbar:IsShown(), false, "and shows no scroll bars")
     local realWidth = UIParent.GetWidth
     UIParent.GetWidth = function() return 300 end
     ns.Preview:Refresh()
     equal(ns.Preview.scrolls, true, "a preview wider than the screen allows scrolls")
-    assert(ns.Preview.note:GetText():find("Shift-scroll", 1, true), "and says how")
+    equal(ns.Preview.hbar:IsShown(), true, "a sideways scroll bar shows when the preview is too wide")
+    equal(ns.Preview.vbar:IsShown(), false, "no up-and-down bar when the height fits")
+    ns.Preview.viewport.scripts.OnMouseWheel(ns.Preview.viewport, -1)
+    equal(ns.Preview.hbar:GetValue(), 40, "the wheel scrolls sideways when only the width overflows, and the bar follows")
+    ns.Preview.hbar:SetValue(10)
+    equal(ns.Preview.scrollX, 10, "dragging the bar scrolls the preview")
     UIParent.GetWidth = realWidth
     ns.Preview:Refresh()
     ns.SetBarCategory(1, "potions", false)
