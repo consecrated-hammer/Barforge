@@ -90,6 +90,15 @@ local function splitCategories(layout)
             for parent, children in pairs(splits) do
                 for _, child in ipairs(children) do
                     if bar.categories[child] == nil then bar.categories[child] = bar.categories[parent] end
+                    -- Items hidden from the old category stay hidden from its parts.
+                    local hidden = bar.excluded and bar.excluded[parent]
+                    if type(hidden) == "table" and bar.excluded[child] == nil then
+                        local copy = {}
+                        for key, entry in pairs(hidden) do
+                            copy[key] = type(entry) == "table" and { kind = entry.kind, id = entry.id, label = entry.label } or entry
+                        end
+                        bar.excluded[child] = copy
+                    end
                 end
             end
             bar.splitCategories = true
@@ -268,7 +277,7 @@ HC:Init({
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "enabled", "showHandles", "handleRightClick", "tooltips", "hoverFlyouts", "alternatives", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "enabled", "showHandles", "handleRightClick", "tooltips", "hoverFlyouts", "alternatives", "toyMode", "primaryModes", "primaryHistory" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()

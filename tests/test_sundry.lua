@@ -19,6 +19,7 @@ local function dev2Save()
     bars[3].direction = "VERTICAL"
     bars[12].enabled, bars[12].label = true, "Mine"
     bars[12].entries = { { kind = "spell", id = 123 }, { kind = "item", id = 14 } }
+    bars[1].excluded = { potions = { ["item:10"] = { kind = "item", id = 10, label = "Minor Potion" } } }
     return { enabled = true, locked = true, tooltips = true, alternatives = 4, bars = bars,
         routes = { potions = 1, stones = 1, flasks = 7, hearth = 3, food = 4, buffFood = 5, mounts = 6,
             toys = 7, quest = 8, bandages = 9, scrolls = 10, enhancements = 10, utility = 0 },
@@ -143,6 +144,8 @@ local function run(forever, saved)
         equal(db.primaryModes.potions, "LAST", "legacy priority kept")
         equal(ns.BarHasCategory(7, "elixirs"), true, "elixirs start on the old flasks bar")
         equal(db.primaryModes.healthPotions, "LAST", "split potion categories inherit the potion priority")
+        equal(db.bars[1].excluded.healthPotions["item:10"].id, 10, "items hidden from Potions stay hidden from Health potions")
+        equal(db.bars[1].excluded.manaPotions["item:10"].id, 10, "items hidden from Potions stay hidden from Mana potions")
         equal(db.bars[12].label, "Mine", "custom bar name kept")
         equal(ns.frames[12].buttons[1]:GetAttribute("spell1"), 123, "custom spell still works")
         if db.bars[16].created then
