@@ -184,23 +184,50 @@ local function priority(first, second)
     return first.id < second.id
 end
 
+-- Toy modes: FAVOURITES, ALL, or AUTO (favourites, or every owned toy when
+-- none are favourited).  Every owned toy the Toy Box has ever listed is
+-- remembered, so a search or filter in the Toy Box never empties the bar.
+ns.toyModes = { "AUTO", "FAVOURITES", "ALL" }
+ns.toyModeLabels = { "Favourites, or all if none", "Favourites only", "All owned" }
+
 local function collectToys(grouped, found)
     if not (C_ToyBox and C_ToyBox.GetToyInfo and PlayerHasToy) then return end
+    local db = ns.db or {}
+    if type(db.toyCache) ~= "table" then db.toyCache = {} end
+    local cache = db.toyCache
     local added = {}
-    local function add(id, destination, favoriteOnly)
+    local function owned(id)
         if not id or id <= 0 or added[id] or found[id] or not PlayerHasToy(id) then return end
+        if C_ToyBox.IsToyUsable and C_ToyBox.IsToyUsable(id) == false then return end
         local _, name, icon, favorite = C_ToyBox.GetToyInfo(id)
-        if not name or (favoriteOnly and not favorite) then return end
-        added[id] = true
-        destination[#destination + 1] = { id = id, icon = icon, level = 0, kind = "toy" }
+        if not name then return end
+        return { id = id, icon = icon, level = 0, kind = "toy" }, favorite
     end
-    for _, id in ipairs(hearthToys) do add(id, grouped.hearth, false) end
+    for _, id in ipairs(hearthToys) do
+        local entry = owned(id)
+        if entry then added[id] = true; grouped.hearth[#grouped.hearth + 1] = entry end
+    end
     if C_ToyBox.GetNumFilteredToys and C_ToyBox.GetToyFromIndex then
         for i = 1, C_ToyBox.GetNumFilteredToys() or 0 do
             local id = C_ToyBox.GetToyFromIndex(i)
-            if id and not hearthItems[id] then add(id, grouped.toys, true) end
+            if id and id > 0 and not hearthItems[id] and PlayerHasToy(id) then cache[id] = true end
         end
     end
+    local favourites, all = {}, {}
+    for id in pairs(cache) do
+        if not hearthItems[id] then
+            local entry, favorite = owned(id)
+            if entry then
+                added[id] = true
+                all[#all + 1] = entry
+                if favorite then favourites[#favourites + 1] = entry end
+            end
+        end
+    end
+    local mode = db.toyMode or "AUTO"
+    local chosen = mode == "ALL" and all or mode == "FAVOURITES" and favourites
+        or (#favourites > 0 and favourites or all)
+    for _, entry in ipairs(chosen) do grouped.toys[#grouped.toys + 1] = entry end
 end
 
 local function collectMounts(list)

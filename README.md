@@ -65,7 +65,9 @@ your bags.
   looks for the Dalaran and Garrison Hearthstones and the Innkeeper’s
   Daughter in the Toy Box.
 - The Mounts category includes bag mount items and favourite collected journal
-  mounts. Toys uses owned favourites from the current Toy Box filter. Journal
+  mounts. The **Toys** setting picks your favourite toys, every toy you own,
+  or favourites when you have some and every toy when you don't (the
+  default). Searching or filtering the Toy Box doesn't change the bar. Journal
   and Toy Box features depend on the APIs the client exposes.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.

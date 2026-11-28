@@ -924,6 +924,8 @@ HC.spec.visibility = function(panel, y)
         function() return ns.db.tooltips end, function(value) ns.db.tooltips = value end)
     _, y = UI.Check(panel, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,
         function() return ns.db.hoverFlyouts ~= false end, function(value) ns.db.hoverFlyouts = value; ns.Refresh() end)
+    _, y = UI.Dropdown(panel, "Toys", "Which Toy Box toys fill the Toys category.", y, ns.toyModes, ns.toyModeLabels,
+        function() return ns.db.toyMode or "AUTO" end, function(value) ns.db.toyMode = value; ns.Refresh() end)
     _, y = UI.Slider(panel, "Flyout choices", "How many alternatives to show when you right-click a category.", y, 1, 8, 1,
         function() return ns.db.alternatives end, function(value) ns.db.alternatives = value; ns.Refresh() end)
     return y

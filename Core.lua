@@ -20,7 +20,7 @@ end
 
 local function defaults()
     local db = { enabled = true, showHandles = true, tooltips = true, hoverFlyouts = true,
-        alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {} }
+        alternatives = 4, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO" }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
 end
