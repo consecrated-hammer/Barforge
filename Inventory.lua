@@ -156,8 +156,28 @@ local function isQuestSlot(bag, slot)
     end
 end
 
+-- The largest amount a food or drink tooltip says it restores, or nil.
+-- English text only; other locales fall back to item level.
+function ns.RestoreAmount(text)
+    if not text then return nil end
+    local best
+    for amount in text:gmatch("restores ([%d,%.]+)") do
+        local value = tonumber((amount:gsub(",", "")))
+        if value and (not best or value > best) then best = value end
+    end
+    return best
+end
+
+local mealCategories = { food = true, drink = true, buffFood = true }
+
+-- Best first: the bag hearthstone, then whatever restores the most, then
+-- prepared food ahead of edible cooking reagents, then item level.  Among
+-- equals the smaller stack goes first so it clears out of the bags.
 local function priority(first, second)
     if (first.id == 6948) ~= (second.id == 6948) then return first.id == 6948 end
+    local firstRestore, secondRestore = first.restore or 0, second.restore or 0
+    if firstRestore ~= secondRestore then return firstRestore > secondRestore end
+    if (first.reagent == true) ~= (second.reagent == true) then return not first.reagent end
     if first.level ~= second.level then return first.level > second.level end
     local firstCount, secondCount = first.count or math.huge, second.count or math.huge
     if firstCount ~= secondCount then return firstCount < secondCount end
@@ -244,6 +264,10 @@ function ns.ScanInventory()
             if spell then
                 entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
                 local category = ns.Classify(id, ns.Plain(class), ns.Plain(subclass), name, entry.quest, spell)
+                if mealCategories[category] then
+                    entry.restore = ns.RestoreAmount(tooltipText(id))
+                    entry.reagent = ns.Plain(class) == tradeGoodsClass
+                end
                 local list = grouped[category]
                 list[#list + 1] = entry
             end

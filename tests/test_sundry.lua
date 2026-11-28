@@ -78,6 +78,8 @@ local function run(forever, saved)
         end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
+        if id == 4541 then return { lines = { { leftText = "Use: Restores 243.6 health over 21 sec. Must remain seated while eating." } } } end
+        if id == 6289 or id == 414 then return { lines = { { leftText = "Use: Restores 61.2 health over 18 sec. Must remain seated while eating." } } } end
         if id == 13 then return { lines = { { leftText = "Use: Restores 500 health. You will become Well Fed for 20 min." } } } end
         if id == 18 then return { lines = { { leftText = "Use: Restores 4200 mana over 18 sec. Must remain seated while drinking." } } } end
         if id == 21 then return { lines = { { leftText = "Use: Restores health and mana while drinking." } } } end
@@ -202,11 +204,11 @@ local function run(forever, saved)
     event("BAG_UPDATE_COOLDOWN")
     equal(ns.frames[2].buttons[1]:GetAttribute("item1"), "item:14", "flasks get their own bar")
     equal(ns.frames[3].buttons[1]:GetAttribute("item1"), "item:6948", "bag hearthstone is first")
-    equal(ns.frames[4].buttons[1]:GetAttribute("item1"), "item:12", "ordinary food")
+    equal(ns.frames[4].buttons[1]:GetAttribute("item1"), "item:19", "food that restores the most leads, and food with mana stays Food")
     equal(ns.frames[5].buttons[1]:GetAttribute("item1"), "item:13", "Well Fed food")
     equal(ns.frames[15].buttons[1]:GetAttribute("item1"), "item:18", "mana-only drink gets the Drink bar")
     equal(ns.frames[15].flyouts.drink.buttons[1]:GetAttribute("item1"), "item:20", "drink found by its use spell")
-    equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:19", "food that also restores mana stays Food")
+    equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:12", "ordinary food is the alternative")
     equal(#ns.frames[4].flyouts.food.buttons, 1, "drinks are not offered as food")
     local foodList
     catalog[6289] = { "Raw Longjaw Mud Snapper", 15, forever and 7 or 0, 0 }
@@ -214,14 +216,37 @@ local function run(forever, saved)
     bag[#bag + 1] = { 414, 5 }
     bag[#bag + 1] = { 6289, 2 }
     ns.Refresh()
-    foodList = ns.currentInventory.food
-    equal(foodList[1].id, 6289, "smaller stack wins the item-level tie")
-    equal(foodList[2].id, 414, "edible raw fish and cheese share Food")
-    equal(ns.frames[4].flyouts.food.buttons[1]:GetAttribute("item1"), "item:414", "fish and cheese use one button and flyout")
+    -- Rank among the tied pair only; better food elsewhere in the bags leads.
+    local function tied()
+        local list = {}
+        for _, entry in ipairs(ns.currentInventory.food) do
+            if entry.id == 6289 or entry.id == 414 then list[#list + 1] = entry end
+        end
+        return list
+    end
+    foodList = tied()
+    if forever then
+        -- Raw fish is a cooking reagent there, so prepared food goes first.
+        equal(foodList[1].id, 414, "prepared food beats an edible reagent of the same level")
+        equal(foodList[2].id, 6289, "edible raw fish and cheese share Food")
+    else
+        equal(foodList[1].id, 6289, "smaller stack wins the item-level tie")
+        equal(foodList[2].id, 414, "edible raw fish and cheese share Food")
+    end
+    equal(#ns.currentInventory.food, 4, "fish and cheese join the one Food list")
     equal(#ns.currentInventory.utility, 0, "edible raw fish does not get a separate utility cell")
     bag[#bag][2] = 5
     ns.Refresh()
-    equal(ns.currentInventory.food[1].id, 414, "lower item ID breaks a tie in both level and count")
+    equal(tied()[1].id, 414, "lower item ID breaks a tie in both level and count")
+    -- Food that restores more health goes first, whatever its stack size.
+    catalog[4541] = { "Freshly Baked Bread", 15, 0, 5 }
+    bag[#bag + 1] = { 4541, 20 }
+    ns.Refresh()
+    local order = {}
+    for index, entry in ipairs(ns.currentInventory.food) do order[entry.id] = index end
+    assert(order[4541] < order[6289] and order[4541] < order[414], "bread that restores more beats fish and cheese despite its larger stack")
+    assert(order[19] < order[4541], "the food that restores the most is the default")
+    table.remove(bag)
     table.remove(bag)
     table.remove(bag)
     ns.Refresh()
