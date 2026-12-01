@@ -145,6 +145,48 @@ local itemInfo = items.GetItemInfo or GetItemInfo
 local itemSpell = items.GetItemSpell or GetItemSpell
 local itemCount = items.GetItemCount or GetItemCount
 local itemCooldown = items.GetItemCooldown or GetItemCooldown
+local itemInfoInstant = items.GetItemInfoInstant or GetItemInfoInstant
+local isEquippable = items.IsEquippableItem or IsEquippableItem
+
+local function isFishingPole(class, subclass, equipLocation)
+    return (class == weaponClass and subclass == fishingPoleSubclass)
+        or (class == professionClass and subclass == fishingToolSubclass and equipLocation == "INVTYPE_PROFESSION_TOOL")
+end
+
+local function fishingPoleEquipped()
+    if not GetInventoryItemID then return false end
+    if GetInventorySlotInfo then
+        local ok, slot = pcall(GetInventorySlotInfo, "FishingToolSlot")
+        slot = ok and ns.Plain(slot)
+        if type(slot) == "number" and ns.Plain(GetInventoryItemID("player", slot)) then return true end
+    end
+    local id = ns.Plain(GetInventoryItemID("player", INVSLOT_MAINHAND or 16))
+    if not (id and itemInfoInstant) then return false end
+    local _, _, _, equipLocation, _, class, subclass = itemInfoInstant(id)
+    return isFishingPole(ns.Plain(class), ns.Plain(subclass), ns.Plain(equipLocation))
+end
+
+local function canEquipPole(id, minimumLevel)
+    local level = UnitLevel and ns.Plain(UnitLevel("player"))
+    if minimumLevel and minimumLevel > 0 and (not level or level < minimumLevel) then return false end
+    if not (isEquippable and ns.Plain(isEquippable(id))) then return false end
+    local lineTypes = Enum and Enum.TooltipDataLineType
+    local requirementType = lineTypes and lineTypes.UsageRequirement or 43
+    local getTooltip = C_TooltipInfo and C_TooltipInfo.GetItemByID
+    if not getTooltip then return false end
+    local tooltip = getTooltip(id)
+    local lines = tooltip and ns.Plain(tooltip.lines)
+    if not lines or #lines == 0 then return nil end
+    -- The client colors unmet skill and other equipment requirements red.
+    for _, line in ipairs(lines) do
+        if ns.Plain(line.type) == requirementType then
+            local color = ns.Plain(line.leftColor)
+            local r, g, b = color and ns.Plain(color.r), color and ns.Plain(color.g), color and ns.Plain(color.b)
+            if not (r and g and b) or (r > 0.8 and g < 0.3 and b < 0.3) then return false end
+        end
+    end
+    return true
+end
 
 function ns.ItemCount(id)
     return itemCount and ns.Plain(itemCount(id))
@@ -281,6 +323,18 @@ local fishingRanks = { 131474, 1240983, 18248, 1240970, 7732, 1240959, 7731, 124
 local fishingSpells = {}
 for _, id in ipairs(fishingRanks) do fishingSpells[id] = true end
 
+function ns.FishingEquipTarget(entry, barIndex)
+    if not (entry and entry.kind == "spell" and fishingSpells[entry.id]) then return end
+    local best
+    for _, pole in ipairs(ns.currentInventory and ns.currentInventory.professions or {}) do
+        if pole.autoEquip and not ns.IsCategoryEntryExcluded(barIndex, "professions", pole)
+            and (not best or priority(pole, best)) then
+            best = pole
+        end
+    end
+    return best
+end
+
 local professionSpells = {
     { 11611, 3464, 3101, 2259 },       -- Alchemy
     { 9785, 3538, 3100, 2018 },        -- Blacksmithing
@@ -407,20 +461,24 @@ function ns.ScanInventory()
         end
     end
 
+    local poleEquipped = fishingPoleEquipped()
     for id, entry in pairs(found) do
-        local name, _, _, level, _, _, _, _, equipLocation, icon, _, class, subclass = itemInfo(id)
+        local name, _, _, level, minimumLevel, _, _, _, equipLocation, icon, _, class, subclass = itemInfo(id)
         name = ns.Plain(name)
         if not name then
             uncached[id] = true
         else
             class, subclass = ns.Plain(class), ns.Plain(subclass)
-            local pole = (class == weaponClass and subclass == fishingPoleSubclass)
-                or (class == professionClass and subclass == fishingToolSubclass
-                    and ns.Plain(equipLocation) == "INVTYPE_PROFESSION_TOOL")
+            local pole = isFishingPole(class, subclass, ns.Plain(equipLocation))
             local spell = not pole and itemSpell and ns.Plain(itemSpell(id))
             if pole or spell then
                 entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
                 local category = pole and "professions" or ns.Classify(id, class, subclass, name, entry.quest, spell)
+                if pole and not poleEquipped then
+                    local usable = canEquipPole(id, ns.Plain(minimumLevel))
+                    if usable then entry.autoEquip, entry.name = true, name end
+                    if usable == nil then uncached[id] = true end
+                end
                 if mealCategories[category] then
                     entry.restore = ns.RestoreAmount(tooltipText(id))
                     entry.reagent = class == tradeGoodsClass

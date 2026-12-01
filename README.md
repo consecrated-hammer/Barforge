@@ -111,7 +111,10 @@ and go.
   you cast from them, such as Smelting, Disenchant and Basic Campfire. On
   both clients it reads the spellbook's profession section and checks known
   spell ranks as a fallback. Fishing's cast and bagged fishing poles appear
-  as separate actions in the Professions flyout.
+  in the Professions flyout. If you have no pole equipped, the Fishing
+  button first equips the highest-item-level pole you can use. Once a pole
+  is equipped, the button casts Fishing. The individual poles let you equip
+  a specific one.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.
 

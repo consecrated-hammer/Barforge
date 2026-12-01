@@ -241,6 +241,8 @@ function Preview:ShowTooltip(button)
     if entry.kind == "spell" then GameTooltip:SetSpellByID(entry.id)
     elseif entry.kind == "toy" and GameTooltip.SetToyByItemID then GameTooltip:SetToyByItemID(entry.id)
     else GameTooltip:SetItemByID(entry.id) end
+    local pole = ns.FishingEquipTarget(entry, ns.selectedBar)
+    if pole then GameTooltip:AddLine("Click to equip " .. pole.name .. ". Click again to fish.") end
     if button.flyout then
         GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
             or "Right-click for other choices.")

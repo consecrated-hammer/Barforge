@@ -52,6 +52,16 @@ local function run(forever, saved)
         [20] = { "Ice Cold Milk", 3, 0, 5 },
     }
     local ready = false
+    local equippedPole
+    local fishingSkillMet = false
+    local fishingTooltipReady = false
+    GetInventorySlotInfo = function(slot)
+        if slot == "FishingToolSlot" and not forever then return 30 end
+    end
+    GetInventoryItemID = function(_, slot)
+        if slot == (forever and 16 or 30) then return equippedPole end
+    end
+    UnitLevel = function() return 20 end
     local bag = { {11, 2}, {10, 3}, {11, 4}, {12, 2}, {13, 7}, {14, 1}, {6948, 1}, {15, 1}, {16, 1}, {17, 1}, {18, 4}, {19, 2}, {20, 5} }
     C_Container = {
         GetContainerNumSlots = function(n) return n == 0 and #bag or 0 end,
@@ -71,8 +81,13 @@ local function run(forever, saved)
         GetItemInfo = function(id)
             local entry = catalog[id]
             if not entry or (id == 17 and not ready) then return end
-            return entry[1], nil, nil, entry[2], nil, nil, nil, nil, entry[5], 134400, nil, entry[3], entry[4]
+            return entry[1], nil, nil, entry[2], entry[6], nil, nil, nil, entry[5], 134400, nil, entry[3], entry[4]
         end,
+        GetItemInfoInstant = function(id)
+            local entry = catalog[id]
+            if entry then return id, nil, nil, entry[5], 134400, entry[3], entry[4] end
+        end,
+        IsEquippableItem = function(id) return catalog[id] ~= nil end,
         GetItemSpell = function(id)
             if id == 20 then return "Drink", 1020 end
             if id == 6289 then return "Food", 5004 end
@@ -80,6 +95,13 @@ local function run(forever, saved)
         end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
+        if id == 6256 or id == 190008 or ((id == 12225 or id == 191239) and fishingTooltipReady) then
+            return { lines = { { leftText = "Fishing Pole" } } }
+        end
+        if id == 45991 then
+            return { lines = { { type = 43, leftColor = fishingSkillMet and { r = 1, g = 1, b = 1 }
+                or { r = 1, g = 0.1, b = 0.1 } } } }
+        end
         if id == 4541 then return { lines = { { leftText = "Use: Restores 243.6 health over 21 sec. Must remain seated while eating." } } } end
         if id == 6289 or id == 414 then return { lines = { { leftText = "Use: Restores 61.2 health over 18 sec. Must remain seated while eating." } } } end
         if id == 13 then return { lines = { { leftText = "Use: Restores 500 health. You will become Well Fed for 20 min." } } } end
@@ -792,21 +814,50 @@ local function run(forever, saved)
     IsPlayerSpell = function(id) return id == fishingSpell end
     catalog[12225] = { "Blump Family Fishing Pole", 10, 2, 20, "INVTYPE_2HWEAPON" }
     catalog[191239] = { "Fishing Tool", 10, 19, 9, "INVTYPE_PROFESSION_TOOL" }
+    catalog[6256] = { "Starter Fishing Pole", 1, 2, 20, "INVTYPE_2HWEAPON" }
+    catalog[45991] = { "Higher Skill Pole", 30, 2, 20, "INVTYPE_2HWEAPON" }
+    catalog[190008] = { "Higher Level Pole", 40, 2, 20, "INVTYPE_2HWEAPON", 21 }
     catalog[193550] = { "Fishing Accessory", 10, 19, 9, "INVTYPE_PROFESSION_ACCESSORY" }
     catalog[6529] = { "Shiny Bauble", 10, 0, 6 }
     local firstFishingSlot = #bag + 1
-    for _, id in ipairs({ pole, 193550, 6529 }) do bag[#bag + 1] = { id, 1 } end
+    for _, id in ipairs({ pole, 6256, 45991, 190008, 193550, 6529 }) do bag[#bag + 1] = { id, 1 } end
     ns.SetBarCategory(2, "flasks", false)
     ns.SetBarCategory(2, "professions", true)
     local professionBar = ns.frames[2]
-    equal(professionBar.buttons[1]:GetAttribute("spell1"), fishingSpell, "Fishing uses the normal secure spell action")
-    equal(#ns.currentInventory.professions, 2, "only the Fishing cast and pole are added")
+    local fishingButton = professionBar.buttons[1]
+    equal(fishingButton.entry.id, fishingSpell, "the button keeps the Fishing icon")
+    equal(fishingButton:GetAttribute("item1"), "item:6256", "poles without requirement data wait for item info")
+    fishingTooltipReady = true
+    event("GET_ITEM_INFO_RECEIVED", pole, true)
+    equal(fishingButton:GetAttribute("item1"), "item:" .. pole, "Fishing equips the highest eligible pole")
+    equal(fishingButton:GetAttribute("spell1"), nil, "equipping is the only first-click action")
+    equal(#ns.currentInventory.professions, 5, "the fishing cast and poles include neither lures nor accessories")
     local poleButton = professionBar.flyouts.professions.buttons[1]
     equal(poleButton:GetAttribute("type1"), "item", "bagged pole uses the secure item action")
-    equal(poleButton:GetAttribute("item1"), "item:" .. pole, "the flyout equips the specific bagged pole")
-    table.remove(bag, firstFishingSlot)
+    equal(poleButton:GetAttribute("item1"), "item:190008", "the flyout retains explicit pole choices")
+    local hidden = { kind = "item", id = pole }
+    ns.db.bars[2].excluded.professions = { [ns.EntryKey(hidden)] = hidden }
     ns.Refresh()
-    equal(#ns.currentInventory.professions, 1, "the pole leaves the flyout when it leaves the bag")
+    equal(fishingButton:GetAttribute("item1"), "item:6256", "excluded poles are skipped for auto-equip")
+    ns.db.bars[2].excluded.professions = nil
+    fishingSkillMet = true
+    event("SKILL_LINES_CHANGED")
+    equal(fishingButton:GetAttribute("item1"), "item:45991", "newly usable poles enter the choice")
+    equippedPole = 6256
+    combat = true
+    event("PLAYER_EQUIPMENT_CHANGED")
+    equal(fishingButton:GetAttribute("item1"), "item:45991", "combat defers changing the secure action")
+    combat = false
+    event("PLAYER_REGEN_ENABLED")
+    equal(fishingButton:GetAttribute("spell1"), fishingSpell, "the existing equipped pole takes priority over upgrades")
+    equal(fishingButton:GetAttribute("item1"), nil, "cast mode clears the equip action")
+    equippedPole = nil
+    event("PLAYER_EQUIPMENT_CHANGED")
+    equal(fishingButton:GetAttribute("item1"), "item:45991", "unequipping restores equip mode")
+    while #bag >= firstFishingSlot do table.remove(bag) end
+    event("BAG_UPDATE_DELAYED")
+    equal(#ns.currentInventory.professions, 1, "the poles leave the flyout when they leave the bags")
+    equal(fishingButton:GetAttribute("spell1"), fishingSpell, "the cast remains available without bagged poles")
     ns.SetBarCategory(2, "professions", false)
     ns.SetBarCategory(2, "flasks", true)
     IsPlayerSpell = nil

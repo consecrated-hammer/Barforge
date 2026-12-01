@@ -135,6 +135,9 @@ local function tooltip(button)
     else
         GameTooltip:SetItemByID(entry.id)
     end
+    if button.fishingPole then
+        GameTooltip:AddLine("Click to equip " .. button.fishingPole.name .. ". Click again to fish.")
+    end
     if button:GetAttribute("barforgeFlyout") then
         GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
             or "Right-click for other choices.")
@@ -168,7 +171,9 @@ local function createButton(parent, index, owner)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
     button:HookScript("PreClick", function(self, key)
-        if key == "LeftButton" and self.entry then ns.BeginUse(self.category, self.entry, index) end
+        if key == "LeftButton" and self.entry and not self.fishingPole then
+            ns.BeginUse(self.category, self.entry, index)
+        end
     end)
     button:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
@@ -200,10 +205,12 @@ end
 
 local function setEntry(button, entry, size, category)
     button.entry, button.category = entry, category
+    button.fishingPole = ns.FishingEquipTarget(entry, button.barIndex)
     button:SetSize(size, size)
-    local kind = entry and (entry.kind or "item")
+    local action = button.fishingPole or entry
+    local kind = action and (action.kind or "item")
     button:SetAttribute("type1", kind)
-    button:SetAttribute("item1", kind == "item" and ("item:" .. entry.id) or nil)
+    button:SetAttribute("item1", kind == "item" and ("item:" .. action.id) or nil)
     button:SetAttribute("toy1", kind == "toy" and entry.id or nil)
     button:SetAttribute("spell1", kind == "spell" and entry.id or nil)
     button:SetAttribute("barforgeFlyout", nil)
