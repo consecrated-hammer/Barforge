@@ -25,6 +25,10 @@ local consumableClass = Enum and Enum.ItemClass and Enum.ItemClass.Consumable or
 local tradeGoodsClass = Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods or 7
 local questClass = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
 local miscClass = Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous or 15
+local weaponClass = Enum and Enum.ItemClass and Enum.ItemClass.Weapon or 2
+local professionClass = Enum and Enum.ItemClass and Enum.ItemClass.Profession or 19
+local fishingPoleSubclass = Enum and Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Fishingpole or 20
+local fishingToolSubclass = Enum and Enum.ItemProfessionSubclass and Enum.ItemProfessionSubclass.Fishing or 9
 local consumable = Enum and Enum.ItemConsumableSubclass or {}
 local bySubclass = {
     [consumable.Potion or 1] = "potions",
@@ -206,6 +210,11 @@ local function priority(first, second)
     return first.id < second.id
 end
 
+local function professionPriority(first, second)
+    if (first.kind == "spell") ~= (second.kind == "spell") then return first.kind == "spell" end
+    return priority(first, second)
+end
+
 -- Toy modes: FAVOURITES, ALL, or AUTO (favourites, or every owned toy when
 -- none are favourited).  Every owned toy the Toy Box has ever listed is
 -- remembered, so a search or filter in the Toy Box never empties the bar.
@@ -266,8 +275,12 @@ end
 
 -- Profession spells: what opens each profession window, plus the ones you
 -- cast from it (Smelting, Disenchant, Basic Campfire).  Each list runs from
--- highest rank to lowest, and the highest one known is used.  Classic Era
--- (Forever) has no profession API, so this list is how it finds them.
+-- highest rank to lowest, and the highest one known is used when the
+-- profession spellbook does not list that spell.
+local fishingRanks = { 131474, 1240983, 18248, 1240970, 7732, 1240959, 7731, 1240948, 7620 }
+local fishingSpells = {}
+for _, id in ipairs(fishingRanks) do fishingSpells[id] = true end
+
 local professionSpells = {
     { 11611, 3464, 3101, 2259 },       -- Alchemy
     { 9785, 3538, 3100, 2018 },        -- Blacksmithing
@@ -275,6 +288,7 @@ local professionSpells = {
     { 13920, 7413, 7412, 7411 },       -- Enchanting
     { 12656, 4038, 4037, 4036 },       -- Engineering
     { 10846, 7924, 3274, 3273 },       -- First Aid
+    fishingRanks,
     { 10662, 3811, 3104, 2108 },       -- Leatherworking
     { 12180, 3910, 3909, 3908 },       -- Tailoring
     { 45357 },                         -- Inscription
@@ -288,7 +302,9 @@ local professionSpells = {
 }
 
 local function spellKnown(id)
-    return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id)) or false
+    local book = C_SpellBook
+    return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id))
+        or (book and book.IsSpellKnown and ns.Plain(book.IsSpellKnown(id))) or false
 end
 
 local function spellIcon(id)
@@ -296,12 +312,15 @@ local function spellIcon(id)
     return getter and ns.Plain(getter(id))
 end
 
--- Retail lists each profession's abilities in the spellbook; read those too,
+-- Both clients can list profession abilities in the spellbook; read those too,
 -- so newer profession spells this list doesn't name still show.
 local function spellbookProfessions(add)
     if not (GetProfessions and GetProfessionInfo) then return end
     local book = C_SpellBook
-    for _, index in ipairs({ GetProfessions() }) do
+    local professions = { GetProfessions() }
+    -- Missing primary professions leave holes before secondary skills like Fishing.
+    for position = 1, 5 do
+        local index = professions[position]
         if index then
             local _, _, _, _, count, offset = GetProfessionInfo(index)
             for slot = (offset or 0) + 1, (offset or 0) + (count or 0) do
@@ -329,12 +348,15 @@ end
 -- spell under different IDs (ranks); one button per spell name.
 local function collectProfessions(list)
     local added = {}
+    local addedFishing = false
     local function add(id)
         if not id or added[id] then return end
+        if fishingSpells[id] and addedFishing then return end
         local name = spellName(id)
         if name and added[name] then return end
         added[id] = true
         if name then added[name] = true end
+        if fishingSpells[id] then addedFishing = true end
         list[#list + 1] = { id = id, icon = spellIcon(id), level = 0, kind = "spell" }
     end
     spellbookProfessions(add)
@@ -367,7 +389,7 @@ ns.waitingItems = {}
 function ns.ScanInventory()
     local found, grouped, uncached = {}, {}, {}
     for _, category in ipairs(ns.categories) do grouped[category.key] = {} end
-    if not (slots and itemInfo and itemSpell) then return grouped end
+    if not (slots and itemInfo) then return grouped end
 
     -- Backpack and equipped bags, including the Retail reagent bag when present.
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
@@ -386,18 +408,22 @@ function ns.ScanInventory()
     end
 
     for id, entry in pairs(found) do
-        local name, _, _, level, _, _, _, _, _, icon, _, class, subclass = itemInfo(id)
+        local name, _, _, level, _, _, _, _, equipLocation, icon, _, class, subclass = itemInfo(id)
         name = ns.Plain(name)
         if not name then
             uncached[id] = true
         else
-            local spell = ns.Plain(itemSpell(id))
-            if spell then
+            class, subclass = ns.Plain(class), ns.Plain(subclass)
+            local pole = (class == weaponClass and subclass == fishingPoleSubclass)
+                or (class == professionClass and subclass == fishingToolSubclass
+                    and ns.Plain(equipLocation) == "INVTYPE_PROFESSION_TOOL")
+            local spell = not pole and itemSpell and ns.Plain(itemSpell(id))
+            if pole or spell then
                 entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
-                local category = ns.Classify(id, ns.Plain(class), ns.Plain(subclass), name, entry.quest, spell)
+                local category = pole and "professions" or ns.Classify(id, class, subclass, name, entry.quest, spell)
                 if mealCategories[category] then
                     entry.restore = ns.RestoreAmount(tooltipText(id))
-                    entry.reagent = ns.Plain(class) == tradeGoodsClass
+                    entry.reagent = class == tradeGoodsClass
                 end
                 local list = grouped[category]
                 list[#list + 1] = entry
@@ -408,6 +434,8 @@ function ns.ScanInventory()
     collectMounts(grouped.mounts)
     collectProfessions(grouped.professions)
     ns.waitingItems = uncached
-    for _, list in pairs(grouped) do table.sort(list, priority) end
+    for category, list in pairs(grouped) do
+        table.sort(list, category == "professions" and professionPriority or priority)
+    end
     return grouped
 end

@@ -62,16 +62,24 @@ local function professions()
     return table.concat(ids, ",")
 end
 equal(professions(), "2656,3102,13262", "Classic Era finds the highest Cooking rank, Smelting and Disenchant")
-GetProfessions = function() return 1, nil, 2 end
+GetProfessions = function() return 1, nil, nil, 2 end
 GetProfessionInfo = function(index) return "P" .. index, 0, 0, 0, index == 1 and 2 or 1, index == 1 and 10 or 20 end
 C_SpellBook = { GetSpellBookItemInfo = function(slot)
-    return ({ [11] = { spellID = 900001 }, [12] = { spellID = 900002, isPassive = true }, [21] = { spellID = 2656 } })[slot]
+    return ({ [11] = { spellID = 900001 }, [12] = { spellID = 900002, isPassive = true },
+        [21] = { spellID = 131474 } })[slot]
 end }
 Enum = { SpellBookSpellBank = { Player = 0 } }
-equal(professions(), "2656,3102,13262,900001", "Retail adds active spellbook profession abilities once each")
+equal(professions(), "2656,3102,13262,131474,900001", "spellbook Fishing survives gaps in the profession list")
+known[7620] = true
+equal(professions(), "2656,3102,13262,131474,900001", "spellbook Fishing supersedes fallback ranks without spell names")
 C_Spell = { GetSpellName = function(id) return (id == 900001 or id == 3102) and "Cooking" or ("Spell " .. id) end }
-equal(professions(), "2656,13262,900001", "the same spell under another ID shows once")
+equal(professions(), "2656,13262,131474,900001", "the same spell under another ID shows once")
 C_Spell = nil
 known, GetProfessions, GetProfessionInfo, C_SpellBook = {}, nil, nil, nil
 equal(professions(), "", "no professions, no buttons")
+IsPlayerSpell = nil
+C_SpellBook = { IsSpellKnown = function(id) return id == 7620 end }
+equal(professions(), "7620", "known apprentice Fishing works without profession offsets")
+C_SpellBook.IsSpellKnown = function(id) return id == 7620 or id == 7731 end
+equal(professions(), "7731", "only the highest known Fishing rank is offered")
 print("professions: ranks and the spellbook passed")

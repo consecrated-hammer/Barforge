@@ -71,12 +71,12 @@ local function run(forever, saved)
         GetItemInfo = function(id)
             local entry = catalog[id]
             if not entry or (id == 17 and not ready) then return end
-            return entry[1], nil, nil, entry[2], nil, nil, nil, nil, nil, 134400, nil, entry[3], entry[4]
+            return entry[1], nil, nil, entry[2], nil, nil, nil, nil, entry[5], 134400, nil, entry[3], entry[4]
         end,
         GetItemSpell = function(id)
             if id == 20 then return "Drink", 1020 end
             if id == 6289 then return "Food", 5004 end
-            if id ~= 16 then return "Use", id + 1000 end
+            if id ~= 16 and id ~= 12225 and id ~= 191239 and id ~= 193550 then return "Use", id + 1000 end
         end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
@@ -786,6 +786,30 @@ local function run(forever, saved)
     equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "an item can be restored while away and returns when available")
     assign("potions", everyday)
     equal(ns.BarHasCategory(1, "potions"), true, "removing a duplicate leaves the first bar alone")
+
+    local fishingSpell = forever and 7620 or 131474
+    local pole = forever and 12225 or 191239
+    IsPlayerSpell = function(id) return id == fishingSpell end
+    catalog[12225] = { "Blump Family Fishing Pole", 10, 2, 20, "INVTYPE_2HWEAPON" }
+    catalog[191239] = { "Fishing Tool", 10, 19, 9, "INVTYPE_PROFESSION_TOOL" }
+    catalog[193550] = { "Fishing Accessory", 10, 19, 9, "INVTYPE_PROFESSION_ACCESSORY" }
+    catalog[6529] = { "Shiny Bauble", 10, 0, 6 }
+    local firstFishingSlot = #bag + 1
+    for _, id in ipairs({ pole, 193550, 6529 }) do bag[#bag + 1] = { id, 1 } end
+    ns.SetBarCategory(2, "flasks", false)
+    ns.SetBarCategory(2, "professions", true)
+    local professionBar = ns.frames[2]
+    equal(professionBar.buttons[1]:GetAttribute("spell1"), fishingSpell, "Fishing uses the normal secure spell action")
+    equal(#ns.currentInventory.professions, 2, "only the Fishing cast and pole are added")
+    local poleButton = professionBar.flyouts.professions.buttons[1]
+    equal(poleButton:GetAttribute("type1"), "item", "bagged pole uses the secure item action")
+    equal(poleButton:GetAttribute("item1"), "item:" .. pole, "the flyout equips the specific bagged pole")
+    table.remove(bag, firstFishingSlot)
+    ns.Refresh()
+    equal(#ns.currentInventory.professions, 1, "the pole leaves the flyout when it leaves the bag")
+    ns.SetBarCategory(2, "professions", false)
+    ns.SetBarCategory(2, "flasks", true)
+    IsPlayerSpell = nil
 
     local profiles = ns.HammerCore.Profiles
     ns.db.bars[1].x = 100

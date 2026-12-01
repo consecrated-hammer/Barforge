@@ -109,8 +109,9 @@ and go.
 - The Professions category holds the profession spells you know: the ones
   that open each profession (Cooking, Alchemy, First Aid and so on) and ones
   you cast from them, such as Smelting, Disenchant and Basic Campfire. On
-  Forever it uses the highest rank you've learned. On Retail it also adds
-  every active ability in the spellbook's profession section.
+  both clients it reads the spellbook's profession section and checks known
+  spell ranks as a fallback. Fishing's cast and bagged fishing poles appear
+  as separate actions in the Professions flyout.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.
 
