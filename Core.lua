@@ -21,7 +21,8 @@ local function barDefaults()
 end
 
 local function defaults()
-    local db = { enabled = true, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO" }
+    local db = { enabled = true, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO",
+        fishingAutoEquip = true }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
 end
@@ -309,7 +310,7 @@ HC:Init({
 
 HC.Profiles:Setup({
     groups = { { key = "layout", label = "Bar layout and categories",
-        keys = { "bars", "enabled", "toyMode", "primaryModes", "primaryHistory" }, default = true } },
+        keys = { "bars", "enabled", "toyMode", "primaryModes", "primaryHistory", "fishingAutoEquip" }, default = true } },
     defaults = defaults,
     apply = function()
         initDefaults()

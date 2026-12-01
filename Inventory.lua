@@ -325,6 +325,7 @@ for _, id in ipairs(fishingRanks) do fishingSpells[id] = true end
 
 function ns.FishingEquipTarget(entry, barIndex)
     if not (entry and entry.kind == "spell" and fishingSpells[entry.id]) then return end
+    if ns.db.fishingAutoEquip == false then return end
     local best
     for _, pole in ipairs(ns.currentInventory and ns.currentInventory.professions or {}) do
         if pole.autoEquip and not ns.IsCategoryEntryExcluded(barIndex, "professions", pole)
@@ -461,7 +462,7 @@ function ns.ScanInventory()
         end
     end
 
-    local poleEquipped = fishingPoleEquipped()
+    local autoEquip = (not ns.db or ns.db.fishingAutoEquip ~= false) and not fishingPoleEquipped()
     for id, entry in pairs(found) do
         local name, _, _, level, minimumLevel, _, _, _, equipLocation, icon, _, class, subclass = itemInfo(id)
         name = ns.Plain(name)
@@ -474,7 +475,7 @@ function ns.ScanInventory()
             if pole or spell then
                 entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
                 local category = pole and "professions" or ns.Classify(id, class, subclass, name, entry.quest, spell)
-                if pole and not poleEquipped then
+                if pole and autoEquip then
                     local usable = canEquipPole(id, ns.Plain(minimumLevel))
                     if usable then entry.autoEquip, entry.name = true, name end
                     if usable == nil then uncached[id] = true end

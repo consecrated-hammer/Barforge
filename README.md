@@ -114,7 +114,9 @@ and go.
   in the Professions flyout. If you have no pole equipped, the Fishing
   button first equips the highest-item-level pole you can use. Once a pole
   is equipped, the button casts Fishing. The individual poles let you equip
-  a specific one.
+  a specific one. Turn off **Auto-equip fishing pole** from the gear next to
+  **Bars** on the Professions row in **Categories** to make Fishing cast on
+  every click.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.
 

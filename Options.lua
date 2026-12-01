@@ -309,23 +309,23 @@ local function categoryRow(frame, y, category)
     name:SetText(category.label)
     local detail = singleLine(UI.FontString(row, "GameFontHighlightSmall", "muted"))
     detail:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 10, 1)
-    local choiceX = row.hcWidth - UI.CELL_INSET - 190
-    local barsX = choiceX - 10 - 150
+    local barsWidth, gearSize, gap = 150, 26, 6
+    local barsX = row.hcWidth - UI.CELL_INSET - barsWidth - gap - gearSize
     detail:SetPoint("RIGHT", row, "LEFT", barsX - 10, 0)
     name:SetPoint("RIGHT", row, "LEFT", barsX - 10, 0)
     local barsTitle = UI.FontString(row, "GameFontHighlightSmall", "muted")
     barsTitle:SetPoint("TOPLEFT", barsX, -6)
     barsTitle:SetText("Bars")
-    local bars = UI.SelectButton(row, 150, 26)
+    local bars = UI.SelectButton(row, barsWidth, gearSize)
     bars:SetPoint("TOPLEFT", barsX, -21)
     UI.AttachHint(bars, category.label .. " bars", "Tick every bar that should show this category.")
     bars:SetScript("OnClick", function(self) ns.OpenCategoryBars(key, self) end)
-    local title = UI.FontString(row, "GameFontHighlightSmall", "muted")
-    title:SetPoint("TOPLEFT", choiceX, -6)
-    title:SetText("Options")
-    local options = UI.SelectButton(row, 190, 26)
-    options:SetPoint("TOPLEFT", choiceX, -21)
-    UI.AttachHint(options, category.label .. " options", CHOICE_HINT)
+    local options = UI.Button(row, gearSize, gearSize)
+    options:SetPoint("LEFT", bars, "RIGHT", gap, 0)
+    local gear = options:CreateTexture(nil, "ARTWORK")
+    gear:SetTexture("Interface\\WorldMap\\GEAR_64GREY")
+    gear:SetSize(16, 16)
+    gear:SetPoint("CENTER")
     local function summary()
         local text = choiceLabel(key, ns.db.primaryModes[key])
         if key == "toys" then
@@ -337,6 +337,13 @@ local function categoryRow(frame, y, category)
         end
         return text
     end
+    UI.AttachHint(options, category.label .. " options", function()
+        local text = summary()
+        if key == "professions" then
+            text = text .. "\nAuto-equip fishing pole " .. (ns.db.fishingAutoEquip == false and "off" or "on")
+        end
+        return text .. "\n" .. CHOICE_HINT
+    end)
     local function open()
         local current = ns.db.primaryModes[key] or "PRIORITY"
         local menu = { { text = "Show first", title = true } }
@@ -354,15 +361,23 @@ local function categoryRow(frame, y, category)
                     ns.db.toyMode = mode; ns.Refresh(); refreshPage()
                 end }
             end
+        elseif key == "professions" then
+            local autoEquip = ns.db.fishingAutoEquip ~= false
+            menu[#menu + 1] = { separator = true }
+            menu[#menu + 1] = { text = "Fishing", title = true }
+            menu[#menu + 1] = { text = "Auto-equip fishing pole", checked = autoEquip, func = function()
+                ns.db.fishingAutoEquip = not autoEquip
+                ns.Refresh()
+                refreshPage()
+            end }
         end
         HC.Menu:Open(menu, options, 220)
     end
     options:SetScript("OnClick", open)
-    row.options, row.openOptions, row.bars = options, open, bars
+    row.options, row.bars = options, bars
     UI.OnRefresh(frame, function()
         detail:SetText(categorySummary(key))
         bars:SetText(barsWith(key))
-        options:SetText(summary())
     end)
     ns.categoryOptions = ns.categoryOptions or {}
     ns.categoryOptions[key] = row

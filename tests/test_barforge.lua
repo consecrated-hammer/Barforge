@@ -488,19 +488,22 @@ local function run(forever, saved)
     equal(ns.BarHasCategory(1, "flasks"), false, "the menu reopens and removes it again")
     ns.HammerCore.Menu:Close()
     -- Each category's options say what best means for it; Toys also picks which toys.
-    equal(ns.categoryOptions.food.options:GetText(), "Restores most", "food names its best-first order")
-    equal(ns.categoryOptions.healthPotions.options:GetText(), "Heals most", "health potions name their order")
-    ns.categoryOptions.toys.openOptions()
+    assert(ns.categoryOptions.food.options.hcHint():find("Restores most", 1, true), "food names its best-first order")
+    assert(ns.categoryOptions.healthPotions.options.hcHint():find("Heals most", 1, true), "health potions name their order")
+    local _, gearAnchor = ns.categoryOptions.food.options:GetPoint()
+    equal(gearAnchor, ns.categoryOptions.food.bars, "the options gear sits beside the Bars selector")
+    wow.Click(ns.categoryOptions.toys.options)
     menuChoice("Favourites only")
     equal(ns.db.toyMode, "FAVOURITES", "the Toys row sets which toys show")
-    equal(ns.categoryOptions.toys.options:GetText(), "Favourites only", "the Toys row shows its toy choice")
-    ns.categoryOptions.toys.openOptions()
+    assert(ns.categoryOptions.toys.options.hcHint():find("Favourites only", 1, true), "the Toys gear shows its toy choice")
+    wow.Click(ns.categoryOptions.toys.options)
     menuChoice("Shuffle after use")
     equal(ns.db.primaryModes.toys, "SHUFFLE", "the same menu sets what shows first")
-    equal(ns.categoryOptions.toys.options:GetText(), "Favourites only, shuffled", "the Toys row sums up both")
-    ns.categoryOptions.food.openOptions()
+    assert(ns.categoryOptions.toys.options.hcHint():find("Favourites only, shuffled", 1, true), "the Toys gear sums up both")
+    wow.Click(ns.categoryOptions.food.options)
     for _, row in ipairs(ns.HammerCore.Menu.items) do
-        assert(not (row:IsShown() and row.spec.text == "Favourites only"), "only Toys offers toy choices")
+        assert(not (row:IsShown() and (row.spec.text == "Favourites only" or row.spec.text == "Auto-equip fishing pole")),
+            "the gear only shows options for its category")
     end
     ns.HammerCore.Menu:Close()
     ns.db.toyMode, ns.db.primaryModes.toys = "AUTO", nil
@@ -835,6 +838,18 @@ local function run(forever, saved)
     local poleButton = professionBar.flyouts.professions.buttons[1]
     equal(poleButton:GetAttribute("type1"), "item", "bagged pole uses the secure item action")
     equal(poleButton:GetAttribute("item1"), "item:190008", "the flyout retains explicit pole choices")
+    settings:Select("Categories")
+    wow.Click(ns.categoryOptions.professions.options)
+    equal(menuStarting("Auto-equip fishing pole").spec.checked, true, "Fishing auto-equip defaults on")
+    menuChoice("Auto-equip fishing pole")
+    equal(ns.db.fishingAutoEquip, false, "the gear menu saves the opt-out")
+    equal(fishingButton:GetAttribute("item1"), nil, "opting out clears the secure equip action")
+    equal(fishingButton:GetAttribute("spell1"), fishingSpell, "opting out keeps the cast action")
+    equal(poleButton:GetAttribute("item1"), "item:190008", "manual pole choices survive the opt-out")
+    wow.Click(ns.categoryOptions.professions.options)
+    equal(menuStarting("Auto-equip fishing pole").spec.checked, false, "the menu reflects the opt-out")
+    menuChoice("Auto-equip fishing pole")
+    equal(fishingButton:GetAttribute("item1"), "item:" .. pole, "the toggle can restore equip mode")
     local hidden = { kind = "item", id = pole }
     ns.db.bars[2].excluded.professions = { [ns.EntryKey(hidden)] = hidden }
     ns.Refresh()
@@ -868,16 +883,21 @@ local function run(forever, saved)
     assert(profiles:Switch("Default"))
     profiles:SetPerCharacter(true)
     assert(profiles:Switch("Alt"))
+    wow.Click(ns.categoryOptions.professions.options)
+    menuChoice("Auto-equip fishing pole")
+    equal(ns.db.fishingAutoEquip, false, "Alt opts out of Fishing auto-equip")
     ns.db.bars[1].x = 300
     ns.db.bars[everyday].categories.quest = false
     UnitName = function() return "Other" end
     equal(profiles:Active(), "Default", "different character uses account default")
     assert(profiles:Switch("Default"))
+    equal(ns.db.fishingAutoEquip, true, "the other profile keeps Fishing auto-equip")
     equal(ns.db.bars[1].x, 100, "account profile keeps its own position")
     equal(ns.BarHasCategory(everyday, "quest"), true, "account profile keeps its category assignments")
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
     assert(profiles:Switch(profiles:Active()))
+    equal(ns.db.fishingAutoEquip, false, "switching back restores the opt-out")
     equal(ns.db.bars[1].x, 300, "character layout restored")
     equal(ns.BarHasCategory(everyday, "quest"), false, "character profile restores its category assignments")
 
