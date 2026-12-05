@@ -5,6 +5,10 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.1.1", date = "2026-12-06", items = {
+        { title = "More ways home", text = "Hearthstones now include the class teleports you know: Teleport: Moonglade, Dreamwalk, Astral Recall, Death Gate and Zen Pilgrimage.",
+            page = "Categories" },
+    } },
     { version = "1.1.0", date = "2026-12-05", items = {
         { title = "Edit mode", text = "While settings is open, drag any bar from anywhere on it, even ones your rules are hiding. Click a bar to edit it, right-click for its menu.",
             page = "Visibility" },

@@ -7,6 +7,10 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-06
+
+More ways home.
+
 ### Added
 
 - Hearthstones now include class teleports you know: Teleport: Moonglade,
