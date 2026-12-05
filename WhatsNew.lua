@@ -5,6 +5,14 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.1.0", date = "2026-12-05", items = {
+        { title = "Edit mode", text = "While settings is open, drag any bar from anywhere on it, even ones your rules are hiding. Click a bar to edit it, right-click for its menu.",
+            page = "Visibility" },
+        { title = "Gone fishing", text = "Professions now has a Fishing button. With no rod equipped, the first click puts on your best pole and the next one casts.",
+            page = "Categories" },
+        { title = "Gear menus", text = "Each category's options now live behind a gear beside its Bars button, Fishing auto-equip included.",
+            page = "Categories" },
+    } },
     { version = "1.0.0", date = "2026-11-29", items = {
         { title = "Hello, Barforge", text = "Bars that fill themselves from your bags, spellbook, mounts and toys. Pick the categories and Barforge keeps up as you loot, eat and drink.",
             page = "Bars" },

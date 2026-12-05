@@ -7,12 +7,25 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+Moving house is easier now, and there's a fishing trip.
+
 ### Added
 
-- Edit mode. While settings is open every bar gets a teal overlay you can
-  drag from anywhere, click to edit or right-click for its menu, even bars
-  your visibility rules are hiding. Turn it off under **Visibility > Move bars
+- **Edit mode.** While settings is open every bar gets a teal overlay you can
+  drag from anywhere, handle or not, even bars your visibility rules are
+  hiding. Click a bar to edit it or right-click for its menu. Combat ends it
+  and it comes back afterwards. Turn it off under **Visibility > Move bars
   while settings is open**.
+- **Fishing.** Professions now shows Fishing, plus any fishing poles in your
+  bags. With no rod equipped, the first click puts on your best usable pole
+  and the next one casts. Prefer to swap yourself? Turn off **Auto-equip
+  fishing pole** in the Professions gear menu.
+
+### Changed
+
+- Each category's options moved into a gear menu beside its **Bars** button.
 
 ## [1.0.0] - 2026-11-29
 
