@@ -954,6 +954,8 @@ HC.spec.visibility = function(panel, y)
     _, y = UI.Header(panel, "Bars", y)
     _, y = UI.Check(panel, "Show Barforge bars", "Hide or show every Barforge bar at once, as /barforge toggle does.", y,
         function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
+    _, y = UI.Check(panel, "Move bars while settings is open", "Show every bar with an overlay you can drag, click to edit, or right-click for its menu.", y,
+        function() return ns.db.editWithSettings ~= false end, function(value) ns.db.editWithSettings = value; ns.RefreshPreview() end)
     return y
 end
 

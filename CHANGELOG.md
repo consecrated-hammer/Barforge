@@ -7,6 +7,13 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Edit mode. While settings is open every bar gets a teal overlay you can
+  drag from anywhere, click to edit or right-click for its menu, even bars
+  your visibility rules are hiding. Turn it off under **Visibility > Move bars
+  while settings is open**.
+
 ## [1.0.0] - 2026-11-29
 
 First release. Barforge makes bars that fill themselves from your bags,

@@ -22,7 +22,7 @@ end
 
 local function defaults()
     local db = { enabled = true, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO",
-        fishingAutoEquip = true }
+        fishingAutoEquip = true, editWithSettings = true }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
 end
@@ -323,7 +323,7 @@ HC.Profiles:Setup({
 local frame = CreateFrame("Frame")
 for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED",
-    "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED",
+    "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "TOYS_UPDATED", "NEW_MOUNT_ADDED",
     "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
     "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED",
@@ -350,6 +350,10 @@ frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
                 ns.waitingItems[arg] = nil
                 if detail then ns.QueueRefresh() end
             end
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            ns.EditMode:CombatStarted()
+        elseif event == "PLAYER_REGEN_ENABLED" and not ns.pendingRefresh then
+            ns.RefreshPreview()
         elseif event ~= "PLAYER_REGEN_ENABLED" or ns.pendingRefresh then
             if event == "BAG_UPDATE_DELAYED" then ns.ConfirmConsumedItems() end
             ns.QueueRefresh()

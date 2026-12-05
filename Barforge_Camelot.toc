@@ -19,6 +19,7 @@ Look.lua
 Choices.lua
 Bars.lua
 Preview.lua
+EditMode.lua
 WhatsNew.lua
 Core.lua
 Options.lua

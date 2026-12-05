@@ -384,11 +384,19 @@ end
 
 function ns.RefreshPreview()
     if ns.Preview then ns.Preview:Refresh() end
+    local editing
+    if ns.EditMode then
+        local was = ns.EditMode:IsActive()
+        ns.EditMode:Refresh()
+        editing = ns.EditMode:IsActive()
+        if was ~= editing then ns.RefreshHandles() end
+    end
     local index = ns.selectedBar
     local config = index and ns.db.bars[index]
     local settings = ns.HammerCore.Settings
     local open = settings and settings.IsShown and settings:IsShown()
-    if not (ns.previewOn and open and config and config.created) then
+    -- Edit mode already draws every bar where it sits.
+    if editing or not (ns.previewOn and open and config and config.created) then
         if settingsPreview then settingsPreview:Hide() end
         return
     end
@@ -439,12 +447,12 @@ function ns.RefreshPreview()
 end
 
 local function updateBarAlpha(frame, fade)
-    if frame.grip.moving then
+    if frame.grip.moving or ns.editDragging == frame.index then
         frame:SetAlpha(0)
         return
     end
     local alpha = 1
-    if fade then
+    if fade and not (ns.EditMode and ns.EditMode:IsActive()) then
         local open = frame:GetAttribute("barforgeOpen")
         local flyout = open and frame.flyouts[open]
         if not (frame:IsMouseOver() or (flyout and flyout:IsShown() and flyout:IsMouseOver())) then
@@ -454,8 +462,18 @@ local function updateBarAlpha(frame, fade)
     frame:SetAlpha(alpha)
 end
 
+-- Edit mode's overlays take over moving, so the handles step aside.
 local function updateHandle(frame)
-    frame.grip:SetShown(frame.active and ns.db.bars[frame.index].showHandle and (frame.used == 0 or frame:IsShown()))
+    local editing = ns.EditMode and ns.EditMode:IsActive()
+    frame.grip:SetShown(frame.active and not editing and ns.db.bars[frame.index].showHandle
+        and (frame.used == 0 or frame:IsShown()))
+end
+
+function ns.RefreshHandles()
+    for _, frame in pairs(ns.frames) do
+        updateHandle(frame)
+        updateBarAlpha(frame, ns.db.bars[frame.index].mouseover)
+    end
 end
 
 -- One saved order per bar mixes categories ("category:food") and manual
