@@ -304,6 +304,21 @@ local function collectToys(grouped, found)
     for _, entry in ipairs(chosen) do grouped.toys[#grouped.toys + 1] = entry end
 end
 
+-- Class spells that work like a hearthstone. Each shows only once known.
+local hearthSpells = {
+    18960,  -- Teleport: Moonglade (Druid)
+    193753, -- Dreamwalk (Druid, Retail)
+    556,    -- Astral Recall (Shaman)
+    50977,  -- Death Gate (Death Knight)
+    126892, -- Zen Pilgrimage (Monk)
+}
+
+local function collectHearthSpells(list, known, icon)
+    for _, id in ipairs(hearthSpells) do
+        if known(id) then list[#list + 1] = { id = id, icon = icon(id), level = 0, kind = "spell" } end
+    end
+end
+
 local function collectMounts(list)
     local journal = C_MountJournal
     if not (journal and journal.GetMountIDs and journal.GetMountInfoByID) then return end
@@ -490,6 +505,7 @@ function ns.ScanInventory()
         end
     end
     collectToys(grouped, found)
+    collectHearthSpells(grouped.hearth, spellKnown, spellIcon)
     collectMounts(grouped.mounts)
     collectProfessions(grouped.professions)
     ns.waitingItems = uncached

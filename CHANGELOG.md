@@ -7,6 +7,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Hearthstones now include class teleports you know: Teleport: Moonglade,
+  Dreamwalk, Astral Recall, Death Gate and Zen Pilgrimage.
+
 ## [1.1.0] - 2026-12-05
 
 Moving house is easier now, and there's a fishing trip.

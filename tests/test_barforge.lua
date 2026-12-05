@@ -914,6 +914,13 @@ local function run(forever, saved)
     equal(fishingButton:GetAttribute("spell1"), fishingSpell, "the cast remains available without bagged poles")
     ns.SetBarCategory(2, "professions", false)
     ns.SetBarCategory(2, "flasks", true)
+    IsPlayerSpell = function(id) return id == 18960 end
+    ns.Refresh()
+    local hearths = {}
+    for _, entry in ipairs(ns.currentInventory.hearth) do hearths[(entry.kind or "item") .. entry.id] = true end
+    equal(hearths.spell18960, true, "a known Teleport: Moonglade joins the hearthstones")
+    equal(hearths.spell556, nil, "class teleports you don't know stay off")
+    equal(ns.currentInventory.hearth[1].id, 6948, "the bag hearthstone still comes first")
     IsPlayerSpell = nil
 
     local profiles = ns.HammerCore.Profiles
