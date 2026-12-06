@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Barforge (WoW Forever)
 ## Author: consecrated-hammer
-## Version: 1.1.1
+## Version: 1.2.0-dev1
 ## X-ReleaseDate: 2026-12-06
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## AllowLoadGameType: camelot
@@ -23,3 +23,4 @@ EditMode.lua
 WhatsNew.lua
 Core.lua
 Options.lua
+Starter.lua

@@ -7,6 +7,15 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Starter bars.** New players get a welcome window with a head start:
+  Healing (potions and healthstones) and Supplies (food, drink, flasks,
+  hearthstones, mounts, toys and the rest), one bar with everything, or
+  empty if you'd rather build your own. Settings then opens so you can drag
+  them where you like. Already got bars? You won't see it. **Run setup
+  again** on Visibility brings it back.
+
 ## [1.1.1] - 2026-12-06
 
 More ways home.

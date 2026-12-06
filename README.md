@@ -17,6 +17,11 @@ and go.
 
 ## Getting started
 
+The first time you log in with Barforge, a welcome window offers starter
+bars: **Healing and Supplies**, **One bar** with everything, or **Empty**.
+Pick one and settings opens with your new bars outlined, ready to drag.
+**Run setup again** on Visibility shows it again. To build bars yourself:
+
 1. Open `/barforge` and click **Add bar** on the **Bars** page. Give the bar a
    name.
 2. On **Contents**, click **Choose categories** and tick what the bar should

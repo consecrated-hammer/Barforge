@@ -338,6 +338,7 @@ frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
         initDefaults()
         HC.Profiles:Ready()
         initDefaults()
+        ns.StarterPending()
         HC:Start()
         self:UnregisterEvent(event)
     elseif ns.db then

@@ -5,6 +5,10 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.2.0", date = "2026-12-06", items = {
+        { title = "Ready to go", text = "New to Barforge? A welcome window offers starter bars: Healing and Supplies, one bar with everything, or empty. Settings then opens so you can drag them into place.",
+            page = "Bars" },
+    } },
     { version = "1.1.1", date = "2026-12-06", items = {
         { title = "More ways home", text = "Hearthstones now include the class teleports you know: Teleport: Moonglade, Dreamwalk, Astral Recall, Death Gate and Zen Pilgrimage.",
             page = "Categories" },
