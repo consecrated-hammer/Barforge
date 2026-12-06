@@ -6,7 +6,7 @@ local _, ns = ...
 -- link to that settings page.
 ns.WHATS_NEW = {
     { version = "1.2.0", date = "2026-12-06", items = {
-        { title = "Ready to go", text = "New to Barforge? A welcome window offers starter bars: Healing and Supplies, one bar with everything, or empty. Settings then opens so you can drag them into place.",
+        { title = "Ready to go", text = "New to Barforge? A welcome window offers starter bars: Healing and Supplies, one bar with everything, or empty. Settings then opens so you can drag them into place. Already set up? Type /barforge setup to add them.",
             page = "Bars" },
     } },
     { version = "1.1.1", date = "2026-12-06", items = {

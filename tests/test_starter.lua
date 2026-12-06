@@ -166,9 +166,17 @@ for _, forever in ipairs({ false, true }) do
     equal(ns.HammerCore.Settings:IsShown(), true, "settings opens on the new bars")
     equal(ns.EditMode:IsActive(), true, "edit mode outlines them for dragging")
     ns.HammerCore.Settings.window:Hide()
+    local saved = BarforgeDB
+    ns = load(forever, saved)
+    equal(ns.HammerCore.Welcome.Busy(), false, "the login offer comes once")
     ns.HammerCore.Welcome:Show(true)
     ns.HammerCore.Welcome:Hide()
-    equal(labels(ns), "Healing,Supplies", "running setup again never adds bars on top")
+    equal(labels(ns), "Healing,Supplies", "setup by hand with bars defaults to Empty")
+    ns.HammerCore.Commands.byName.setup.run()
+    ns.db.starterChoice = "one"
+    ns.HammerCore.Welcome:Hide()
+    equal(labels(ns), "Healing,Supplies,Supplies", "the setup command adds the pick alongside")
+    equal(ns.db.starterChoice, nil, "the pick isn't remembered")
 
     -- One bar puts everything together.
     ns = load(forever)
@@ -185,9 +193,11 @@ for _, forever in ipairs({ false, true }) do
     ns.HammerCore.Welcome:Hide()
     equal(ns.HasBars(), false, "Empty makes no bars")
     equal(ns.HammerCore.Settings:IsShown(), true, "Empty opens settings to add one")
-    local saved = BarforgeDB
-    ns = load(forever, saved)
+    ns = load(forever, BarforgeDB)
     equal(ns.HammerCore.Welcome.Busy(), false, "Empty isn't asked again")
+    ns.HammerCore.Welcome:Show(true)
+    ns.HammerCore.Welcome:Hide()
+    equal(labels(ns), "Healing,Supplies", "setup by hand later still makes the starters")
 
     -- Updating with bars: no welcome.  Updating with none: the offer comes.
     ns = load(forever, { bars = { { created = true, label = "Mine", categories = { food = true } } },
@@ -198,5 +208,13 @@ for _, forever in ipairs({ false, true }) do
     welcomeOpens(ns)
     ns.HammerCore.Welcome:Hide()
     equal(labels(ns), "Healing,Supplies", "and get the starter bars")
+
+    -- Dismissed in combat it isn't an answer, so the offer stays.
+    ns = load(forever)
+    welcomeOpens(ns)
+    ns.HammerCore.Welcome.combatHidden = true
+    ns.HammerCore.Welcome:Hide()
+    ns.HammerCore.Welcome.combatHidden = nil
+    equal(ns.HasBars() or ns.db.starterOffered == true, false, "combat's hide makes nothing")
 end
 io.write("Barforge starter bars tests passed\n")

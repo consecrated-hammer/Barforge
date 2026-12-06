@@ -13,8 +13,9 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Healing (potions and healthstones) and Supplies (food, drink, flasks,
   hearthstones, mounts, toys and the rest), one bar with everything, or
   empty if you'd rather build your own. Settings then opens so you can drag
-  them where you like. Already got bars? You won't see it. **Run setup
-  again** on Visibility brings it back.
+  them where you like. It only asks once, and never if you've already got
+  bars. Fancy a second helping? `/barforge setup` or **Run setup again** on
+  Visibility adds your pick next to what you've got.
 
 ## [1.1.1] - 2026-12-06
 

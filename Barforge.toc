@@ -1,7 +1,7 @@
 ## Interface: 120105
 ## Title: Barforge
 ## Author: consecrated-hammer
-## Version: 1.2.0-dev1
+## Version: 1.2.0-dev2
 ## X-ReleaseDate: 2026-12-06
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## SavedVariables: BarforgeDB

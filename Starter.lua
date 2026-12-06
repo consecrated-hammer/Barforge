@@ -42,10 +42,11 @@ function ns.HasBars()
     return false
 end
 
--- Makes the starter bars for a choice ("pair", "one" or "none"), only when
--- there are no bars yet.  Returns the first new bar's index.
-function ns.CreateStarterBars(choice)
-    if ns.HasBars() then return nil end
+-- Makes the starter bars for a choice ("pair", "one" or "none").  Only when
+-- there are no bars yet, unless `alongside` (setup run by hand) says to add
+-- them next to the player's own.  Returns the first new bar's index.
+function ns.CreateStarterBars(choice, alongside)
+    if ns.HasBars() and not alongside then return nil end
     local first
     for _, spec in ipairs(starters(choice)) do
         local index = ns.NewBar()
@@ -66,15 +67,23 @@ function ns.StarterPending()
     if state and not ns.db.starterOffered and not ns.HasBars() then state.welcomePending = true end
 end
 
--- Done, Esc and the close button all apply the shown choice.  Settings then
--- opens on the new bars, which edit mode outlines for dragging.
-local function finish()
-    if ns.HasBars() then return end
-    local choice = ns.db.starterChoice or "pair"
-    local first = ns.CreateStarterBars(choice)
+-- Done, Esc and the close button all apply the shown choice.  The login
+-- offer comes once and only without bars; "/barforge setup" or Run setup
+-- again always applies it, so Empty is the pick when you already have bars.
+-- Settings then opens on the new bars, which edit mode outlines for dragging.
+local function defaultChoice()
+    return ns.HasBars() and "none" or "pair"
+end
+
+local function finish(byHand)
+    local choice = ns.db.starterChoice or defaultChoice()
+    ns.db.starterChoice = nil
     local offered = ns.db.starterOffered
     ns.db.starterOffered = true
-    if first or not offered then ns.OpenBar(first) end
+    if ns.HasBars() and not byHand then return end
+    local hadBars = ns.HasBars()
+    local first = ns.CreateStarterBars(choice, byHand)
+    if first or not (offered or hadBars) then ns.OpenBar(first) end
 end
 
 local Welcome = HC.Welcome
@@ -90,17 +99,27 @@ Welcome:Register({
                 { value = "one", label = "One bar", sub = "Everything together",
                     tip = "Everything from both on a single bar along the bottom." },
                 { value = "none", label = "Empty", sub = "Build your own",
-                    tip = "No bars yet. Settings opens so you can add your first." },
+                    tip = "No new bars. Build your own in settings." },
             },
-            get = function() return ns.db and ns.db.starterChoice or "pair" end,
+            get = function() return ns.db and (ns.db.starterChoice or defaultChoice()) or "pair" end,
             set = function(value) ns.db.starterChoice = value end },
     },
     footer = "Change anything later in settings.",
 })
 
+-- Show is the by-hand path (the setup command and Run setup again); the
+-- login offer opens through Open directly.
+local show = Welcome.Show
+function Welcome:Show(...)
+    self.byHand = true
+    return show(self, ...)
+end
+
 local closed = Welcome.Closed
 function Welcome:Closed(...)
-    local combat = self.combatHidden
+    local combat, byHand = self.combatHidden, self.byHand
     closed(self, ...)
-    if not combat and ns.db then finish() end
+    if combat or not ns.db then return end
+    self.byHand = nil
+    finish(byHand)
 end
