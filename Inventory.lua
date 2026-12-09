@@ -524,11 +524,20 @@ function ns.ScanInventory()
     for category, list in pairs(grouped) do
         table.sort(list, category == "professions" and professionPriority or priority)
     end
-    -- Keep each potion type's own ranking. Health and mana amounts are not comparable.
-    local potions = grouped.combinedPotions
+    -- Give each type a slot before adding more of any one type. This keeps
+    -- mana and utility options visible when the flyout has a short limit.
+    local lists, longest = {}, 0
     for _, kind in ipairs(ns.potionTypes) do
         if ns.PotionTypeEnabled(kind.key) then
-            for _, entry in ipairs(grouped[kind.key]) do potions[#potions + 1] = entry end
+            local list = grouped[kind.key]
+            lists[#lists + 1] = list
+            longest = math.max(longest, #list)
+        end
+    end
+    local potions = grouped.combinedPotions
+    for index = 1, longest do
+        for _, list in ipairs(lists) do
+            if list[index] then potions[#potions + 1] = list[index] end
         end
     end
     return grouped

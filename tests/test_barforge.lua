@@ -925,8 +925,10 @@ local function run(forever, saved)
 
     -- Use real bag contexts for all three potion lists without changing the old ones.
     catalog[5100], catalog[5101] = { "Major Healing Potion", 30, 0, 1 }, { "Major Mana Potion", 50, 0, 1 }
+    catalog[5102] = { "Lesser Healing Potion", 10, 0, 1 }
     bag[#bag + 1] = {5100, 1}
     bag[#bag + 1] = {5101, 1}
+    bag[#bag + 1] = {5102, 1}
     ns.Refresh()
     local function offers(key, id)
         for _, entry in ipairs(ns.currentInventory[key]) do if entry.id == id then return true end end
@@ -935,14 +937,14 @@ local function run(forever, saved)
     equal(ns.BarHasCategory(everyday, "combinedPotions"), false, "Potions is available without changing existing bars")
     local combined = ns.currentInventory.combinedPotions
     equal(combined[1].id, 5100, "combined first choice starts with health before mana")
-    equal(combined[2].id, 5101, "mana comes before other potions")
+    equal(combined[2].id, 5101, "mana comes before a second healing potion")
     assert(offers("combinedPotions", 11), "the default also includes Other potions")
     ns.SetBarCategory(everyday, "combinedPotions", true)
     local flyout = ns.frames[everyday].flyouts.combinedPotions
     equal(flyout.buttons[1]:GetAttribute("item1"), "item:5101", "Mana is a secure flyout choice on Potions")
     ns.HideFromBar(everyday, "combinedPotions", combined[1], "Major Healing Potion")
     equal(#ns.CategoryEntries(everyday, "combinedPotions", combined), #combined - 1, "Potions honors its own per-bar item exclusions")
-    equal(#ns.CategoryEntries(everyday, "healthPotions", ns.currentInventory.healthPotions), 1,
+    equal(#ns.CategoryEntries(everyday, "healthPotions", ns.currentInventory.healthPotions), 2,
         "excluding an item from Potions keeps the split category's choice")
     ns.RestoreToBar(everyday, "combinedPotions", "item:5100")
     wow.Click(ns.categoryOptions.combinedPotions.options)
@@ -956,6 +958,7 @@ local function run(forever, saved)
     equal(offers("healthPotions", 5100), true, "the original Health category remains independent")
     ns.SetBarCategory(everyday, "combinedPotions", false)
     ns.HammerCore.Menu:Close()
+    table.remove(bag)
     table.remove(bag)
     table.remove(bag)
     ns.db.combinedPotionTypes = {}

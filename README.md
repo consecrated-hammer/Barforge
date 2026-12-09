@@ -102,8 +102,8 @@ already have. To build bars yourself:
   (rejuvenation, protection, and utility potions). The tooltip decides, or
   the English item name where there's no tooltip data. Add **Potions** for
   one button with all three types in its flyout. Use its gear menu to choose
-  which types to include. By default it offers health, then mana, then other
-  potions in each type's usual order. Each category keeps its own item filters,
+  which types to include. By default each enabled type gets a slot before
+  Barforge offers another of that type. Each category keeps its own item filters,
   so assigning Potions alongside a split category can show the same item twice.
   Flasks and Elixirs are separate categories.
 - Food, drink, and buff food put whatever restores the most first, where the
