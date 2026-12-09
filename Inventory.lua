@@ -4,7 +4,7 @@ ns.categories = {
     { key = "healthPotions", label = "Health potions", legacyBar = 1 },
     { key = "manaPotions", label = "Mana potions", legacyBar = 1 },
     { key = "potions", label = "Other potions", legacyBar = 1 },
-    { key = "combinedPotions", label = "Potions" },
+    { key = "combinedPotions", label = "Potions (shared cooldown)" },
     { key = "stones", label = "Healthstones", legacyBar = 1 },
     { key = "flasks", label = "Flasks", legacyBar = 2 },
     { key = "elixirs", label = "Elixirs", legacyBar = 2 },
