@@ -935,6 +935,8 @@ local function run(forever, saved)
         return false
     end
     equal(ns.BarHasCategory(everyday, "combinedPotions"), false, "Potions is available without changing existing bars")
+    equal(ns.categoryOptions.combinedPotions.hcHintTitle, forever and "Potions (shared cooldown)" or "Potions",
+        "only Forever describes the grouped potions as sharing a timer")
     local combined = ns.currentInventory.combinedPotions
     equal(combined[1].id, 5100, "combined first choice starts with health before mana")
     equal(combined[2].id, 5101, "mana comes before a second healing potion")

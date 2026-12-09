@@ -18,7 +18,7 @@ local flyouts, flyoutLabels = { "AUTO", "UP", "DOWN", "LEFT", "RIGHT" }, { "Auto
 -- What "best first" means differs by category, so each names it plainly.
 local bestLabels = {
     healthPotions = "Heals most", stones = "Heals most", bandages = "Heals most",
-    combinedPotions = "Health, then mana, then other",
+    combinedPotions = "One of each type first",
     manaPotions = "Most mana", food = "Restores most", drink = "Restores most",
     hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order", professions = "Fixed order",
 }

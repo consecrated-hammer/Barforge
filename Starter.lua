@@ -42,6 +42,23 @@ function ns.HasBars()
     return false
 end
 
+local function starterAnchor(spec)
+    local vertical, gap = spec.direction == "UP", 54
+    for offset = 0, ns.maxBars - 1 do
+        local x = spec.x - (vertical and offset * gap or 0)
+        local y = spec.y + (vertical and 0 or offset * gap)
+        local occupied = false
+        for _, bar in ipairs(ns.db.bars) do
+            if bar.created and bar.x and bar.y and math.abs(bar.x - x) < gap and math.abs(bar.y - y) < gap then
+                occupied = true
+                break
+            end
+        end
+        if not occupied then return x, y end
+    end
+    return spec.x, spec.y
+end
+
 -- Makes the starter bars for a choice ("pair", "one" or "none").  Only when
 -- there are no bars yet, unless `alongside` (setup run by hand) says to add
 -- them next to the player's own.  Returns the first new bar's index.
@@ -49,10 +66,11 @@ function ns.CreateStarterBars(choice, alongside)
     if ns.HasBars() and not alongside then return nil end
     local first
     for _, spec in ipairs(starters(choice)) do
+        local x, y = starterAnchor(spec)
         local index = ns.NewBar()
         if not index then break end
         local bar = ns.db.bars[index]
-        bar.label, bar.direction, bar.flyout, bar.x, bar.y = spec.label, spec.direction, spec.flyout, spec.x, spec.y
+        bar.label, bar.direction, bar.flyout, bar.x, bar.y = spec.label, spec.direction, spec.flyout, x, y
         for _, key in ipairs(spec.categories) do bar.categories[key] = true end
         first = first or index
     end
@@ -107,19 +125,19 @@ Welcome:Register({
     footer = "Change anything later in settings.",
 })
 
--- Show is the by-hand path (the setup command and Run setup again); the
--- login offer opens through Open directly.
-local show = Welcome.Show
-function Welcome:Show(...)
-    self.byHand = true
-    return show(self, ...)
+-- Open receives the original login flag even after a queued welcome starts.
+local open = Welcome.Open
+function Welcome:Open(rows, mode, login)
+    local shown = open(self, rows, mode, login)
+    if shown then self.byHand = not login end
+    return shown
 end
 
 local closed = Welcome.Closed
 function Welcome:Closed(...)
     local combat, byHand = self.combatHidden, self.byHand
+    if not combat then self.byHand = nil end
     closed(self, ...)
     if combat or not ns.db then return end
-    self.byHand = nil
     finish(byHand)
 end

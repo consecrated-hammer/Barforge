@@ -177,6 +177,11 @@ for _, forever in ipairs({ false, true }) do
     ns.HammerCore.Welcome:Hide()
     equal(labels(ns), "Healing,Supplies,Supplies", "the setup command adds the pick alongside")
     equal(ns.db.starterChoice, nil, "the pick isn't remembered")
+    ns.HammerCore.Commands.byName.setup.run()
+    ns.db.starterChoice = "pair"
+    ns.HammerCore.Welcome:Hide()
+    assert(ns.db.bars[4].y > ns.db.bars[1].y, "the second Healing bar sits above the first")
+    assert(ns.db.bars[5].x < ns.db.bars[2].x, "the second Supplies bar sits to the left of the first")
 
     -- One bar puts everything together.
     ns = load(forever)

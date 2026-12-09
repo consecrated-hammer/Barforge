@@ -100,8 +100,9 @@ already have. To build bars yourself:
   Fresh settings start with an empty Bars page.
 - Potions split into Health potions, Mana potions, and Other potions
   (rejuvenation, protection, and utility potions). The tooltip decides, or
-  the English item name where there's no tooltip data. Add **Potions (shared cooldown)** for
-  one button with all three types in its flyout. Use its gear menu to choose
+  the English item name where there's no tooltip data. Add **Potions** for
+  one button with all three types in its flyout. It's labelled **Potions
+  (shared cooldown)** on Forever. Use its gear menu to choose
   which types to include. By default each enabled type gets a slot before
   Barforge offers another of that type. Each category keeps its own item filters,
   so assigning Potions alongside a split category can show the same item twice.

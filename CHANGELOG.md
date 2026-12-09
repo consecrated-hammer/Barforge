@@ -7,15 +7,14 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [1.2.0] - 2026-12-09
 
-- **Starter bars.** New players get a welcome window with a head start:
-  Healing (potions and healthstones) and Supplies (food, drink, flasks,
-  hearthstones, mounts, toys and the rest), one bar with everything, or
-  empty if you'd rather build your own. Settings then opens so you can drag
-  them where you like. It only asks once, and never if you've already got
-  bars. Fancy a second helping? `/barforge setup` or **Run setup again** on
-  Visibility adds your pick next to what you've got.
+- **A head start for your bars.** The welcome screen offers Healing and
+  Supplies, one bar with everything, or a blank slate. Run `/barforge setup`
+  any time to add starter bars alongside the ones you already use.
+- **One button, many bottles.** Add **Potions** for a flyout with health,
+  mana and other potions. On Forever it's labelled **Potions (shared
+  cooldown)**. Use the gear menu to choose which types to show.
 
 ## [1.1.1] - 2026-12-06
 
