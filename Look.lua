@@ -19,7 +19,7 @@ Look.barIcon = ICON .. "INV_Misc_Bag_08"
 
 Look.categoryIcons = {
     healthPotions = ICON .. "INV_Potion_51", manaPotions = ICON .. "INV_Potion_76",
-    potions = ICON .. "INV_Potion_25", stones = ICON .. "INV_Stone_04",
+    potions = ICON .. "INV_Potion_25", combinedPotions = ICON .. "INV_Potion_54", stones = ICON .. "INV_Stone_04",
     flasks = ICON .. "INV_Potion_62", elixirs = ICON .. "INV_Potion_32", hearth = ICON .. "INV_Misc_Rune_01",
     food = ICON .. "INV_Misc_Food_15", drink = ICON .. "INV_Drink_05", buffFood = ICON .. "Spell_Misc_Food",
     mounts = ICON .. "Ability_Mount_RidingHorse", toys = ICON .. "INV_Misc_Spyglass_03",

@@ -4,6 +4,7 @@ ns.categories = {
     { key = "healthPotions", label = "Health potions", legacyBar = 1 },
     { key = "manaPotions", label = "Mana potions", legacyBar = 1 },
     { key = "potions", label = "Other potions", legacyBar = 1 },
+    { key = "combinedPotions", label = "Potions" },
     { key = "stones", label = "Healthstones", legacyBar = 1 },
     { key = "flasks", label = "Flasks", legacyBar = 2 },
     { key = "elixirs", label = "Elixirs", legacyBar = 2 },
@@ -20,6 +21,17 @@ ns.categories = {
     { key = "enhancements", label = "Item enhancements", legacyBar = 10 },
     { key = "utility", label = "Other usable items", legacyBar = 0 },
 }
+
+ns.potionTypes = {
+    { key = "healthPotions", label = "Health potions" },
+    { key = "manaPotions", label = "Mana potions" },
+    { key = "potions", label = "Other potions" },
+}
+
+function ns.PotionTypeEnabled(key)
+    local types = ns.db and ns.db.combinedPotionTypes
+    return not types or types[key] ~= false
+end
 
 local consumableClass = Enum and Enum.ItemClass and Enum.ItemClass.Consumable or 0
 local tradeGoodsClass = Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods or 7
@@ -511,6 +523,13 @@ function ns.ScanInventory()
     ns.waitingItems = uncached
     for category, list in pairs(grouped) do
         table.sort(list, category == "professions" and professionPriority or priority)
+    end
+    -- Keep each potion type's own ranking. Health and mana amounts are not comparable.
+    local potions = grouped.combinedPotions
+    for _, kind in ipairs(ns.potionTypes) do
+        if ns.PotionTypeEnabled(kind.key) then
+            for _, entry in ipairs(grouped[kind.key]) do potions[#potions + 1] = entry end
+        end
     end
     return grouped
 end

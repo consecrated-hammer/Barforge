@@ -923,6 +923,44 @@ local function run(forever, saved)
     equal(ns.currentInventory.hearth[1].id, 6948, "the bag hearthstone still comes first")
     IsPlayerSpell = nil
 
+    -- Use real bag contexts for all three potion lists without changing the old ones.
+    catalog[5100], catalog[5101] = { "Major Healing Potion", 30, 0, 1 }, { "Major Mana Potion", 50, 0, 1 }
+    bag[#bag + 1] = {5100, 1}
+    bag[#bag + 1] = {5101, 1}
+    ns.Refresh()
+    local function offers(key, id)
+        for _, entry in ipairs(ns.currentInventory[key]) do if entry.id == id then return true end end
+        return false
+    end
+    equal(ns.BarHasCategory(everyday, "combinedPotions"), false, "Potions is available without changing existing bars")
+    local combined = ns.currentInventory.combinedPotions
+    equal(combined[1].id, 5100, "combined first choice starts with health before mana")
+    equal(combined[2].id, 5101, "mana comes before other potions")
+    assert(offers("combinedPotions", 11), "the default also includes Other potions")
+    ns.SetBarCategory(everyday, "combinedPotions", true)
+    local flyout = ns.frames[everyday].flyouts.combinedPotions
+    equal(flyout.buttons[1]:GetAttribute("item1"), "item:5101", "Mana is a secure flyout choice on Potions")
+    ns.HideFromBar(everyday, "combinedPotions", combined[1], "Major Healing Potion")
+    equal(#ns.CategoryEntries(everyday, "combinedPotions", combined), #combined - 1, "Potions honors its own per-bar item exclusions")
+    equal(#ns.CategoryEntries(everyday, "healthPotions", ns.currentInventory.healthPotions), 1,
+        "excluding an item from Potions keeps the split category's choice")
+    ns.RestoreToBar(everyday, "combinedPotions", "item:5100")
+    wow.Click(ns.categoryOptions.combinedPotions.options)
+    equal(menuStarting("Other potions").spec.checked, true, "Other potions is checked by default")
+    menuChoice("Other potions")
+    equal(menuStarting("Other potions").spec.checked, false, "the gear menu keeps the updated selection visible")
+    equal(offers("combinedPotions", 11), false, "unticking Other removes it from the grouped choices")
+    equal(offers("potions", 11), true, "the original Other potions category remains independent")
+    menuChoice("Health potions")
+    equal(ns.currentInventory.combinedPotions[1].id, 5101, "unticking Health changes the primary choice")
+    equal(offers("healthPotions", 5100), true, "the original Health category remains independent")
+    ns.SetBarCategory(everyday, "combinedPotions", false)
+    ns.HammerCore.Menu:Close()
+    table.remove(bag)
+    table.remove(bag)
+    ns.db.combinedPotionTypes = {}
+    ns.Refresh()
+
     local profiles = ns.HammerCore.Profiles
     ns.db.bars[1].x = 100
     assert(profiles:SaveAs("Alt"))
@@ -932,18 +970,24 @@ local function run(forever, saved)
     wow.Click(ns.categoryOptions.professions.options)
     menuChoice("Auto-equip fishing pole")
     equal(ns.db.fishingAutoEquip, false, "Alt opts out of Fishing auto-equip")
+    wow.Click(ns.categoryOptions.combinedPotions.options)
+    menuChoice("Mana potions")
+    equal(ns.PotionTypeEnabled("manaPotions"), false, "Alt opts out of Mana potions")
+    ns.HammerCore.Menu:Close()
     ns.db.bars[1].x = 300
     ns.db.bars[everyday].categories.quest = false
     UnitName = function() return "Other" end
     equal(profiles:Active(), "Default", "different character uses account default")
     assert(profiles:Switch("Default"))
     equal(ns.db.fishingAutoEquip, true, "the other profile keeps Fishing auto-equip")
+    equal(ns.PotionTypeEnabled("manaPotions"), true, "the other profile still shows Mana potions")
     equal(ns.db.bars[1].x, 100, "account profile keeps its own position")
     equal(ns.BarHasCategory(everyday, "quest"), true, "account profile keeps its category assignments")
     UnitName = function() return "Test" end
     GetRealmName = function() return "Realm" end
     assert(profiles:Switch(profiles:Active()))
     equal(ns.db.fishingAutoEquip, false, "switching back restores the opt-out")
+    equal(ns.PotionTypeEnabled("manaPotions"), false, "switching back restores the potion type selection")
     equal(ns.db.bars[1].x, 300, "character layout restored")
     equal(ns.BarHasCategory(everyday, "quest"), false, "character profile restores its category assignments")
 

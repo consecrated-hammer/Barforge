@@ -18,6 +18,7 @@ local flyouts, flyoutLabels = { "AUTO", "UP", "DOWN", "LEFT", "RIGHT" }, { "Auto
 -- What "best first" means differs by category, so each names it plainly.
 local bestLabels = {
     healthPotions = "Heals most", stones = "Heals most", bandages = "Heals most",
+    combinedPotions = "Health, then mana, then other",
     manaPotions = "Most mana", food = "Restores most", drink = "Restores most",
     hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order", professions = "Fixed order",
 }
@@ -359,6 +360,18 @@ local function categoryRow(frame, y, category)
             for index, mode in ipairs(ns.toyModes) do
                 menu[#menu + 1] = { text = ns.toyModeLabels[index], checked = toyMode == mode, func = function()
                     ns.db.toyMode = mode; ns.Refresh(); refreshPage()
+                end }
+            end
+        elseif key == "combinedPotions" then
+            menu[#menu + 1] = { separator = true }
+            menu[#menu + 1] = { text = "Potion types to show", title = true }
+            for _, kind in ipairs(ns.potionTypes) do
+                local potionKey = kind.key
+                menu[#menu + 1] = { text = kind.label, checked = ns.PotionTypeEnabled(potionKey), func = function()
+                    ns.db.combinedPotionTypes[potionKey] = not ns.PotionTypeEnabled(potionKey)
+                    ns.Refresh()
+                    refreshPage()
+                    open()
                 end }
             end
         elseif key == "professions" then
