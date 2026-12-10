@@ -43,6 +43,53 @@ local function refreshPage()
     if settings.RefreshHeaderAction then settings:RefreshHeaderAction() end
 end
 
+-- ── New bar wizard ────────────────────────────────────────────────────────
+-- Add bar can walk a new bar through the Bars tabs in order. Each step is
+-- that tab's own controls; the wizard only adds the step strip, Back, Next
+-- and Cancel above them, and a Start from choice on Contents. Cancel
+-- deletes the bar. Picking another bar ends the wizard and keeps this one.
+local WIZARD_STEPS = { TAB_CONTENTS, TAB_LAYOUT, TAB_BUTTONS, TAB_VISIBILITY }
+local presets = {
+    { key = "blank", label = "Nothing", categories = {} },
+    { key = "healing", label = "Healing", name = "Healing",
+        categories = { "healthPotions", "manaPotions", "potions", "stones", "bandages" } },
+    { key = "supplies", label = "Supplies", name = "Supplies",
+        categories = { "food", "drink", "buffFood", "flasks", "elixirs", "scrolls", "enhancements" } },
+    { key = "travel", label = "Travel", name = "Travel", categories = { "hearth", "mounts", "toys" } },
+    { key = "professions", label = "Professions", name = "Professions", categories = { "professions" } },
+    { key = "outfits", label = "Transmog outfits", name = "Outfits", categories = { "outfits" } },
+}
+local presetKeys, presetLabels, presetByKey = {}, {}, {}
+for index, preset in ipairs(presets) do
+    presetKeys[index], presetLabels[index], presetByKey[preset.key] = preset.key, preset.label, preset
+end
+
+-- Swaps the previous preset's categories for this one's, and its name too
+-- unless the bar has been given a name of its own.
+function ns.ApplyWizardPreset(key)
+    local bar, preset = ns.db.bars[ns.selectedBar], presetByKey[key]
+    if not (ns.wizard and preset) then return end
+    local previous = presetByKey[ns.wizard.preset or "blank"]
+    for _, old in ipairs(previous.categories) do bar.categories[old] = nil end
+    for _, new in ipairs(preset.categories) do bar.categories[new] = true end
+    if bar.label == nil or bar.label == previous.name then bar.label = preset.name end
+    ns.wizard.preset = key
+    ns.Refresh()
+    refreshPage()
+end
+
+local function wizardActive()
+    return ns.wizard ~= nil and ns.wizard.bar == ns.selectedBar and selected().created
+end
+
+local function wizardStep()
+    local page = HC.Settings.pages and HC.Settings.pages[PAGE_BARS]
+    for step, tab in ipairs(WIZARD_STEPS) do
+        if page and page.selectedTab == tab then return step end
+    end
+    return 1
+end
+
 function ns.SelectBar(index)
     if not index or not ns.db.bars[index].created then
         for i, bar in ipairs(ns.db.bars) do
@@ -50,6 +97,7 @@ function ns.SelectBar(index)
         end
     end
     ns.selectedBar = index or 1
+    if ns.wizard and ns.wizard.bar ~= ns.selectedBar then ns.wizard = nil end
     ns.RefreshPreview()
 end
 
@@ -750,9 +798,57 @@ local function buildPicker(frame)
     local addBar = UI.Button(frame, 100, 24, "primary")
     addBar:SetPoint("TOPRIGHT", frame, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH, -6)
     addBar:SetText("+ Add bar")
-    UI.AttachHint(addBar, "Add bar", "Create a bar and give it a name.")
+    UI.AttachHint(addBar, "Add bar", function()
+        return ns.db.addBarWizard ~= false and "Create a bar and set it up step by step." or "Create a bar and give it a name."
+    end)
     addBar:SetScript("OnClick", function() ns.NewBarAndOpen() end)
     ns.addBarButton = addBar
+
+    -- The wizard's controls take Add bar's place while it runs.
+    local nextStep = UI.Button(frame, 80, 24, "primary")
+    nextStep:SetPoint("TOPRIGHT", frame, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH, -6)
+    local back = UI.Button(frame, 70, 24)
+    back:SetPoint("RIGHT", nextStep, "LEFT", -6, 0)
+    back:SetText("Back")
+    local cancel = UI.Button(frame, 70, 24)
+    cancel:SetPoint("RIGHT", back, "LEFT", -12, 0)
+    cancel:SetText("Cancel")
+    UI.AttachHint(cancel, "Cancel", "Stop setting up and delete this new bar.")
+    UI.AttachHint(back, "Back", "The previous step.")
+    UI.AttachHint(nextStep, "Next", function()
+        return wizardStep() == #WIZARD_STEPS and "Finish setting up this bar." or "The next step. Everything here can be changed later."
+    end)
+    local function goStep(step)
+        HC.Settings:Select(PAGE_BARS, WIZARD_STEPS[step])
+        refreshPage()
+    end
+    back:SetScript("OnClick", function() goStep(math.max(1, wizardStep() - 1)) end)
+    nextStep:SetScript("OnClick", function()
+        local step = wizardStep()
+        if step < #WIZARD_STEPS then return goStep(step + 1) end
+        ns.wizard = nil
+        HC.Print(ns.BarLabel(ns.selectedBar) .. " is ready. Drag it into place while settings is open.")
+        goStep(1)
+    end)
+    cancel:SetScript("OnClick", function()
+        local index = ns.wizard and ns.wizard.bar
+        ns.wizard = nil
+        if index then ns.DeleteBar(index) end
+        ns.SelectBar()
+        goStep(1)
+    end)
+    UI.OnRefresh(frame, function()
+        local on, step = wizardActive(), wizardStep()
+        addBar:SetShown(not on)
+        nextStep:SetShown(on)
+        back:SetShown(on)
+        cancel:SetShown(on)
+        nextStep:SetText(step == #WIZARD_STEPS and "Finish" or "Next")
+        UI.SetEnabled(back, step > 1)
+        heading:SetText(on and ("NEW BAR  ·  STEP %d OF %d  ·  %s"):format(step, #WIZARD_STEPS, WIZARD_STEPS[step]:upper())
+            or "YOUR BARS")
+    end)
+    ns.wizardButtons = { next = nextStep, back = back, cancel = cancel, heading = heading }
 
     local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     card:SetPoint("TOPLEFT", UI.PAD, -38)
@@ -778,7 +874,10 @@ local function buildPicker(frame)
 
     ns.NewBarAndOpen = function()
         local index = ns.NewBar(true)
-        if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage()
+        if index then
+            ns.wizard = ns.db.addBarWizard ~= false and { bar = index } or nil
+            ns.OpenBar(index, TAB_CONTENTS)
+            refreshPage()
         else HC.Print("every bar slot is in use - delete one to add another") end
     end
 
@@ -1092,6 +1191,13 @@ local function buildContents(panel)
         return y
     end, function() return not hasSelectedBar() end)
     add(function(frame, y)
+        local row
+        row, y = UI.Dropdown(frame, "Start from", "Fill this bar with a ready-made set of categories. Change anything afterwards.", y,
+            presetKeys, presetLabels, function() return ns.wizard and ns.wizard.preset or "blank" end, ns.ApplyWizardPreset)
+        ns.wizardStartFrom = row
+        return y
+    end, wizardActive)
+    add(function(frame, y)
         _, y = UI.TextInput(frame, "Bar name", "Shown in settings and in the handle menu.", y,
             function() return selected().label or "" end, function(value)
                 local name = value:match("^%s*(.-)%s*$"):sub(1, 24)
@@ -1364,6 +1470,8 @@ HC.spec.visibility = function(panel, y)
         function() return ns.db.enabled end, function(value) ns.db.enabled = value; ns.Refresh() end)
     _, y = UI.Check(panel, "Move bars while settings is open", "Show every bar with an overlay you can drag, click to edit, or right-click for its menu.", y,
         function() return ns.db.editWithSettings ~= false end, function(value) ns.db.editWithSettings = value; ns.RefreshPreview() end)
+    _, y = UI.Check(panel, "Add bar opens the wizard", "Set up each new bar step by step: contents, layout, buttons, then visibility.", y,
+        function() return ns.db.addBarWizard ~= false end, function(value) ns.db.addBarWizard = value end)
     return y
 end
 
