@@ -96,6 +96,48 @@ local function tooltip(button, overlay)
     GameTooltip:Show()
 end
 
+-- Hovering a live icon opens its real flyout, as hovering the bar does
+-- outside edit mode, when the bar opens flyouts on hover. It closes a
+-- moment after the pointer leaves both the icon and the flyout. A flyout
+-- that was already open (pinned by right-click) is left alone.
+local CLOSE_DELAY = 0.2
+local watcher = CreateFrame("Frame")
+watcher:Hide()
+
+function EditMode:CloseFlyout()
+    local open = self.flyout
+    self.flyout = nil
+    watcher:Hide()
+    if open and not ns.InCombat() then open.panel:Hide() end
+end
+
+function EditMode:OpenFlyout(button, overlay)
+    self:CloseFlyout()
+    if overlay.moving or ns.InCombat() or not button.live then return end
+    local frame, config = ns.frames[overlay.index], ns.db.bars[overlay.index]
+    if not frame or config.hoverFlyouts == false then return end
+    local live = frame.buttons[button.slotIndex]
+    local key = live and live:GetAttribute("barforgeFlyout")
+    local panel = key and frame.flyouts[key]
+    if not panel or panel:IsShown() then return end
+    panel:Show()
+    self.flyout = { panel = panel, button = button, away = 0 }
+    watcher:Show()
+end
+
+watcher:SetScript("OnUpdate", function(_, elapsed)
+    local open = EditMode.flyout
+    if not open then return watcher:Hide() end
+    if ns.InCombat() then return EditMode:CloseFlyout() end
+    if open.button:IsMouseOver() or open.panel:IsMouseOver() then
+        open.away = 0
+    else
+        open.away = open.away + (elapsed or 0)
+        if open.away >= CLOSE_DELAY then EditMode:CloseFlyout() end
+    end
+end)
+EditMode.flyoutWatcher = watcher
+
 local function bindControls(button, overlay)
     button:RegisterForDrag("LeftButton")
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -103,6 +145,7 @@ local function bindControls(button, overlay)
         overlay.hover = self
         EditMode:Paint(overlay)
         if not overlay.moving then tooltip(self, overlay) end
+        if self ~= overlay then EditMode:OpenFlyout(self, overlay) end
     end)
     button:SetScript("OnLeave", function(self)
         if overlay.hover == self then overlay.hover = nil end
@@ -119,6 +162,7 @@ local function bindControls(button, overlay)
     button:SetScript("OnDragStart", function(self)
         if ns.InCombat() then return end
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        EditMode:CloseFlyout()
         overlay.moving = true
         ns.editDragging = overlay.index
         local frame = ns.frames[overlay.index]
@@ -206,6 +250,7 @@ local function place(overlay, index, config)
     overlay.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
     for i = 1, count do
         local button = slot(overlay, i)
+        button.live, button.slotIndex = live, i
         button:SetSize(config.size, config.size)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", overlay, "TOPLEFT", G.offset(layout, i))
@@ -248,11 +293,13 @@ function EditMode:Refresh()
             overlay:Hide()
         end
     end
+    if not wanted then self:CloseFlyout() end
 end
 
 -- Core's event frame calls this as combat starts; InCombatLockdown may still
 -- read false then, so the overlays go straight away.
 function EditMode:CombatStarted()
+    self:CloseFlyout()
     for _, overlay in pairs(self.overlays) do overlay:Hide() end
     if self.active then
         self.active = nil

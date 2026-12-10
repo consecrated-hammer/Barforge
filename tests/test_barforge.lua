@@ -523,6 +523,32 @@ local function run(forever, saved)
     equal(ns.frames[2].buttons[1].count:GetText(), 1, "a single item shows its count")
     local alternativeCount = potions.flyouts.potions.buttons[1]
     do
+        -- Edit mode: hovering a live icon opens its real flyout.
+        ns.EditMode:Refresh()
+        local edit, panel = ns.EditMode.overlays[1], potions.flyouts.potions
+        local icon = edit.buttons[1]
+        panel:Hide()
+        icon.scripts.OnEnter(icon)
+        equal(panel:IsShown(), true, "hovering an icon in Edit Mode opens its flyout")
+        icon.IsMouseOver = function() return true end
+        ns.EditMode.flyoutWatcher.scripts.OnUpdate(ns.EditMode.flyoutWatcher, 1)
+        equal(panel:IsShown(), true, "the flyout stays while the pointer is on the icon")
+        icon.IsMouseOver = nil
+        ns.EditMode.flyoutWatcher.scripts.OnUpdate(ns.EditMode.flyoutWatcher, 0.1)
+        equal(panel:IsShown(), true, "it waits a moment after the pointer leaves")
+        ns.EditMode.flyoutWatcher.scripts.OnUpdate(ns.EditMode.flyoutWatcher, 0.2)
+        equal(panel:IsShown(), false, "then closes")
+        ns.db.bars[1].hoverFlyouts = false
+        icon.scripts.OnEnter(icon)
+        equal(panel:IsShown(), false, "it follows the bar's Show choices on hover")
+        ns.db.bars[1].hoverFlyouts = nil
+        icon.scripts.OnEnter(icon)
+        icon.scripts.OnDragStart(icon)
+        equal(panel:IsShown(), false, "dragging the bar closes it")
+        icon.scripts.OnDragStop(icon)
+        if GameTooltip then GameTooltip:Hide() end
+    end
+    do
         local textureAPI = C_Texture
         local previousBar, previewShown = ns.selectedBar, ns.Preview:IsShown()
         ns.SelectBar(1)
