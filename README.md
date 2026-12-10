@@ -56,9 +56,9 @@ already have. To build bars yourself:
     **Items** on a category ticks which of its items this bar shows.
     **Choose categories** adds or removes categories. Drop items, spells,
     toys, mounts or saved transmog outfits into **Add a button**, or use
-    **Pick something you own**. Use **Add to → New flyout…** to put several
-    buttons in one named flyout. The flyout's **Items** menu can move entries
-    in or out, and **Ungroup** returns its entries to separate buttons.
+    **Pick something you own**. Use the **Flyout** dropdown on an item's
+    row to create a named flyout, join one, or show that item separately.
+    **Ungroup** returns all of a flyout's entries to separate buttons.
   - **Layout** sets where the bar grows from, icon size, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
@@ -68,11 +68,12 @@ already have. To build bars yourself:
     hover over an icon on screen in Edit Mode.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
-- **Categories** has two menus per category. **Bars** ticks every bar that
-  shows it. **Options** picks what its button offers first (the best one,
+- **Categories** uses **Bars** to assign a category to any bar. **Options**
+  picks what its button offers first (the best one,
   such as **Heals most** or **Restores most**, **Last used**, or **Shuffle
   after use**), plus settings only that category has. Toys also picks
-  favourites only, favourites or all, or every owned toy.
+  favourites only, favourites or all, or every owned toy. **Transmog
+  outfits** shows your saved outfits in slot order.
 - **Profiles** saves bar positions, visibility, categories, and manual
   entries. Use a shared active profile across the account or assign a
   profile to each character.

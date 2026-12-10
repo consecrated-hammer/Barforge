@@ -15,6 +15,7 @@ ns.categories = {
     { key = "drink", label = "Drink", legacyBar = 15 },
     { key = "buffFood", label = "Buff Food", legacyBar = 5 },
     { key = "mounts", label = "Mounts", legacyBar = 6 },
+    { key = "outfits", label = "Transmog outfits" },
     { key = "toys", label = "Toys", legacyBar = 7 },
     { key = "professions", label = "Professions", legacyBar = 0 },
     { key = "quest", label = "Quest items", legacyBar = 8 },
@@ -467,6 +468,7 @@ function ns.OutfitEntries()
             if entry then entries[#entries + 1] = entry end
         end
     end
+    table.sort(entries, function(a, b) return a.outfitIndex < b.outfitIndex end)
     return entries
 end
 
@@ -496,6 +498,7 @@ ns.waitingItems = {}
 function ns.ScanInventory()
     local found, grouped, uncached = {}, {}, {}
     for _, category in ipairs(ns.categories) do grouped[category.key] = {} end
+    grouped.outfits = ns.OutfitEntries()
     if not (slots and itemInfo) then return grouped end
 
     -- Backpack and equipped bags, including the Retail reagent bag when present.
@@ -547,7 +550,7 @@ function ns.ScanInventory()
     collectProfessions(grouped.professions)
     ns.waitingItems = uncached
     for category, list in pairs(grouped) do
-        table.sort(list, category == "professions" and professionPriority or priority)
+        if category ~= "outfits" then table.sort(list, category == "professions" and professionPriority or priority) end
     end
     -- Give each type a slot before adding more of any one type. This keeps
     -- mana and utility options visible when the flyout has a short limit.

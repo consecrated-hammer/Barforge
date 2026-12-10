@@ -29,6 +29,17 @@ end
 
 local function run(forever, saved)
     wow.Install({ Barforge = { Version = "0.1.0-dev13" } })
+    local createFrame, children = CreateFrame, {}
+    CreateFrame = function(kind, name, parent, ...)
+        local frame = createFrame(kind, name, parent, ...)
+        children[frame] = {}
+        if children[parent] then
+            local siblings = children[parent]
+            siblings[#siblings + 1] = frame
+        end
+        frame.GetChildren = function(self) return unpack(children[self]) end
+        return frame
+    end
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, forever and 23 or 1
     BarforgeDB = saved
     UIParent:SetSize(1280, 800)
@@ -647,7 +658,7 @@ local function run(forever, saved)
     GetCursorInfo = function() return "item", 14 end
     ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
     equal(custom.buttons[2]:GetAttribute("item1"), "item:14", "dragged item gets a secure button")
-    ns.dropZone.scripts.OnClick(ns.dropZone)
+    ns.dropZone.scripts.OnMouseUp(ns.dropZone, "LeftButton")
     equal(#ns.db.bars[11].entries, 2, "duplicates are rejected")
     GetCursorInfo = function() end
     ns.entryInput:SetText("|cffffffff|Hitem:12:0:0|h[Cheese]|h|r")
@@ -667,25 +678,30 @@ local function run(forever, saved)
     do
         local oldJournal, oldOutfits = C_MountJournal, C_TransmogOutfitInfo
         local outfit = { outfitID = 501, playerFacingOutfitIndex = 3, name = "Seafarer", icon = 132344 }
-        C_MountJournal = { GetMountInfoByID = function(id)
-            if id == 28 then return "Warband mount", 456, 132344 end
-        end }
+        local second = { outfitID = 901, playerFacingOutfitIndex = 1, name = "Rider", icon = 132345 }
+        C_MountJournal = {
+            GetMountInfoByID = function(id) if id == 28 then return "Warband mount", 456, 132344 end end,
+            GetDisplayedMountInfo = function(index) if index == 8 then return "Another mount", 459, 132345 end end,
+        }
         C_TransmogOutfitInfo = {
-            GetOutfitsInfo = function() return { outfit } end,
+            GetOutfitsInfo = function() return { outfit, second } end,
             GetOutfitInfo = function(id) if id == outfit.outfitID then return outfit end end,
             ChangeToOutfit = function() error("only the native secure action should switch outfits") end,
         }
-        equal(ns.OutfitEntries()[1].name, "Seafarer", "saved outfits can populate the owned picker")
+        equal(ns.OutfitEntries()[1].name, "Rider", "outfits are listed in slot order")
         GetCursorInfo = function() return "mount", 28, 5 end
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
         equal(custom.buttons[3]:GetAttribute("spell1"), 456, "mount drag resolves the journal ID to a summon spell")
+        GetCursorInfo = function() return "mount", 999, 8 end
+        ns.dropZone.scripts.OnMouseUp(ns.dropZone, "LeftButton")
+        equal(custom.buttons[4]:GetAttribute("spell1"), 459, "releasing over the drop zone resolves the displayed mount")
         GetCursorInfo = function() return "outfit", 501 end
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
-        local action = custom.buttons[4]
+        local action = custom.buttons[5]
         equal(action:GetAttribute("type1"), "outfit", "outfit drag creates a secure outfit action")
         equal(action:GetAttribute("action1"), "change", "outfit clicks select the outfit")
         equal(action:GetAttribute("outfit-index1"), 3, "outfit action points at its current slot")
-        equal(ns.db.bars[11].entries[4].id, 501, "the stable outfit ID is persisted")
+        equal(ns.db.bars[11].entries[5].id, 501, "the stable outfit ID is persisted")
         outfit.playerFacingOutfitIndex = 5
         event("TRANSMOG_OUTFITS_CHANGED")
         equal(action:GetAttribute("outfit-index1"), 5, "outfit action follows slot changes")
@@ -694,6 +710,18 @@ local function run(forever, saved)
         event("TRANSMOG_OUTFITS_CHANGED")
         equal(action:IsShown(), false, "a disabled outfit has no live button")
         equal(action:GetAttribute("outfit-index1"), nil, "disabled outfit clears the secure slot")
+        outfit.isDisabled = false
+        ns.OpenCategoryBars("outfits")
+        menuChoice(ns.BarLabel(11))
+        ns.HammerCore.Menu:Close()
+        local categoryButton
+        for _, button in ipairs(custom.buttons) do
+            if button:GetAttribute("barforgeFlyout") == "outfits" then categoryButton = button end
+        end
+        equal(assert(categoryButton):GetAttribute("outfit-index1"), 1, "the outfits category starts with the first saved slot")
+        equal(custom.flyouts.outfits.buttons[1]:GetAttribute("outfit-index1"), 5, "other saved outfits are secure flyout choices")
+        ns.SetBarCategory(11, "outfits", false)
+        table.remove(ns.db.bars[11].entries)
         table.remove(ns.db.bars[11].entries)
         table.remove(ns.db.bars[11].entries)
         GetCursorInfo = function() end
@@ -701,40 +729,48 @@ local function run(forever, saved)
         ns.Refresh()
     end
     do
-        wow.Click(ns.addDestination)
-        wow.Click(assert(wow.FindText("New flyout...")).parent)
+        wow.Click(ns.buttonRows[1].flyout)
+        menuChoice("New flyout...")
         local dialog = ns.HammerCore.Dialog.frame
         dialog.box:SetText("Travel")
         wow.Click(dialog.accept)
         local bar = ns.db.bars[11]
         equal(bar.manualFlyouts[1], "Travel", "creating a flyout saves its name on this bar")
-        equal(bar.addToFlyout, 1, "the new flyout is selected as the destination")
-        GetCursorInfo = function() return "item", 10 end
-        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
-        GetCursorInfo = function() end
-        ns.entryInput:SetText("spell:123")
-        wow.Click(ns.entryAdd)
-        equal(bar.entries[3].flyout, 1, "dropped entries go to the selected flyout")
-        equal(bar.entries[4].flyout, 1, "typed entries go to the selected flyout")
-        equal(custom.used, 3, "two grouped entries share one slot")
+        equal(bar.entries[2].flyout, 1, "the item that created the flyout joins it")
+        wow.Click(ns.buttonRows[1].flyout)
+        menuChoice("Travel")
+        equal(bar.entries[1].flyout, 1, "a second item joins using its own dropdown")
+        equal(custom.used, 1, "two grouped entries share one slot")
         local flyout = custom.flyouts["group:1"]
-        equal(custom.buttons[3]:GetAttribute("item1"), "item:10", "first group member is the main action")
-        equal(flyout.buttons[1]:GetAttribute("spell1"), 123, "second group member is a secure flyout choice")
-        custom.buttons[3].secure.OnEnter(custom.buttons[3])
+        equal(custom.buttons[1]:GetAttribute("item1"), "item:14", "first group member is the main action")
+        equal(flyout.buttons[1]:GetAttribute("item1"), "item:12", "second group member is a secure flyout choice")
+        equal(ns.buttonRows[3].flyout:GetText(), "Travel", "grouped items keep their dropdown")
+        custom.buttons[1].secure.OnEnter(custom.buttons[1])
         equal(flyout:IsShown(), true, "a manual group opens with the bar's hover flyout settings")
-        wow.Click(ns.buttonRows[3].items)
-        menuChoice(ns.EntryName(bar.entries[1]))
-        equal(bar.entries[1].flyout, 1, "the Items menu moves an existing button into the flyout")
-        equal(custom.used, 2, "moving an existing button leaves just one group slot")
-        ns.HammerCore.Menu:Close()
+        wow.Click(ns.buttonRows[3].flyout)
+        menuChoice("Separate button")
+        equal(bar.entries[2].flyout, nil, "an item can be taken back out from its own dropdown")
+        equal(custom.used, 2, "moving a member out gives it an independent slot")
         wow.Click(ns.buttonRows[2].remove)
         equal(bar.manualFlyouts[1], nil, "Ungroup removes the flyout")
-        equal(bar.addToFlyout, nil, "new entries go to separate buttons again")
-        equal(#bar.entries, 4, "Ungroup keeps every entry")
-        equal(custom.used, 4, "entries get their own buttons after ungrouping")
-        table.remove(bar.entries)
-        table.remove(bar.entries)
-        ns.Refresh()
+        equal(#bar.entries, 2, "Ungroup keeps every entry")
+        equal(custom.used, 2, "entries get their own buttons after ungrouping")
+    end
+    do
+        local contents = settings.pages.Bars.bodies.Contents
+        local scroll = contents.scroll
+        local offset, rectUpdates = 0, 0
+        scroll.GetVerticalScrollRange = function() return math.max(0, contents.content:GetHeight() - 280) end
+        scroll.GetVerticalScroll = function() return offset end
+        scroll.SetVerticalScroll = function(_, value) offset = value end
+        scroll.UpdateScrollChildRect = function() rectUpdates = rectUpdates + 1 end
+        settings.pages.Bars.hcRefreshAll()
+        assert(rectUpdates > 0, "the Contents scroll range is recalculated after the layout changes")
+        assert(scroll:GetVerticalScrollRange() > 48, "the fixture has room to scroll")
+        ns.buttonRows[1].flyout.scripts.OnMouseWheel(ns.buttonRows[1].flyout, -1)
+        equal(offset, 48, "the item dropdown forwards wheel input to Contents")
+        ns.editPicker.pick.scripts.OnMouseWheel(ns.editPicker.pick, 1)
+        equal(offset, 0, "the pinned bar picker forwards wheel input to Contents")
     end
 
     combat = true
