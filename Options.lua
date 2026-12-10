@@ -49,6 +49,13 @@ end
 -- and Cancel above them, and a Start from choice on Contents. Cancel
 -- deletes the bar. Picking another bar ends the wizard and keeps this one.
 local WIZARD_STEPS = { TAB_CONTENTS, TAB_LAYOUT, TAB_BUTTONS, TAB_VISIBILITY }
+local WIZARD_BLURBS = {
+    "Choose what goes on it. Start from a preset, then add or remove.",
+    "Which way it grows and how big the icons are. Drag it to place it.",
+    "Outlines, tooltips and how its flyouts open.",
+    "When it shows: combat, groups, mounts and more.",
+}
+local WIZARD_ICON = "Interface\\Icons\\INV_Staff_13"
 local presets = {
     { key = "blank", label = "Nothing", categories = {} },
     { key = "healing", label = "Healing", name = "Healing",
@@ -804,51 +811,6 @@ local function buildPicker(frame)
     addBar:SetScript("OnClick", function() ns.NewBarAndOpen() end)
     ns.addBarButton = addBar
 
-    -- The wizard's controls take Add bar's place while it runs.
-    local nextStep = UI.Button(frame, 80, 24, "primary")
-    nextStep:SetPoint("TOPRIGHT", frame, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH, -6)
-    local back = UI.Button(frame, 70, 24)
-    back:SetPoint("RIGHT", nextStep, "LEFT", -6, 0)
-    back:SetText("Back")
-    local cancel = UI.Button(frame, 70, 24)
-    cancel:SetPoint("RIGHT", back, "LEFT", -12, 0)
-    cancel:SetText("Cancel")
-    UI.AttachHint(cancel, "Cancel", "Stop setting up and delete this new bar.")
-    UI.AttachHint(back, "Back", "The previous step.")
-    UI.AttachHint(nextStep, "Next", function()
-        return wizardStep() == #WIZARD_STEPS and "Finish setting up this bar." or "The next step. Everything here can be changed later."
-    end)
-    local function goStep(step)
-        HC.Settings:Select(PAGE_BARS, WIZARD_STEPS[step])
-        refreshPage()
-    end
-    back:SetScript("OnClick", function() goStep(math.max(1, wizardStep() - 1)) end)
-    nextStep:SetScript("OnClick", function()
-        local step = wizardStep()
-        if step < #WIZARD_STEPS then return goStep(step + 1) end
-        ns.wizard = nil
-        HC.Print(ns.BarLabel(ns.selectedBar) .. " is ready. Drag it into place while settings is open.")
-        goStep(1)
-    end)
-    cancel:SetScript("OnClick", function()
-        local index = ns.wizard and ns.wizard.bar
-        ns.wizard = nil
-        if index then ns.DeleteBar(index) end
-        ns.SelectBar()
-        goStep(1)
-    end)
-    UI.OnRefresh(frame, function()
-        local on, step = wizardActive(), wizardStep()
-        addBar:SetShown(not on)
-        nextStep:SetShown(on)
-        back:SetShown(on)
-        cancel:SetShown(on)
-        nextStep:SetText(step == #WIZARD_STEPS and "Finish" or "Next")
-        UI.SetEnabled(back, step > 1)
-        heading:SetText(on and ("NEW BAR  ·  STEP %d OF %d  ·  %s"):format(step, #WIZARD_STEPS, WIZARD_STEPS[step]:upper())
-            or "YOUR BARS")
-    end)
-    ns.wizardButtons = { next = nextStep, back = back, cancel = cancel, heading = heading }
 
     local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     card:SetPoint("TOPLEFT", UI.PAD, -38)
@@ -951,6 +913,120 @@ local function buildPicker(frame)
         note:SetText(ns.BarSummary(ns.selectedBar))
         switch:SetChecked(bar.enabled)
     end)
+    -- While the wizard runs, a banner covers Your bars and the picker, and the
+    -- header tabs hide: its numbered steps and Back/Next lead the way instead.
+    local banner = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    banner:SetPoint("TOPLEFT", UI.PAD, -4)
+    banner:SetSize(UI.CONTENT_WIDTH, PICKER_H - 8)
+    banner:SetFrameLevel(frame:GetFrameLevel() + 10)
+    banner:EnableMouse(true)
+    T.Surface(banner, "raised", "accent")
+    plumb(banner, frame)
+    local glow = banner:CreateTexture(nil, "BORDER")
+    glow:SetPoint("TOPLEFT", 2, -2)
+    glow:SetPoint("BOTTOMRIGHT", -2, 2)
+    glow:SetColorTexture(T.Unpack("accent"))
+    glow:SetAlpha(0.07)
+    local wand = icon(banner, 34)
+    wand:SetPoint("TOPLEFT", 12, -12)
+    wand:SetTexture(WIZARD_ICON)
+    local title = T.Text(T.Font(UI.FontString(banner, "GameFontHighlight"), 16), "accent")
+    title:SetPoint("TOPLEFT", wand, "TOPRIGHT", 10, -1)
+    title:SetText("Set up your new bar")
+    local blurb = singleLine(UI.FontString(banner, "GameFontHighlightSmall", "muted"))
+    blurb:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    blurb:SetPoint("RIGHT", banner, "RIGHT", -12, 0)
+    local cancel = UI.Button(banner, 70, 22)
+    cancel:SetPoint("TOPRIGHT", -10, -10)
+    cancel:SetText("Cancel")
+    UI.AttachHint(cancel, "Cancel", "Stop setting up and delete this new bar.")
+    local nextStep = UI.Button(banner, 84, 24, "primary")
+    nextStep:SetPoint("BOTTOMRIGHT", -10, 10)
+    local back = UI.Button(banner, 64, 24)
+    back:SetPoint("RIGHT", nextStep, "LEFT", -6, 0)
+    back:SetText("Back")
+    UI.AttachHint(back, "Back", "The previous step.")
+    UI.AttachHint(nextStep, "Next", function()
+        return wizardStep() == #WIZARD_STEPS and "Finish setting up this bar." or "The next step. Everything here can be changed later."
+    end)
+    local function goStep(step)
+        HC.Settings:Select(PAGE_BARS, WIZARD_STEPS[step])
+        refreshPage()
+    end
+    -- Numbered steps along the bottom: done ones tick and can be revisited.
+    local markers, x = {}, 12
+    for step, tab in ipairs(WIZARD_STEPS) do
+        local marker = CreateFrame("Button", nil, banner)
+        marker:SetHeight(22)
+        marker:SetPoint("BOTTOMLEFT", x, 11)
+        local dot = T.Icon(marker:CreateTexture(nil, "ARTWORK"), "Circle.tga")
+        dot:SetSize(20, 20)
+        dot:SetPoint("LEFT")
+        local number = T.Font(UI.FontString(marker, "GameFontHighlightSmall"), 11)
+        number:SetPoint("CENTER", dot, "CENTER", 0, 0)
+        number:SetText(step)
+        local tick = marker:CreateTexture(nil, "OVERLAY")
+        tick:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+        tick:SetSize(14, 14)
+        tick:SetPoint("CENTER", dot, "CENTER")
+        local label = UI.FontString(marker, "GameFontHighlightSmall")
+        label:SetPoint("LEFT", dot, "RIGHT", 5, 0)
+        label:SetText(tab)
+        local width = 25 + math.max(32, (label.GetStringWidth and label:GetStringWidth() or 0) or 0)
+        marker:SetWidth(width)
+        marker:SetScript("OnClick", function() if step < wizardStep() then goStep(step) end end)
+        x = x + width + 8
+        if step < #WIZARD_STEPS then
+            local line = marker:CreateTexture(nil, "ARTWORK")
+            line:SetSize(12, 2)
+            line:SetPoint("LEFT", marker, "RIGHT", -2, 0)
+            marker.line = line
+            x = x + 10
+        end
+        marker.dot, marker.number, marker.tick, marker.label = dot, number, tick, label
+        markers[step] = marker
+    end
+    back:SetScript("OnClick", function() goStep(math.max(1, wizardStep() - 1)) end)
+    nextStep:SetScript("OnClick", function()
+        local step = wizardStep()
+        if step < #WIZARD_STEPS then return goStep(step + 1) end
+        ns.wizard = nil
+        HC.Print(ns.BarLabel(ns.selectedBar) .. " is ready. Drag it into place while settings is open.")
+        goStep(1)
+    end)
+    cancel:SetScript("OnClick", function()
+        local index = ns.wizard and ns.wizard.bar
+        ns.wizard = nil
+        if index then ns.DeleteBar(index) end
+        ns.SelectBar()
+        goStep(1)
+    end)
+    UI.OnRefresh(frame, function()
+        local on, step = wizardActive(), wizardStep()
+        banner:SetShown(on)
+        heading:SetShown(not on)
+        addBar:SetShown(not on)
+        if ns.editPicker then ns.editPicker:SetShown(not on) end
+        if on then
+            for _, tabButton in ipairs(HC.Settings.tabButtons or {}) do tabButton:Hide() end
+        end
+        title:SetText(("Set up %s"):format(ns.BarLabel(ns.selectedBar)))
+        blurb:SetText(("Step %d of %d.  %s"):format(step, #WIZARD_STEPS, WIZARD_BLURBS[step]))
+        nextStep:SetText(step == #WIZARD_STEPS and "Finish" or "Next")
+        UI.SetEnabled(back, step > 1)
+        for index, marker in ipairs(markers) do
+            local done, current = index < step, index == step
+            marker.dot:SetVertexColor(T.Unpack((done or current) and "accent" or "edge"))
+            marker.dot:SetAlpha(current and 1 or done and 0.55 or 1)
+            marker.number:SetShown(not done)
+            T.Text(marker.number, current and "raised" or "muted")
+            marker.tick:SetShown(done)
+            T.Text(marker.label, current and "text" or done and "accent" or "muted")
+            if marker.line then marker.line:SetColorTexture(T.Unpack(done and "accent" or "edge")) end
+        end
+    end)
+    ns.wizardButtons = { next = nextStep, back = back, cancel = cancel, banner = banner, title = title,
+        blurb = blurb, markers = markers }
     forwardWheel(frame, scrollBody)
 end
 
