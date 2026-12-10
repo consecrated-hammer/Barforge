@@ -24,8 +24,12 @@ It only pops up once. `/barforge setup` or **Run setup again** on Visibility
 brings it back whenever you like and adds your pick next to any bars you
 already have. To build bars yourself:
 
-1. Open `/barforge` and click **Add bar** on the **Bars** page. Give the bar a
-   name.
+1. Open `/barforge` and click **Add bar** on the **Bars** page. The wizard
+   walks you through Contents, Layout, Buttons and Visibility, with **Back**
+   and **Next** in its banner. **Start from** fills the bar with a ready-made
+   set, and the controls worth a look glow until you use them. **Cancel**
+   deletes the new bar. Turn the wizard or its sparkle off on the standard
+   Visibility page.
 2. On **Contents**, click **Choose categories** and tick what the bar should
    show, or tick bars from each category on **Categories**. You can also add
    your own items, spells, or toys.
@@ -57,9 +61,13 @@ already have. To build bars yourself:
     **Choose categories** adds or removes categories. Drop items, spells,
     toys, mounts or saved transmog outfits into **Add a button**, or use
     **Pick something you own**. **Add by ID, link, or name** also accepts
-    Mount Journal IDs such as `mount:439`. Use the **Flyout** dropdown on an item's
-    row to create a named flyout, join one, or show that item separately.
-    **Ungroup** returns all of a flyout's entries to separate buttons.
+    Mount Journal IDs such as `mount:439`. A **subgroup** puts several of
+    your own buttons on one button with a flyout: the first sits on the bar,
+    the rest in the flyout. Start one with **New subgroup** or from a
+    button's **Subgroup** menu. A subgroup's row has **Rename**, **Items**
+    (tick which buttons belong) and **Remove**, which asks whether to keep
+    its buttons. A button inside a subgroup uses **Move** to change subgroup
+    or get its own button back.
   - **Layout** sets where the bar grows from, icon size, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
@@ -67,7 +75,8 @@ already have. To build bars yourself:
     **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
     Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
     Blizzard-style, and None. **Show item tooltips** also works when you
-    hover over an icon on screen in Edit Mode.
+    hover over an icon on screen in Edit Mode, and **Show choices on hover**
+    opens its flyout there too.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
 - **Categories** uses **Bars** to assign a category to any bar. **Options**

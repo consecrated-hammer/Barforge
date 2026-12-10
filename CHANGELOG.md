@@ -7,6 +7,25 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-10
+
+New bars come with a guide now, and it sparkles.
+
+- **A wizard for new bars.** **Add bar** walks you through Contents, Layout,
+  Buttons and Visibility one step at a time. Pick a **Start from** set such as
+  Healing, Supplies or Travel, and the controls worth a look glow until you've
+  used them. Not your thing? Turn it off on Visibility.
+- **Subgroups.** Put several of your own buttons on one button with a flyout.
+  Start one from any button's **Subgroup** menu or with **New subgroup**, then
+  rename it, tick its **Items**, or move buttons in and out.
+- **Bigger flyouts.** Up to 60 choices per flyout, wrapping to stay on screen.
+- **Mounts and outfits.** Drag mounts from the Mount Journal or enter
+  `mount:439`, and add saved transmog outfits by hand or with the new
+  **Transmog outfits** category.
+- **Edit Mode shows more.** Hover an icon while settings is open to see its
+  tooltip and its flyout.
+- **Button outlines.** Choose Barforge, Blizzard-style or no outline per bar.
+
 ## [1.2.0] - 2026-12-09
 
 - **A head start for your bars.** The welcome screen offers Healing and

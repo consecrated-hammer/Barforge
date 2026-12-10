@@ -5,6 +5,14 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.3.0", date = "2026-12-10", items = {
+        { title = "A wizard for new bars", text = "Add bar now walks you through each step, starting from a ready-made set if you like. The things worth clicking glow until you do. Turn it off on Visibility.",
+            page = "Bars" },
+        { title = "Subgroups", text = "Put several of your own buttons on one button with a flyout. Use a button's Subgroup menu or New subgroup on Contents.",
+            page = "Bars" },
+        { title = "Room for everything", text = "Flyouts hold up to 60 choices and wrap to stay on screen. Mounts and saved transmog outfits can go on bars too." },
+        { title = "Edit Mode peeks inside", text = "While settings is open, hover an icon to see its tooltip and flyout." },
+    } },
     { version = "1.2.0", date = "2026-12-09", items = {
         { title = "A head start for your bars", text = "The welcome screen offers Healing and Supplies, one bar with everything, or a blank slate. Run /barforge setup any time to add starter bars.",
             page = "Bars" },
