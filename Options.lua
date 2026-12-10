@@ -282,26 +282,67 @@ local function openEntryFlyouts(index, entry, anchor)
     HC.Menu:Open(items, anchor, 200)
 end
 
-local function cursorEntry(onlyKind)
+local function isMountCursor(kind, detail)
+    return kind == "mount" or (kind == "companion" and detail == "MOUNT")
+end
+
+local function cursorInfo()
     if not GetCursorInfo then return end
     local kind, id, detail, spellID = GetCursorInfo()
-    kind, id = ns.Plain(kind), ns.Plain(id)
-    if onlyKind and kind ~= onlyKind then return end
+    return ns.Plain(kind), ns.Plain(id), ns.Plain(detail), ns.Plain(spellID)
+end
+
+local pickedMount
+local function sameMountCursor(kind, id, detail)
+    return pickedMount and pickedMount.kind == kind and pickedMount.id == id and pickedMount.detail == detail
+end
+
+function ns.CheckMountCursor()
+    if pickedMount and not sameMountCursor(cursorInfo()) then pickedMount = nil end
+end
+
+-- The companion cursor uses an index distinct from both a Mount Journal ID
+-- and a displayed row. Capture the spell from the row Blizzard picked up.
+if hooksecurefunc and C_MountJournal and C_MountJournal.Pickup then
+    hooksecurefunc(C_MountJournal, "Pickup", function(displayIndex)
+        local kind, id, detail = cursorInfo()
+        pickedMount = nil
+        if isMountCursor(kind, detail) then
+            local spell = ns.MountSpellID(nil, ns.Plain(displayIndex))
+            if spell then pickedMount = { kind = kind, id = id, detail = detail, spell = spell } end
+        end
+    end)
+end
+
+local function cursorEntry(mountOnly)
+    local kind, id, detail, spellID = cursorInfo()
+    local isMount = isMountCursor(kind, detail)
+    if mountOnly and not isMount then return end
     if kind == "spell" then
-        id = ns.Plain(spellID)
-    elseif kind == "mount" then
-        local summonSpell = ns.MountSpellID(id, ns.Plain(detail))
-        if not summonSpell then return nil, nil, "Barforge couldn't read that mount. Try entering its mount ID." end
+        id = spellID
+    elseif isMount then
+        local summonSpell
+        if sameMountCursor(kind, id, detail) then
+            summonSpell = pickedMount.spell
+        elseif kind == "mount" then
+            summonSpell = ns.MountSpellID(id, detail)
+        elseif validId(id) and GetCompanionInfo then
+            summonSpell = ns.Plain(select(3, GetCompanionInfo("MOUNT", id)))
+        end
+        if not validId(summonSpell) then return nil, nil, "Barforge couldn't read that mount. Try entering its mount ID." end
         kind, id = "spell", summonSpell
     end
     if kinds[kind] and validId(id) then return normalise(kind, id) end
 end
 
-local function acceptCursor(onlyKind)
-    local kind, id, problem = cursorEntry(onlyKind)
+local function acceptCursor(mountOnly)
+    local kind, id, problem = cursorEntry(mountOnly)
     if problem then HC.Print(problem) end
     if not kind then return false end
-    if addSelected(kind, id) and ClearCursor then ClearCursor() end
+    if addSelected(kind, id) then
+        pickedMount = nil
+        if ClearCursor then ClearCursor() end
+    end
     return true
 end
 
@@ -700,7 +741,7 @@ local function dropZone(frame, y)
     zone:RegisterEvent("GLOBAL_MOUSE_UP")
     zone:SetScript("OnEvent", function(self, _, button)
         if button == "LeftButton" and self:IsVisible() and GetMouseFoci and GetMouseFoci()[1] == self
-            and acceptCursor("mount") then
+            and acceptCursor(true) then
             refreshPage()
         end
     end)

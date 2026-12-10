@@ -330,7 +330,7 @@ for _, event in ipairs({
     "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "TOYS_UPDATED", "NEW_MOUNT_ADDED",
     "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
-    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRANSMOG_OUTFITS_CHANGED", "CURSOR_CHANGED",
 }) do
     if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
         frame:RegisterEvent(event)
@@ -346,7 +346,9 @@ frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
         HC:Start()
         self:UnregisterEvent(event)
     elseif ns.db then
-        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if event == "CURSOR_CHANGED" then
+            ns.CheckMountCursor()
+        elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             if ns.Plain(arg) == "player" then ns.ConfirmSpellUse(ns.Plain(spellID)) end
         elseif event == "BAG_UPDATE_COOLDOWN" then
             ns.UpdateButtonDetails()

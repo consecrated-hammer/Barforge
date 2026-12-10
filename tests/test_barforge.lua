@@ -135,6 +135,22 @@ local function run(forever, saved)
             end,
         }
     end
+    C_MountJournal = C_MountJournal or {}
+    C_MountJournal.Pickup = function()
+        GetCursorInfo = function() return "companion", 137, "MOUNT" end
+    end
+    local secureHook = hooksecurefunc
+    hooksecurefunc = function(target, method, callback)
+        if target == C_MountJournal and method == "Pickup" then
+            local original = target[method]
+            target[method] = function(...)
+                original(...)
+                callback(...)
+            end
+        elseif secureHook then
+            secureHook(target, method, callback)
+        end
+    end
 
     RegisterStateDriver = function(frame, state, rule)
         assert(not combat, "state driver changed during combat")
@@ -680,11 +696,16 @@ local function run(forever, saved)
         local outfit = { outfitID = 501, playerFacingOutfitIndex = 3, name = "Seafarer", icon = 132344 }
         local second = { outfitID = 901, playerFacingOutfitIndex = 1, name = "Rider", icon = 132345 }
         C_MountJournal = {
+            Pickup = oldJournal.Pickup,
             GetMountInfoByID = function(id)
                 if id == 28 then return "Warband mount", 456, 132344 end
                 if id == 439 then return "Tyrael's Charger", 107203, 574565 end
+                if id == 137 then return "Swift Red Gryphon", 32289, 132344 end
             end,
-            GetDisplayedMountInfo = function(index) if index == 8 then return "Another mount", 459, 132345 end end,
+            GetDisplayedMountInfo = function(index)
+                if index == 5 then return "Charger", 23214, 132345 end
+                if index == 8 then return "Another mount", 459, 132345 end
+            end,
         }
         C_TransmogOutfitInfo = {
             GetOutfitsInfo = function() return { outfit, second } end,
@@ -714,6 +735,15 @@ local function run(forever, saved)
         ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
         equal(custom.buttons[5]:GetAttribute("spell1"), 107203, "a journal release adds the same mount as its typed ID")
         equal(cleared, 1, "the focused drop clears the mount cursor")
+        table.remove(ns.db.bars[11].entries)
+        ns.Refresh()
+        C_MountJournal.Pickup(5)
+        ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
+        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "companion 137 MOUNT uses the journal pickup row")
+        equal(cleared, 2, "the companion mount drop clears the cursor")
+        GetCursorInfo = function() return "companion", 137, "CRITTER" end
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        equal(#ns.db.bars[11].entries, 5, "pet companions aren't added as mounts")
         ClearCursor, GetMouseFoci = oldClearCursor, oldFoci
         table.remove(ns.db.bars[11].entries)
         ns.Refresh()
