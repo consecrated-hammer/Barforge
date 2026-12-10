@@ -680,7 +680,10 @@ local function run(forever, saved)
         local outfit = { outfitID = 501, playerFacingOutfitIndex = 3, name = "Seafarer", icon = 132344 }
         local second = { outfitID = 901, playerFacingOutfitIndex = 1, name = "Rider", icon = 132345 }
         C_MountJournal = {
-            GetMountInfoByID = function(id) if id == 28 then return "Warband mount", 456, 132344 end end,
+            GetMountInfoByID = function(id)
+                if id == 28 then return "Warband mount", 456, 132344 end
+                if id == 439 then return "Tyrael's Charger", 107203, 574565 end
+            end,
             GetDisplayedMountInfo = function(index) if index == 8 then return "Another mount", 459, 132345 end end,
         }
         C_TransmogOutfitInfo = {
@@ -695,6 +698,25 @@ local function run(forever, saved)
         GetCursorInfo = function() return "mount", 999, 8 end
         ns.dropZone.scripts.OnMouseUp(ns.dropZone, "LeftButton")
         equal(custom.buttons[4]:GetAttribute("spell1"), 459, "releasing over the drop zone resolves the displayed mount")
+        ns.entryInput:SetText("mount:439")
+        wow.Click(ns.entryAdd)
+        equal(custom.buttons[5]:GetAttribute("spell1"), 107203, "typed mount IDs become summon spells")
+        table.remove(ns.db.bars[11].entries)
+        ns.Refresh()
+        local oldFoci, oldClearCursor = GetMouseFoci, ClearCursor
+        local cleared = 0
+        ClearCursor = function() cleared = cleared + 1 end
+        GetCursorInfo = function() return "mount", 439 end
+        GetMouseFoci = function() return { settings.window, ns.dropZone } end
+        ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
+        equal(#ns.db.bars[11].entries, 4, "release over a covering frame doesn't add a mount")
+        GetMouseFoci = function() return { ns.dropZone } end
+        ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
+        equal(custom.buttons[5]:GetAttribute("spell1"), 107203, "a journal release adds the same mount as its typed ID")
+        equal(cleared, 1, "the focused drop clears the mount cursor")
+        ClearCursor, GetMouseFoci = oldClearCursor, oldFoci
+        table.remove(ns.db.bars[11].entries)
+        ns.Refresh()
         GetCursorInfo = function() return "outfit", 501 end
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
         local action = custom.buttons[5]

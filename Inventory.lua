@@ -334,6 +334,19 @@ local function collectHearthSpells(list, known, icon)
     end
 end
 
+function ns.MountSpellID(id, displayIndex)
+    local journal = C_MountJournal
+    if not journal then return end
+    if type(id) == "number" and id > 0 and journal.GetMountInfoByID then
+        local spell = ns.Plain(select(2, journal.GetMountInfoByID(id)))
+        if type(spell) == "number" and spell > 0 then return spell end
+    end
+    if type(displayIndex) == "number" and displayIndex > 0 and journal.GetDisplayedMountInfo then
+        local spell = ns.Plain(select(2, journal.GetDisplayedMountInfo(displayIndex)))
+        if type(spell) == "number" and spell > 0 then return spell end
+    end
+end
+
 local function collectMounts(list)
     local journal = C_MountJournal
     if not (journal and journal.GetMountIDs and journal.GetMountInfoByID) then return end

@@ -28,7 +28,7 @@ local function choiceLabel(key, mode)
     return bestLabels[key] or "Highest level"
 end
 local CHOICE_HINT = "What this category's button offers first, plus any settings only this category has. Buttons used in combat update after combat ends."
-local kinds = { item = true, spell = true, toy = true, outfit = true }
+local kinds = { item = true, spell = true, toy = true, outfit = true, mount = true }
 local kindLabels = { item = "Item", spell = "Spell", toy = "Toy", outfit = "Transmog outfit" }
 
 ns.selectedBar = ns.selectedBar or 1
@@ -175,7 +175,7 @@ local function validId(id)
     return type(id) == "number" and id > 0 and id <= 2147483647
 end
 
--- Accepts item:123, spell:123, toy:123, a pasted link, a bare item ID, or
+-- Accepts typed entry IDs, a pasted link, a bare item ID, or
 -- the name of a known spell or an item the client has seen.
 function ns.ParseEntry(text)
     text = tostring(text or ""):match("^%s*(.-)%s*$")
@@ -184,6 +184,11 @@ function ns.ParseEntry(text)
     if not kind and text:match("^%d+$") then kind, id = "item", text end
     id = tonumber(id)
     if kind then
+        if kind == "mount" and validId(id) then
+            local spell = ns.MountSpellID(id)
+            if spell then return "spell", spell end
+            return nil, nil, "Barforge couldn't find that mount ID in the Mount Journal."
+        end
         if kinds[kind] and validId(id) then return normalise(kind, id) end
         return nil
     end
@@ -277,30 +282,23 @@ local function openEntryFlyouts(index, entry, anchor)
     HC.Menu:Open(items, anchor, 200)
 end
 
-local function cursorEntry()
+local function cursorEntry(onlyKind)
     if not GetCursorInfo then return end
     local kind, id, detail, spellID = GetCursorInfo()
     kind, id = ns.Plain(kind), ns.Plain(id)
+    if onlyKind and kind ~= onlyKind then return end
     if kind == "spell" then
         id = ns.Plain(spellID)
     elseif kind == "mount" then
-        local journal = C_MountJournal
-        local summonSpell
-        if validId(id) and journal and journal.GetMountInfoByID then
-            summonSpell = ns.Plain(select(2, journal.GetMountInfoByID(id)))
-        end
-        local displayIndex = ns.Plain(detail)
-        if not validId(summonSpell) and validId(displayIndex) and journal and journal.GetDisplayedMountInfo then
-            summonSpell = ns.Plain(select(2, journal.GetDisplayedMountInfo(displayIndex)))
-        end
-        if not validId(summonSpell) then return nil, nil, "Barforge couldn't read that mount. Try Pick something you own." end
+        local summonSpell = ns.MountSpellID(id, ns.Plain(detail))
+        if not summonSpell then return nil, nil, "Barforge couldn't read that mount. Try entering its mount ID." end
         kind, id = "spell", summonSpell
     end
     if kinds[kind] and validId(id) then return normalise(kind, id) end
 end
 
-local function acceptCursor()
-    local kind, id, problem = cursorEntry()
+local function acceptCursor(onlyKind)
+    local kind, id, problem = cursorEntry(onlyKind)
     if problem then HC.Print(problem) end
     if not kind then return false end
     if addSelected(kind, id) and ClearCursor then ClearCursor() end
@@ -697,6 +695,15 @@ local function dropZone(frame, y)
     zone:SetScript("OnMouseUp", function(_, button)
         if button == "LeftButton" and acceptCursor() then refreshPage() end
     end)
+    -- A Mount Journal drag starts on another frame. Accept the release when
+    -- this box is the topmost target, even if it never gets OnReceiveDrag.
+    zone:RegisterEvent("GLOBAL_MOUSE_UP")
+    zone:SetScript("OnEvent", function(self, _, button)
+        if button == "LeftButton" and self:IsVisible() and GetMouseFoci and GetMouseFoci()[1] == self
+            and acceptCursor("mount") then
+            refreshPage()
+        end
+    end)
     zone:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(Look.Unpack(cursorEntry() and "barforgeHover" or "barforge"))
     end)
@@ -919,7 +926,7 @@ local function buildContents(panel)
         local draft = ""
         local row, box
         row, y, box = UI.TextInput(frame, "Add by ID, link, or name",
-            "Type item:123, spell:123, or toy:123, paste a link, or type a spell or item name. Press Enter or Add.", y,
+            "Paste a link or enter an item, spell, toy, mount or outfit ID with its prefix, such as mount:439.", y,
             function() return draft end, function(value) draft = value end, nil, 220)
         local addButton = UI.Button(row, 60, 24, "primary")
         addButton:SetPoint("RIGHT", -UI.CELL_INSET, 0)
@@ -927,8 +934,8 @@ local function buildContents(panel)
         box:ClearAllPoints()
         box:SetPoint("RIGHT", addButton, "LEFT", -8, 0)
         local function submit()
-            local kind, id = ns.ParseEntry(box:GetText())
-            if not kind then return HC.Print("Barforge couldn't find that. Try item:123, spell:123, or toy:123.") end
+            local kind, id, problem = ns.ParseEntry(box:GetText())
+            if not kind then return HC.Print(problem or "Barforge couldn't find that. Try an item, spell, toy, mount or outfit ID with its prefix.") end
             if addSelected(kind, id) then
                 draft = ""
                 box:SetText("")

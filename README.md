@@ -56,7 +56,8 @@ already have. To build bars yourself:
     **Items** on a category ticks which of its items this bar shows.
     **Choose categories** adds or removes categories. Drop items, spells,
     toys, mounts or saved transmog outfits into **Add a button**, or use
-    **Pick something you own**. Use the **Flyout** dropdown on an item's
+    **Pick something you own**. **Add by ID, link, or name** also accepts
+    Mount Journal IDs such as `mount:439`. Use the **Flyout** dropdown on an item's
     row to create a named flyout, join one, or show that item separately.
     **Ungroup** returns all of a flyout's entries to separate buttons.
   - **Layout** sets where the bar grows from, icon size, the drag handle
