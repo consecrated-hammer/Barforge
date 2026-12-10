@@ -700,6 +700,42 @@ local function run(forever, saved)
         C_MountJournal, C_TransmogOutfitInfo = oldJournal, oldOutfits
         ns.Refresh()
     end
+    do
+        wow.Click(ns.addDestination)
+        wow.Click(assert(wow.FindText("New flyout...")).parent)
+        local dialog = ns.HammerCore.Dialog.frame
+        dialog.box:SetText("Travel")
+        wow.Click(dialog.accept)
+        local bar = ns.db.bars[11]
+        equal(bar.manualFlyouts[1], "Travel", "creating a flyout saves its name on this bar")
+        equal(bar.addToFlyout, 1, "the new flyout is selected as the destination")
+        GetCursorInfo = function() return "item", 10 end
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        GetCursorInfo = function() end
+        ns.entryInput:SetText("spell:123")
+        wow.Click(ns.entryAdd)
+        equal(bar.entries[3].flyout, 1, "dropped entries go to the selected flyout")
+        equal(bar.entries[4].flyout, 1, "typed entries go to the selected flyout")
+        equal(custom.used, 3, "two grouped entries share one slot")
+        local flyout = custom.flyouts["group:1"]
+        equal(custom.buttons[3]:GetAttribute("item1"), "item:10", "first group member is the main action")
+        equal(flyout.buttons[1]:GetAttribute("spell1"), 123, "second group member is a secure flyout choice")
+        custom.buttons[3].secure.OnEnter(custom.buttons[3])
+        equal(flyout:IsShown(), true, "a manual group opens with the bar's hover flyout settings")
+        wow.Click(ns.buttonRows[3].items)
+        menuChoice(ns.EntryName(bar.entries[1]))
+        equal(bar.entries[1].flyout, 1, "the Items menu moves an existing button into the flyout")
+        equal(custom.used, 2, "moving an existing button leaves just one group slot")
+        ns.HammerCore.Menu:Close()
+        wow.Click(ns.buttonRows[2].remove)
+        equal(bar.manualFlyouts[1], nil, "Ungroup removes the flyout")
+        equal(bar.addToFlyout, nil, "new entries go to separate buttons again")
+        equal(#bar.entries, 4, "Ungroup keeps every entry")
+        equal(custom.used, 4, "entries get their own buttons after ungrouping")
+        table.remove(bar.entries)
+        table.remove(bar.entries)
+        ns.Refresh()
+    end
 
     combat = true
     ns.AddEntry(11, "item", 10)

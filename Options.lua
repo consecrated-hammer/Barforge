@@ -10,7 +10,7 @@ local Look = ns.Look
 
 local PAGE_BARS, PAGE_CATEGORIES = "Bars", "Categories"
 local TAB_CONTENTS, TAB_LAYOUT, TAB_BUTTONS, TAB_VISIBILITY = "Contents", "Layout", "Buttons", "Visibility"
-local ROW_H, MAX_ENTRIES = 56, 12
+local ROW_H, MAX_ENTRIES = 56, ns.maxEntries
 
 local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
 local directionLabels = { "Left (grow right)", "Right (grow left)", "Top (grow down)", "Bottom (grow up)" }
@@ -186,7 +186,7 @@ function ns.ParseEntry(text)
     if validId(itemID) then return normalise("item", itemID) end
 end
 
-function ns.AddEntry(index, kind, id)
+function ns.AddEntry(index, kind, id, flyout)
     local bar = ns.db.bars[index]
     if not bar.created then return false end
     if kind == "outfit" and not ns.CustomEntry({ kind = kind, id = id }) then
@@ -203,10 +203,48 @@ function ns.AddEntry(index, kind, id)
         HC.Print("This bar is full.")
         return false
     end
-    bar.entries[#bar.entries + 1] = { kind = kind, id = id }
+    bar.entries[#bar.entries + 1] = { kind = kind, id = id, flyout = bar.manualFlyouts[flyout] and flyout }
     bar.enabled = true
     ns.Refresh()
     return true
+end
+
+local function addSelected(kind, id)
+    return ns.AddEntry(ns.selectedBar, kind, id, selected().addToFlyout)
+end
+
+local function newFlyout(index)
+    local bar = ns.db.bars[index]
+    local id
+    for i = 1, MAX_ENTRIES do
+        if not bar.manualFlyouts[i] then id = i; break end
+    end
+    if not id then return end
+    HC.Dialog:Prompt({ title = "New flyout", text = "Name the flyout for these buttons.", maxLetters = 24,
+        onAccept = function(name)
+            name = name:match("^%s*(.-)%s*$")
+            if name == "" then return "Enter a name for the flyout." end
+            for _, existing in pairs(bar.manualFlyouts) do
+                if existing:lower() == name:lower() then return "This bar already has a flyout with that name." end
+            end
+            bar.manualFlyouts[id], bar.addToFlyout = name, id
+            ns.Refresh()
+            refreshPage()
+        end })
+end
+
+local function flyoutDestinations()
+    local values, labels = { 0 }, { "Separate buttons" }
+    for id = 1, MAX_ENTRIES do
+        local name = selected().manualFlyouts[id]
+        if name then
+            values[#values + 1], labels[#labels + 1] = id, name
+        end
+    end
+    if #values <= MAX_ENTRIES then
+        values[#values + 1], labels[#labels + 1] = -1, "New flyout..."
+    end
+    return values, labels
 end
 
 local function cursorEntry()
@@ -225,8 +263,26 @@ end
 local function acceptCursor()
     local kind, id = cursorEntry()
     if not kind then return false end
-    if ns.AddEntry(ns.selectedBar, kind, id) and ClearCursor then ClearCursor() end
+    if addSelected(kind, id) and ClearCursor then ClearCursor() end
     return true
+end
+
+local function openManualFlyout(index, id, anchor)
+    local bar = ns.db.bars[index]
+    local items = { { text = bar.manualFlyouts[id], title = true } }
+    for _, entry in ipairs(bar.entries) do
+        items[#items + 1] = { text = entryName(entry), checked = entry.flyout == id,
+            func = function()
+                entry.flyout = entry.flyout ~= id and id or nil
+                ns.Refresh()
+                refreshPage()
+                openManualFlyout(index, id, anchor)
+            end }
+    end
+    if #bar.entries == 0 then items[#items + 1] = { text = "Add a button below to get started.", disabled = true } end
+    items[#items + 1] = { separator = true }
+    items[#items + 1] = { text = "Done" }
+    HC.Menu:Open(items, anchor, 250)
 end
 
 local function ownedChoices()
@@ -646,6 +702,17 @@ local function buttonRow(frame, y, slot)
         if not button then return end
         if button.category then
             ns.SetBarCategory(ns.selectedBar, button.category.key, false)
+        elseif button.manualFlyout then
+            local bar, id = selected(), button.manualFlyout
+            bar.manualFlyouts[id] = nil
+            if bar.addToFlyout == id then bar.addToFlyout = nil end
+            for _, entry in ipairs(bar.entries) do
+                if entry.flyout == id then entry.flyout = nil end
+            end
+            for position, key in ipairs(bar.order or {}) do
+                if key == button.key then table.remove(bar.order, position); break end
+            end
+            ns.Refresh()
         else
             local entries = selected().entries
             for position, entry in ipairs(entries) do
@@ -681,10 +748,11 @@ local function buttonRow(frame, y, slot)
     local items = UI.Button(row, 64, 24)
     items:SetPoint("RIGHT", up, "LEFT", -10, 0)
     items:SetText("Items")
-    UI.AttachHint(items, "Items", "Choose which of this category's items show on this bar.")
+    UI.AttachHint(items, "Items", "Choose the entries shown in this flyout.")
     items:SetScript("OnClick", function(self)
         local button = current()
         if button and button.category then ns.OpenItemsMenu(ns.selectedBar, button.category.key, self) end
+        if button and button.manualFlyout then openManualFlyout(ns.selectedBar, button.manualFlyout, self) end
     end)
     name:SetPoint("RIGHT", items, "LEFT", -10, 0)
     detail:SetPoint("RIGHT", items, "LEFT", -10, 0)
@@ -700,6 +768,13 @@ local function buttonRow(frame, y, slot)
             glyph:SetDesaturated(#inBags(key) == 0)
             name:SetText(button.category.label)
             detail:SetText("Category  ·  " .. categorySummary(key) .. (hidden > 0 and ("  ·  " .. hidden .. " hidden") or ""))
+        elseif button.manualFlyout then
+            local first = button.members[1]
+            local live = first and ns.CustomEntry(first)
+            glyph:SetTexture(live and live.icon or Look.barIcon)
+            glyph:SetDesaturated(live == nil)
+            name:SetText(selected().manualFlyouts[button.manualFlyout])
+            detail:SetText("Flyout  ·  " .. plural(#button.members, "button", "buttons"))
         else
             local live = ns.CustomEntry(button.entry)
             glyph:SetTexture(live and live.icon or 134400)
@@ -707,7 +782,8 @@ local function buttonRow(frame, y, slot)
             name:SetText(entryName(button.entry))
             detail:SetText(kindLabels[button.entry.kind] or "Item")
         end
-        items:SetShown(button.category ~= nil)
+        remove:SetText(button.manualFlyout and "Ungroup" or "Remove")
+        items:SetShown(button.category ~= nil or button.manualFlyout ~= nil)
         UI.SetEnabled(up, slot > 1)
         UI.SetEnabled(down, slot < count)
         up.arrow:SetAlpha(slot > 1 and 1 or 0.3)
@@ -749,19 +825,26 @@ local function buildContents(panel)
         _, y = UI.Text(frame, "Nothing here yet. Choose categories, or add an item below.", y)
         return y
     end, function() return hasSelectedBar() and #ns.BarButtons(ns.selectedBar) == 0 end)
-    for slot = 1, #ns.categories + MAX_ENTRIES do
+    for slot = 1, #ns.categories + 2 * MAX_ENTRIES do
         add(function(frame, y) return buttonRow(frame, y, slot) end,
             function() return hasSelectedBar() and ns.BarButtons(ns.selectedBar)[slot] ~= nil end)
     end
     add(function(frame, y)
         _, y = UI.Header(frame, "Add a button", y, Look.barIcon)
+        local destination
+        _, y, destination = UI.DynamicDropdown(frame, "Add to", "Add separate buttons or put them in a named flyout.",
+            y, flyoutDestinations, function() return selected().addToFlyout or 0 end, function(value)
+                if value == -1 then newFlyout(ns.selectedBar)
+                else selected().addToFlyout = value > 0 and value or nil end
+            end)
+        ns.addDestination = destination
         y = dropZone(frame, y)
         _, y = UI.SearchPicker(frame, "Pick something you own", "Search bag items, mounts, toys and saved transmog outfits.", y, {
             items = ownedChoices, width = 300,
             get = function() return "" end,
             set = function(value)
                 local kind, id = value:match("^(%a+):(%d+)$")
-                if kind then ns.AddEntry(ns.selectedBar, kind, tonumber(id)) end
+                if kind then addSelected(kind, tonumber(id)) end
             end,
         })
         local draft = ""
@@ -777,7 +860,7 @@ local function buildContents(panel)
         local function submit()
             local kind, id = ns.ParseEntry(box:GetText())
             if not kind then return HC.Print("Barforge couldn't find that. Try item:123, spell:123, or toy:123.") end
-            if ns.AddEntry(ns.selectedBar, kind, id) then
+            if addSelected(kind, id) then
                 draft = ""
                 box:SetText("")
                 refreshPage()

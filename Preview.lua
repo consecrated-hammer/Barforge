@@ -375,7 +375,7 @@ function Preview:Refresh()
         main:SetAlpha((group.sample or group.empty) and 0.35 or 1)
         main:Show()
         local choices = {}
-        local count = group.category and math.min(#group.entries - 1, limit) or 0
+        local count = group.flyout and math.min(#group.entries - 1, limit) or 0
         if count > 0 then
             main.flyout, main.group = true, i
             main.marker:SetText("+")

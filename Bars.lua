@@ -368,15 +368,8 @@ end
 local settingsPreview
 local function previewIcons(index)
     local icons = {}
-    for _, button in ipairs(ns.BarButtons(index)) do
-        if button.category then
-            local list = ns.currentInventory and ns.currentInventory[button.category.key]
-            local first = list and list[1]
-            icons[#icons + 1] = first and first.icon or Look.categoryIcons[button.category.key]
-        else
-            local live = ns.CustomEntry(button.entry)
-            icons[#icons + 1] = live and live.icon or EMPTY_ICON
-        end
+    for _, group in ipairs(ns.PreviewGroups(index)) do
+        icons[#icons + 1] = group.icons[1]
     end
     return icons
 end
@@ -492,7 +485,22 @@ function ns.BarButtons(index)
             list[#list + 1] = { key = "category:" .. category.key, category = category }
         end
     end
-    for _, entry in ipairs(bar.entries) do list[#list + 1] = { key = ns.EntryKey(entry), entry = entry } end
+    local flyouts = {}
+    for _, entry in ipairs(bar.entries) do
+        local id = entry.flyout
+        if id and bar.manualFlyouts[id] then
+            if not flyouts[id] then flyouts[id] = {} end
+            local members = flyouts[id]
+            members[#members + 1] = entry
+        else
+            list[#list + 1] = { key = ns.EntryKey(entry), entry = entry }
+        end
+    end
+    for id = 1, ns.maxEntries do
+        if bar.manualFlyouts[id] then
+            list[#list + 1] = { key = "group:" .. id, manualFlyout = id, members = flyouts[id] or {} }
+        end
+    end
     return ns.SortByBarOrder(index, list, function(item) return item.key end)
 end
 
@@ -664,33 +672,37 @@ function ns.FlyoutSide(config, layout)
     return layout.x + layout.width / 2 > 0 and "LEFT" or "RIGHT"
 end
 
--- What the bar would show, button by button, for the settings preview:
--- each button's icons, first the one it offers, then its flyout choices.
+local function buttonEntries(index, button)
+    if button.category then
+        local key = button.category.key
+        local list = ns.currentInventory and ns.currentInventory[key] or {}
+        return ns.CategoryEntries(index, key, list)
+    end
+    local entries = {}
+    for _, stored in ipairs(button.members or { button.entry }) do
+        local entry = ns.CustomEntry(stored)
+        if entry then entries[#entries + 1] = entry end
+    end
+    return entries
+end
+
+-- The main icon first, then its flyout choices. Empty buttons get a
+-- placeholder when we're showing where a bar would sit.
 function ns.PreviewGroups(index)
     local groups = {}
     for _, button in ipairs(ns.BarButtons(index)) do
-        local icons, entries = {}, {}
-        if button.category then
-            local key = button.category.key
-            local list = ns.currentInventory and ns.currentInventory[key] or {}
-            for _, entry in ipairs(ns.CategoryEntries(index, key, list)) do
-                icons[#icons + 1] = entry.icon or EMPTY_ICON
-                entries[#entries + 1] = { kind = entry.kind or "item", id = entry.id }
-            end
-            if #icons == 0 then icons[1] = Look.categoryIcons[key] end
-        else
-            local live = ns.CustomEntry(button.entry)
-            icons[1] = live and live.icon or EMPTY_ICON
-            entries[1] = live
-        end
-        groups[#groups + 1] = { icons = icons, entries = entries, category = button.category ~= nil,
-            empty = button.category ~= nil and #entries == 0 }
+        local icons, entries = {}, buttonEntries(index, button)
+        for _, entry in ipairs(entries) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
+        if #icons == 0 then icons[1] = button.category and Look.categoryIcons[button.category.key] or EMPTY_ICON end
+        groups[#groups + 1] = { icons = icons, entries = entries,
+            flyout = button.category ~= nil or button.manualFlyout ~= nil, empty = #entries == 0 }
     end
     return groups
 end
 
-local function placeFlyout(frame, button, side, size, entries, oldOpen)
+local function placeFlyout(frame, button, side, size, group, oldOpen)
     local key = button.flyoutKey
+    local entries = group.entries
     local panel = frame.flyouts[key]
     local limit = math.min(#entries - 1, ns.db.bars[frame.index].alternatives or 4)
     if limit == 0 then
@@ -720,7 +732,7 @@ local function placeFlyout(frame, button, side, size, entries, oldOpen)
             option = createButton(panel, frame.index)
             panel.buttons[i] = option
         end
-        setEntry(option, i <= limit and entries[i + 1] or nil, size, key)
+        setEntry(option, i <= limit and entries[i + 1] or nil, size, group.category)
         option:ClearAllPoints()
         local shift = (i - 1) * (size + GAP) * (reverse and -1 or 1)
         option:SetPoint(edge, panel, edge, sideways and shift or 0, sideways and 0 or shift)
@@ -769,13 +781,13 @@ local function renderBar(index, config, groups)
             button = createButton(frame, index, frame)
             frame.buttons[i] = button
         end
-        setEntry(button, group and group.entries[1] or nil, size, group and group.key)
+        setEntry(button, group and group.entries[1] or nil, size, group and group.category)
         button.tooltipAnchor = group and #group.entries > 1 and side == "RIGHT" and "ANCHOR_LEFT" or nil
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", frame, "TOPLEFT", buttonOffset(layout, i))
-        if group then
+        if group and group.key then
             button.flyoutKey = group.key
-            placeFlyout(frame, button, side, size, group.entries, oldOpen)
+            placeFlyout(frame, button, side, size, group, oldOpen)
         end
     end
 
@@ -806,38 +818,25 @@ function ns.Refresh()
         return
     end
     ns.pendingRefresh = nil
-    local byBar = {}
-    for i = 1, ns.maxBars do byBar[i] = {} end
     if ns.db.enabled then
-        local inventory = ns.ScanInventory()
-        ns.currentInventory = inventory
+        ns.currentInventory = ns.ScanInventory()
         for _, category in ipairs(ns.categories) do
-            local list = inventory[category.key]
-            if #list > 0 then
-                ns.PrioritizeChoice(category.key, list)
-                for index, groups in ipairs(byBar) do
-                    if ns.BarHasCategory(index, category.key) then
-                        local entries = ns.CategoryEntries(index, category.key, list)
-                        if #entries > 0 then
-                            groups[#groups + 1] = { key = category.key, order = "category:" .. category.key, entries = entries }
-                        end
-                    end
-                end
-            end
-        end
-        for index, bar in ipairs(ns.db.bars) do
-            if bar.created then
-                for _, stored in ipairs(bar.entries) do
-                    local entry = ns.CustomEntry(stored)
-                    local groups = byBar[index]
-                    if entry then groups[#groups + 1] = { order = ns.EntryKey(stored), entries = { entry } } end
-                end
-            end
+            ns.PrioritizeChoice(category.key, ns.currentInventory[category.key])
         end
     end
-    for i, groups in ipairs(byBar) do
-        ns.SortByBarOrder(i, groups, function(group) return group.order end)
-        renderBar(i, ns.db.bars[i], groups)
+    for index, bar in ipairs(ns.db.bars) do
+        local groups = {}
+        if ns.db.enabled and bar.created and bar.enabled then
+            for _, button in ipairs(ns.BarButtons(index)) do
+                local entries = buttonEntries(index, button)
+                if #entries > 0 then
+                    local category = button.category and button.category.key
+                    groups[#groups + 1] = { entries = entries, category = category,
+                        key = category or (button.manualFlyout and button.key) }
+                end
+            end
+        end
+        renderBar(index, bar, groups)
     end
     ns.RefreshPreview()
 end

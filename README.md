@@ -54,14 +54,18 @@ already have. To build bars yourself:
   - **Contents** names the bar and lists its buttons, categories and your own
     items together, in bar order. The arrows move a button earlier or later.
     **Items** on a category ticks which of its items this bar shows.
-    **Choose categories** adds or removes categories. Below that, drop an
-    item, spell, or toy in, pick one you own, or enter an ID, link, or name.
+    **Choose categories** adds or removes categories. Drop items, spells,
+    toys, mounts or saved transmog outfits into **Add a button**, or use
+    **Pick something you own**. Use **Add to → New flyout…** to put several
+    buttons in one named flyout. The flyout's **Items** menu can move entries
+    in or out, and **Ungroup** returns its entries to separate buttons.
   - **Layout** sets where the bar grows from, icon size, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
   - **Buttons** sets item tooltips, hover flyouts, how many choices a flyout
-    shows, and which way it opens. **Show item tooltips** also works when
-    you hover over an icon on screen in Edit Mode.
+    shows, and which way it opens. **Button outline** offers Barforge,
+    Blizzard-style, and None. **Show item tooltips** also works when you
+    hover over an icon on screen in Edit Mode.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
 - **Categories** has two menus per category. **Bars** ticks every bar that

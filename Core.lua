@@ -3,6 +3,7 @@ local HC = ns.HammerCore
 local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
 ns.maxBars = 16
+ns.maxEntries = 12
 local legacyNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
     "Mounts", "Toys", "Quests", "First Aid", "Utility",
@@ -15,6 +16,7 @@ local function barDefaults()
         created = false, enabled = true, locked = false, size = 42, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
+        manualFlyouts = {},
         splitCategories = true, handle = "START",
         showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
         buttonOutline = "BARFORGE",
