@@ -292,29 +292,75 @@ local function cursorInfo()
     return ns.Plain(kind), ns.Plain(id), ns.Plain(detail), ns.Plain(spellID)
 end
 
-local pickedMount
+local pickedMount, pendingMount
 local function sameMountCursor(kind, id, detail)
     return pickedMount and pickedMount.kind == kind and pickedMount.id == id and pickedMount.detail == detail
 end
 
 function ns.CheckMountCursor()
-    if pickedMount and not sameMountCursor(cursorInfo()) then pickedMount = nil end
+    if not (pickedMount or pendingMount) then return end
+    local kind, id, detail = cursorInfo()
+    if not sameMountCursor(kind, id, detail) then pickedMount = nil end
+    if pendingMount and kind then
+        if isMountCursor(kind, detail) then
+            pickedMount = { kind = kind, id = id, detail = detail, spell = pendingMount.spell }
+        end
+        pendingMount = nil
+    end
 end
 
--- The companion cursor uses an index distinct from both a Mount Journal ID
--- and a displayed row. Capture the spell from the row Blizzard picked up.
-if hooksecurefunc and C_MountJournal and C_MountJournal.Pickup then
-    hooksecurefunc(C_MountJournal, "Pickup", function(displayIndex)
-        local kind, id, detail = cursorInfo()
-        pickedMount = nil
-        if isMountCursor(kind, detail) then
-            local spell = ns.MountSpellID(nil, ns.Plain(displayIndex))
-            if spell then pickedMount = { kind = kind, id = id, detail = detail, spell = spell } end
+-- A mount picked up as a spell can put an opaque companion index on the
+-- cursor. Remember the summon spell while the pickup source still has it.
+local function rememberMount(spell)
+    pickedMount, pendingMount = nil, nil
+    if not validId(spell) then return end
+    local kind, id, detail = cursorInfo()
+    if isMountCursor(kind, detail) then
+        pickedMount = { kind = kind, id = id, detail = detail, spell = spell }
+    elseif not kind and C_Timer and C_Timer.After then
+        local pickup = { spell = spell }
+        pendingMount = pickup
+        C_Timer.After(0.5, function()
+            if pendingMount ~= pickup then return end
+            ns.CheckMountCursor()
+            pendingMount = nil
+        end)
+    end
+end
+
+if hooksecurefunc and C_MountJournal then
+    if C_MountJournal.Pickup then
+        hooksecurefunc(C_MountJournal, "Pickup", function(displayIndex)
+            rememberMount(ns.MountSpellID(nil, ns.Plain(displayIndex)))
+        end)
+    end
+    if C_MountJournal.GetMountFromSpell then
+        local function rememberSpellPickup(spell)
+            spell = ns.Plain(spell)
+            if type(spell) == "string" and C_Spell and C_Spell.GetSpellInfo then
+                local info = C_Spell.GetSpellInfo(spell)
+                spell = info and ns.Plain(info.spellID)
+            end
+            local mountID = validId(spell) and ns.Plain(C_MountJournal.GetMountFromSpell(spell))
+            rememberMount(validId(mountID) and spell or nil)
         end
-    end)
+        if C_Spell and C_Spell.PickupSpell then
+            hooksecurefunc(C_Spell, "PickupSpell", rememberSpellPickup)
+        end
+        if PickupSpell and PickupSpell ~= (C_Spell and C_Spell.PickupSpell) then
+            hooksecurefunc("PickupSpell", rememberSpellPickup)
+        end
+        if C_SpellBook and C_SpellBook.PickupSpellBookItem and C_SpellBook.GetSpellBookItemInfo then
+            hooksecurefunc(C_SpellBook, "PickupSpellBookItem", function(slot, bank)
+                local info = C_SpellBook.GetSpellBookItemInfo(slot, bank)
+                rememberSpellPickup(info and info.spellID)
+            end)
+        end
+    end
 end
 
 local function cursorEntry(mountOnly)
+    if pendingMount then ns.CheckMountCursor() end
     local kind, id, detail, spellID = cursorInfo()
     local isMount = isMountCursor(kind, detail)
     if mountOnly and not isMount then return end
@@ -326,8 +372,6 @@ local function cursorEntry(mountOnly)
             summonSpell = pickedMount.spell
         elseif kind == "mount" then
             summonSpell = ns.MountSpellID(id, detail)
-        elseif validId(id) and GetCompanionInfo then
-            summonSpell = ns.Plain(select(3, GetCompanionInfo("MOUNT", id)))
         end
         if not validId(summonSpell) then return nil, nil, "Barforge couldn't read that mount. Try entering its mount ID." end
         kind, id = "spell", summonSpell
@@ -340,7 +384,7 @@ local function acceptCursor(mountOnly)
     if problem then HC.Print(problem) end
     if not kind then return false end
     if addSelected(kind, id) then
-        pickedMount = nil
+        pickedMount, pendingMount = nil, nil
         if ClearCursor then ClearCursor() end
     end
     return true

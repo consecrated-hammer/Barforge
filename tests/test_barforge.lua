@@ -139,9 +139,19 @@ local function run(forever, saved)
     C_MountJournal.Pickup = function()
         GetCursorInfo = function() return "companion", 137, "MOUNT" end
     end
+    C_MountJournal.GetMountFromSpell = function(spell)
+        if spell == 23214 then return 84 end
+    end
+    C_Spell = { PickupSpell = C_MountJournal.Pickup }
+    C_SpellBook = {
+        PickupSpellBookItem = function() GetCursorInfo = function() end end,
+        GetSpellBookItemInfo = function(slot)
+            if slot == 2 then return { spellID = 23214 } end
+        end,
+    }
     local secureHook = hooksecurefunc
     hooksecurefunc = function(target, method, callback)
-        if target == C_MountJournal and method == "Pickup" then
+        if target == C_MountJournal or target == C_Spell or target == C_SpellBook then
             local original = target[method]
             target[method] = function(...)
                 original(...)
@@ -697,6 +707,7 @@ local function run(forever, saved)
         local second = { outfitID = 901, playerFacingOutfitIndex = 1, name = "Rider", icon = 132345 }
         C_MountJournal = {
             Pickup = oldJournal.Pickup,
+            GetMountFromSpell = oldJournal.GetMountFromSpell,
             GetMountInfoByID = function(id)
                 if id == 28 then return "Warband mount", 456, 132344 end
                 if id == 439 then return "Tyrael's Charger", 107203, 574565 end
@@ -741,6 +752,26 @@ local function run(forever, saved)
         ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
         equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "companion 137 MOUNT uses the journal pickup row")
         equal(cleared, 2, "the companion mount drop clears the cursor")
+        table.remove(ns.db.bars[11].entries)
+        ns.Refresh()
+        C_Spell.PickupSpell(23214)
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "spell pickup preserves the mount behind the companion cursor")
+        table.remove(ns.db.bars[11].entries)
+        ns.Refresh()
+        local oldTimer = C_Timer
+        local expirePickup
+        C_Timer = { After = function(delay, callback)
+            if delay == 0.5 then expirePickup = callback else callback() end
+        end }
+        C_SpellBook.PickupSpellBookItem(2, 0)
+        assert(expirePickup, "a pickup with an empty cursor waits for the client")
+        GetCursorInfo = function() return "companion", 137, "MOUNT" end
+        event("CURSOR_CHANGED")
+        expirePickup()
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "a delayed spellbook cursor binds to its original spell")
+        C_Timer = oldTimer
         GetCursorInfo = function() return "companion", 137, "CRITTER" end
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
         equal(#ns.db.bars[11].entries, 5, "pet companions aren't added as mounts")
