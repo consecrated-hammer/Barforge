@@ -20,6 +20,62 @@ end
 
 function EditMode:IsActive() return self.active == true end
 
+local function screenBounds(frame)
+    if not (frame and frame:IsShown()) then return end
+    local left, bottom = frame:GetLeft(), frame:GetBottom()
+    if not (left and bottom) then return end
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local cx, cy = UIParent:GetCenter()
+    return { left = left * scale - cx, right = (left + frame:GetWidth()) * scale - cx,
+        bottom = bottom * scale - cy, top = (bottom + frame:GetHeight()) * scale - cy }
+end
+
+function EditMode:NewBarPosition(bar)
+    local window = screenBounds(ns.HammerCore.Settings.window)
+    if not window then return end
+    local obstacles = { window }
+    local preview = screenBounds(ns.Preview and ns.Preview.window)
+    if preview then obstacles[#obstacles + 1] = preview end
+    for index, frame in pairs(ns.frames) do
+        local bounds = screenBounds(self.overlays[index]) or screenBounds(frame)
+        if bounds then obstacles[#obstacles + 1] = bounds end
+    end
+
+    local gap, size = 12, bar.size
+    local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+    local xMin, xMax = -halfW + gap, halfW - gap - size
+    local yMin, yMax = -halfH + gap + size, halfH - gap
+    if xMin > xMax or yMin > yMax then return end
+    local wantedX = math.min(xMax, window.right + gap)
+    local wantedY = math.min(yMax, math.max(yMin, (window.top + window.bottom + size) / 2))
+    local columns, rows = { wantedX, xMin, xMax }, { wantedY, yMin, yMax }
+    for _, bounds in ipairs(obstacles) do
+        columns[#columns + 1] = bounds.right + gap
+        columns[#columns + 1] = bounds.left - size - gap
+        rows[#rows + 1] = bounds.top + size + gap
+        rows[#rows + 1] = bounds.bottom - gap
+    end
+
+    local x, y, best = wantedX, wantedY, math.huge
+    for _, column in ipairs(columns) do
+        for _, row in ipairs(rows) do
+            local distance = (column - wantedX)^2 + (row - wantedY)^2
+            if distance < best and column >= xMin and column <= xMax and row >= yMin and row <= yMax then
+                local free = true
+                for _, bounds in ipairs(obstacles) do
+                    if column < bounds.right + gap and column + size > bounds.left - gap
+                        and row > bounds.bottom - gap and row - size < bounds.top + gap then
+                        free = false
+                        break
+                    end
+                end
+                if free then x, y, best = column, row, distance end
+            end
+        end
+    end
+    return x, y
+end
+
 -- Saved positions are the first icon's spot, so undo barLayout's offset.
 local function droppedPosition(overlay)
     local cx, cy = UIParent:GetCenter()
@@ -125,10 +181,8 @@ local function slot(overlay, index)
     if button then return button end
     button = CreateFrame("Button", nil, overlay)
     button:SetFrameLevel(overlay:GetFrameLevel() + 1)
-    button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    button.icon:SetPoint("TOPLEFT", 1, -1)
-    button.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.art = Look.GhostButton(button)
+    button.art:SetAllPoints()
     bindControls(button, overlay)
     overlay.buttons[index] = button
     return button
@@ -157,13 +211,14 @@ local function place(overlay, index, config)
         button:SetPoint("TOPLEFT", overlay, "TOPLEFT", G.offset(layout, i))
         if live then
             button.entry = frame.buttons[i].entry
-            button.icon:Hide()
+            button.art:Hide()
         else
             local group = groups[i]
             button.entry = group and group.entries[1]
-            button.icon:SetTexture(group and group.icons[1] or G.EMPTY_ICON)
-            button.icon:SetAlpha(sample and 0.35 or 0.6)
-            button.icon:Show()
+            Look.StyleButton(button.art, config.buttonOutline)
+            button.art.icon:SetTexture(group and group.icons[1] or G.EMPTY_ICON)
+            button.art:SetAlpha(sample and 0.35 or 0.6)
+            button.art:Show()
         end
         button:Show()
     end

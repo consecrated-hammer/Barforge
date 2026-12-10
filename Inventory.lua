@@ -451,10 +451,33 @@ local function collectProfessions(list)
     end
 end
 
+local function outfitEntry(info)
+    info = ns.Plain(info)
+    if type(info) ~= "table" or ns.Plain(info.isDisabled) == true then return end
+    local id, index = ns.Plain(info.outfitID), ns.Plain(info.playerFacingOutfitIndex)
+    if type(id) ~= "number" or id <= 0 or type(index) ~= "number" or index <= 0 then return end
+    return { kind = "outfit", id = id, outfitIndex = index, name = ns.Plain(info.name), icon = ns.Plain(info.icon) }
+end
+
+function ns.OutfitEntries()
+    local api, entries = C_TransmogOutfitInfo, {}
+    if api and api.ChangeToOutfit and api.GetOutfitsInfo then
+        for _, info in ipairs(api.GetOutfitsInfo() or {}) do
+            local entry = outfitEntry(info)
+            if entry then entries[#entries + 1] = entry end
+        end
+    end
+    return entries
+end
+
 function ns.CustomEntry(entry)
     local id, kind = entry.id, entry.kind
     local icon
-    if kind == "spell" then
+    if kind == "outfit" then
+        local api = C_TransmogOutfitInfo
+        if api and api.ChangeToOutfit and api.GetOutfitInfo then return outfitEntry(api.GetOutfitInfo(id)) end
+        return
+    elseif kind == "spell" then
         local getter = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
         icon = getter and getter(id)
     elseif kind == "toy" then

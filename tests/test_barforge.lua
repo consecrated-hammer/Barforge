@@ -197,7 +197,13 @@ local function run(forever, saved)
     equal(ns.editPicker.switch:IsShown(), false, "with no bars the picker only offers Add bar")
     equal(wow.Visible(ns.addBarButton), true, "Add bar sits above the bar picker")
     equal(ns.deleteBarButton:IsShown(), false, "there is nothing to delete without a bar")
+    settings.window.GetLeft = function() return 160 end
+    settings.window.GetBottom = function() return 100 end
+    UIParent.GetCenter = function() return 640, 400 end
     wow.Click(ns.addBarButton)
+    assert(ns.db.bars[1].x >= 160 + settings.window:GetWidth() - 640 + 12,
+        "new bar is placed in the free space beside settings")
+    settings.window.GetLeft, settings.window.GetBottom, UIParent.GetCenter = nil, nil, nil
     equal(ns.selectedBar, 1, "Add bar opens the new bar")
     equal(settings.selected, "Bars", "new bar opens on the same page")
     equal(ns.editPicker.switch:IsShown(), true, "a picked bar shows its on/off switch")
@@ -395,6 +401,34 @@ local function run(forever, saved)
     equal(potions.buttons[1].count:GetText(), 6, "stacks merge")
     equal(ns.frames[2].buttons[1].count:GetText(), 1, "a single item shows its count")
     local alternativeCount = potions.flyouts.potions.buttons[1]
+    do
+        local textureAPI = C_Texture
+        local previousBar, previewShown = ns.selectedBar, ns.Preview:IsShown()
+        ns.SelectBar(1)
+        ns.Preview:Show()
+        C_Texture = { GetAtlasInfo = function(atlas)
+            if atlas == "UI-HUD-ActionBar-IconFrame" then return {} end
+        end }
+        equal(potions.buttons[1].outlineStyle, "BARFORGE", "existing bars keep their outline")
+        ns.db.bars[1].buttonOutline = "BLIZZARD"
+        ns.Refresh()
+        equal(potions.buttons[1].actionFrame:IsShown(), true, "Blizzard outline draws on live buttons")
+        equal(alternativeCount.actionFrame:IsShown(), true, "Blizzard outline draws on flyout choices")
+        equal(ns.Preview.groups[1].main.actionFrame:IsShown(), true, "Blizzard outline draws in the live preview")
+        potions:Hide()
+        ns.EditMode:Refresh()
+        equal(ns.EditMode.overlays[1].buttons[1].art.actionFrame:IsShown(), true, "hidden bars use the same outline in Edit Mode")
+        potions:Show()
+        ns.db.bars[1].buttonOutline = "NONE"
+        ns.Refresh()
+        equal(potions.buttons[1].actionFrame:IsShown(), false, "None removes the Blizzard outline")
+        equal(potions.buttons[1].backdrop.edgeFile, nil, "None leaves no flat edge")
+        ns.db.bars[1].buttonOutline = "BARFORGE"
+        ns.Refresh()
+        C_Texture = textureAPI
+        if not previewShown then ns.Preview:Hide() end
+        ns.SelectBar(previousBar)
+    end
     equal(alternativeCount.count:GetText(), 3, "the flyout shows its own stack count")
     bag[2][2] = 1
     event("BAG_UPDATE_COOLDOWN")
@@ -630,6 +664,42 @@ local function run(forever, saved)
     equal(ns.ParseEntry("item:99"), forever and "item" or "toy", "a learned toy is used from the Toy Box")
     equal(ns.BarSummary(11), "2 manual entries", "custom summary counts entries")
     assert(ns.BarSummary(1):find("Other potions, Healthstones", 1, true), "preset summary lists its categories")
+    do
+        local oldJournal, oldOutfits = C_MountJournal, C_TransmogOutfitInfo
+        local outfit = { outfitID = 501, playerFacingOutfitIndex = 3, name = "Seafarer", icon = 132344 }
+        C_MountJournal = { GetMountInfoByID = function(id)
+            if id == 28 then return "Warband mount", 456, 132344 end
+        end }
+        C_TransmogOutfitInfo = {
+            GetOutfitsInfo = function() return { outfit } end,
+            GetOutfitInfo = function(id) if id == outfit.outfitID then return outfit end end,
+            ChangeToOutfit = function() error("only the native secure action should switch outfits") end,
+        }
+        equal(ns.OutfitEntries()[1].name, "Seafarer", "saved outfits can populate the owned picker")
+        GetCursorInfo = function() return "mount", 28, 5 end
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        equal(custom.buttons[3]:GetAttribute("spell1"), 456, "mount drag resolves the journal ID to a summon spell")
+        GetCursorInfo = function() return "outfit", 501 end
+        ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
+        local action = custom.buttons[4]
+        equal(action:GetAttribute("type1"), "outfit", "outfit drag creates a secure outfit action")
+        equal(action:GetAttribute("action1"), "change", "outfit clicks select the outfit")
+        equal(action:GetAttribute("outfit-index1"), 3, "outfit action points at its current slot")
+        equal(ns.db.bars[11].entries[4].id, 501, "the stable outfit ID is persisted")
+        outfit.playerFacingOutfitIndex = 5
+        event("TRANSMOG_OUTFITS_CHANGED")
+        equal(action:GetAttribute("outfit-index1"), 5, "outfit action follows slot changes")
+        equal(ns.AddEntry(11, "outfit", 999), false, "a missing outfit can't be added")
+        outfit.isDisabled = true
+        event("TRANSMOG_OUTFITS_CHANGED")
+        equal(action:IsShown(), false, "a disabled outfit has no live button")
+        equal(action:GetAttribute("outfit-index1"), nil, "disabled outfit clears the secure slot")
+        table.remove(ns.db.bars[11].entries)
+        table.remove(ns.db.bars[11].entries)
+        GetCursorInfo = function() end
+        C_MountJournal, C_TransmogOutfitInfo = oldJournal, oldOutfits
+        ns.Refresh()
+    end
 
     combat = true
     ns.AddEntry(11, "item", 10)
@@ -707,7 +777,7 @@ local function run(forever, saved)
     food.probe.scripts.OnUpdate(food.probe, 0.1)
     equal(food:GetAlpha(), 0, "refresh and mouseover fade cannot reveal the old bar")
     equal(#view.icons, 2, "preview has a slot per button")
-    equal(view.icons[1].texture, food.buttons[1].icon.texture, "preview shows the bar's icons")
+    equal(view.icons[1].icon.texture, food.buttons[1].icon.texture, "preview shows the bar's icons")
     foodGrip.GetLeft = function() return 1270 end
     foodGrip.scripts.OnUpdate(foodGrip, 0.02)
     local _, _, _, previewX, previewY = view:GetPoint()
@@ -734,7 +804,7 @@ local function run(forever, saved)
     equal(view:GetWidth(), 36, "a vertical preview is one button wide")
     equal(view:GetHeight(), food.used * 40 - 4, "a vertical preview is as tall as the bar")
     equal(view.icons[2]:GetPoint(), "TOPLEFT", "vertical preview stacks icons")
-    equal(select(5, view.icons[2]:GetPoint()), -41, "the second icon sits one button down")
+    equal(select(5, view.icons[2]:GetPoint()), -40, "the second icon sits one button down")
     foodGrip.scripts.OnDragStop(foodGrip)
     local _, _, _, bx, by = food:GetPoint()
     equal(bx, vx, "vertical bar lands on its preview")
@@ -764,8 +834,8 @@ local function run(forever, saved)
         foodGrip.GetBottom = function() return 400 + handleY + 20 end
         foodGrip.scripts.OnDragStart(foodGrip)
         local _, _, _, dragX, dragY = view:GetPoint()
-        equal(select(4, view.icons[2]:GetPoint()), secondX + 1, direction .. " preview uses the same x offset")
-        equal(select(5, view.icons[2]:GetPoint()), secondY - 1, direction .. " preview uses the same y offset")
+        equal(select(4, view.icons[2]:GetPoint()), secondX, direction .. " preview uses the same x offset")
+        equal(select(5, view.icons[2]:GetPoint()), secondY, direction .. " preview uses the same y offset")
         foodGrip.scripts.OnDragStop(foodGrip)
         equal(select(4, food:GetPoint()), dragX, direction .. " lands at preview x")
         equal(select(5, food:GetPoint()), dragY, direction .. " lands at preview y")
@@ -804,7 +874,7 @@ local function run(forever, saved)
     ns.Refresh()
     local empty = ns.frames[13].grip
     empty.scripts.OnDragStart(empty)
-    equal(view.icons[1].texture, 134400, "an empty bar previews one blank slot")
+    equal(view.icons[1].icon.texture, 134400, "an empty bar previews one blank slot")
     equal(view.icons[2]:IsShown(), false, "an empty bar has no extra slots")
     empty.scripts.OnDragStop(empty)
     ns.DeleteBar(13)

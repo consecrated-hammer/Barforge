@@ -17,6 +17,7 @@ local function barDefaults()
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
         splitCategories = true, handle = "START",
         showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
+        buttonOutline = "BARFORGE",
     }
 end
 
@@ -205,9 +206,10 @@ function ns.BarLabel(index)
     return bar.label or ("Bar " .. index)
 end
 
-function ns.NewBar()
+function ns.NewBar(besideSettings)
     for index, bar in ipairs(ns.db.bars) do
         if not bar.created then
+            if besideSettings then bar.x, bar.y = ns.EditMode:NewBarPosition(bar) end
             bar.created = true
             ns.Refresh()
             return index
@@ -326,7 +328,7 @@ for _, event in ipairs({
     "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "TOYS_UPDATED", "NEW_MOUNT_ADDED",
     "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
-    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED",
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
 }) do
     if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
         frame:RegisterEvent(event)

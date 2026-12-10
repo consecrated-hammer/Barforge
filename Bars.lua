@@ -128,6 +128,8 @@ function ns.SetEntryTooltip(owner, entry, anchor)
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
     if entry.kind == "spell" then
         GameTooltip:SetSpellByID(entry.id)
+    elseif entry.kind == "outfit" then
+        GameTooltip:SetText(entry.name or "Transmog outfit")
     elseif entry.kind == "toy" and GameTooltip.SetToyByItemID then
         GameTooltip:SetToyByItemID(entry.id)
     else
@@ -155,12 +157,8 @@ local function createButton(parent, index, owner)
     button:SetFrameStrata("HIGH")
     button:SetAttribute("useOnKeyDown", false)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    Theme.Surface(button, "field", "edge")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetPoint("TOPLEFT", 1, -1)
-    button.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    button.icon = Look.ButtonIcon(button)
     button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
     button.cooldown:SetAllPoints(button.icon)
     button.cooldown:EnableMouse(false)
@@ -211,12 +209,16 @@ local function setEntry(button, entry, size, category)
     button.entry, button.category = entry, category
     button.fishingPole = ns.FishingEquipTarget(entry, button.barIndex)
     button:SetSize(size, size)
+    Look.StyleButton(button, ns.db.bars[button.barIndex].buttonOutline)
     local action = button.fishingPole or entry
     local kind = action and (action.kind or "item")
     button:SetAttribute("type1", kind)
     button:SetAttribute("item1", kind == "item" and ("item:" .. action.id) or nil)
     button:SetAttribute("toy1", kind == "toy" and entry.id or nil)
     button:SetAttribute("spell1", kind == "spell" and entry.id or nil)
+    -- Save the stable outfit ID; the secure action expects its current slot number.
+    button:SetAttribute("outfit-index1", kind == "outfit" and entry.outfitIndex or nil)
+    button:SetAttribute("action1", kind == "outfit" and "change" or nil)
     button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
     button.icon:SetTexture(entry and (entry.icon or EMPTY_ICON))
@@ -313,6 +315,25 @@ local function ensurePreview()
     return preview
 end
 
+local function drawGhost(view, index, config, layout, icon, alpha)
+    local button = view.icons[index]
+    if not icon then
+        if button then button:Hide() end
+        return
+    end
+    if not button then
+        button = Look.GhostButton(view)
+        view.icons[index] = button
+    end
+    button:SetSize(config.size, config.size)
+    button:ClearAllPoints()
+    button:SetPoint("TOPLEFT", view, "TOPLEFT", buttonOffset(layout, index))
+    Look.StyleButton(button, config.buttonOutline)
+    button.icon:SetTexture(icon)
+    button:SetAlpha(alpha)
+    button:Show()
+end
+
 function ns.UpdateDragPreview(index)
     local frame, config = ns.frames[index], ns.db.bars[index]
     if not (frame and config) then return end
@@ -327,26 +348,9 @@ function ns.UpdateDragPreview(index)
     view:SetBackdropColor(Look.Unpack("ghost"))
     view:SetBackdropBorderColor(Look.Unpack("barforge"))
     for i = 1, math.max(1, count, #view.icons) do
-        local texture = view.icons[i]
-        if not texture and i <= math.max(1, count) then
-            texture = view:CreateTexture(nil, "ARTWORK")
-            texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            view.icons[i] = texture
-        end
-        if texture then
-            if i <= math.max(1, count) then
-                local button = count > 0 and frame.buttons[i]
-                texture:SetTexture(button and button.icon:GetTexture() or EMPTY_ICON)
-                texture:SetAlpha(count > 0 and 0.85 or 0.35)
-                texture:SetSize(config.size - 2, config.size - 2)
-                texture:ClearAllPoints()
-                local offsetX, offsetY = buttonOffset(layout, i)
-                texture:SetPoint("TOPLEFT", view, "TOPLEFT", offsetX + 1, offsetY - 1)
-                texture:Show()
-            else
-                texture:Hide()
-            end
-        end
+        local button = i <= count and frame.buttons[i]
+        local icon = i <= math.max(1, count) and (button and button.icon:GetTexture() or EMPTY_ICON)
+        drawGhost(view, i, config, layout, icon, count > 0 and 0.85 or 0.35)
     end
     view.index, view.x, view.y = index, layout.x, layout.y
     view:Show()
@@ -426,23 +430,7 @@ function ns.RefreshPreview()
     view:SetBackdropBorderColor(Look.Unpack("barforge"))
     view.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
     for i = 1, math.max(#icons, #view.icons) do
-        local texture = view.icons[i]
-        if not texture then
-            texture = view:CreateTexture(nil, "ARTWORK")
-            texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            view.icons[i] = texture
-        end
-        if icons[i] and not live then
-            texture:SetTexture(icons[i])
-            texture:SetAlpha(sample and 0.35 or 0.9)
-            texture:SetSize(config.size - 2, config.size - 2)
-            texture:ClearAllPoints()
-            local offsetX, offsetY = buttonOffset(layout, i)
-            texture:SetPoint("TOPLEFT", view, "TOPLEFT", offsetX + 1, offsetY - 1)
-            texture:Show()
-        else
-            texture:Hide()
-        end
+        drawGhost(view, i, config, layout, not live and icons[i], sample and 0.35 or 0.9)
     end
     view.index, view.live = index, live
     view:Show()
@@ -693,7 +681,7 @@ function ns.PreviewGroups(index)
         else
             local live = ns.CustomEntry(button.entry)
             icons[1] = live and live.icon or EMPTY_ICON
-            entries[1] = live and { kind = button.entry.kind, id = button.entry.id }
+            entries[1] = live
         end
         groups[#groups + 1] = { icons = icons, entries = entries, category = button.category ~= nil,
             empty = button.category ~= nil and #entries == 0 }

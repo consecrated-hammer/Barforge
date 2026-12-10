@@ -28,8 +28,8 @@ local function choiceLabel(key, mode)
     return bestLabels[key] or "Highest level"
 end
 local CHOICE_HINT = "What this category's button offers first, plus any settings only this category has. Buttons used in combat update after combat ends."
-local kinds = { item = true, spell = true, toy = true }
-local kindLabels = { item = "Item", spell = "Spell", toy = "Toy" }
+local kinds = { item = true, spell = true, toy = true, outfit = true }
+local kindLabels = { item = "Item", spell = "Spell", toy = "Toy", outfit = "Transmog outfit" }
 
 ns.selectedBar = ns.selectedBar or 1
 
@@ -127,7 +127,10 @@ end
 local function entryName(entry)
     local id, kind = entry.id, entry.kind
     local name
-    if kind == "spell" then
+    if kind == "outfit" then
+        local outfit = ns.CustomEntry(entry)
+        name = outfit and outfit.name
+    elseif kind == "spell" then
         local getter = C_Spell and C_Spell.GetSpellName or GetSpellInfo
         if getter then name = getter(id) end
     elseif kind == "toy" then
@@ -186,6 +189,10 @@ end
 function ns.AddEntry(index, kind, id)
     local bar = ns.db.bars[index]
     if not bar.created then return false end
+    if kind == "outfit" and not ns.CustomEntry({ kind = kind, id = id }) then
+        HC.Print("That transmog outfit isn't available.")
+        return false
+    end
     for _, entry in ipairs(bar.entries) do
         if entry.kind == kind and entry.id == id then
             HC.Print("That entry is already on this bar.")
@@ -205,7 +212,13 @@ end
 local function cursorEntry()
     if not GetCursorInfo then return end
     local kind, id, _, spellID = GetCursorInfo()
-    if kind == "spell" then id = spellID end
+    kind, id = ns.Plain(kind), ns.Plain(id)
+    if kind == "spell" then
+        id = ns.Plain(spellID)
+    elseif kind == "mount" and validId(id) and C_MountJournal and C_MountJournal.GetMountInfoByID then
+        local _, summonSpell = C_MountJournal.GetMountInfoByID(id)
+        kind, id = "spell", ns.Plain(summonSpell)
+    end
     if kinds[kind] and validId(id) then return normalise(kind, id) end
 end
 
@@ -229,6 +242,9 @@ local function ownedChoices()
                     label = entryName({ kind = kind, id = entry.id }) .. "  (" .. category.label .. ")" }
             end
         end
+    end
+    for _, outfit in ipairs(ns.OutfitEntries()) do
+        list[#list + 1] = { value = ns.EntryKey(outfit), label = (outfit.name or ("Outfit " .. outfit.id)) .. "  (Transmog outfit)" }
     end
     return list
 end
@@ -501,7 +517,7 @@ local function buildPicker(frame)
     empty:SetText("No bars yet")
 
     ns.NewBarAndOpen = function()
-        local index = ns.NewBar()
+        local index = ns.NewBar(true)
         if index then ns.OpenBar(index, TAB_CONTENTS); refreshPage()
         else HC.Print("every bar slot is in use - delete one to add another") end
     end
@@ -591,11 +607,11 @@ local function dropZone(frame, y)
     glyph:SetTexture(Look.barIcon)
     local title = singleLine(UI.FontString(zone, "GameFontHighlight"))
     title:SetPoint("TOPLEFT", glyph, "TOPRIGHT", 12, 0)
-    title:SetText("Drop an item, spell, or toy here")
+    title:SetText("Drop an item, spell, toy, mount, or outfit here")
     title:SetTextColor(Look.Unpack("barforge"))
     local hint = singleLine(UI.FontString(zone, "GameFontHighlightSmall", "muted"))
     hint:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 12, 1)
-    hint:SetText("Drag from your bags, spellbook, or Toy Box, or pick from the list below.")
+    hint:SetText("Drag from your bags, spellbook, collections or transmog window.")
     zone:SetScript("OnReceiveDrag", function()
         if acceptCursor() then refreshPage() end
     end)
@@ -606,7 +622,7 @@ local function dropZone(frame, y)
         self:SetBackdropBorderColor(Look.Unpack(cursorEntry() and "barforgeHover" or "barforge"))
     end)
     zone:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(Look.Unpack("handleEdge")) end)
-    UI.RegisterRow(frame, zone, "Drop an item, spell, or toy")
+    UI.RegisterRow(frame, zone, "Drop an item, spell, toy, mount, or outfit")
     ns.dropZone = zone
     return y - 72
 end
@@ -738,9 +754,9 @@ local function buildContents(panel)
             function() return hasSelectedBar() and ns.BarButtons(ns.selectedBar)[slot] ~= nil end)
     end
     add(function(frame, y)
-        _, y = UI.Header(frame, "Add an item, spell, or toy", y, Look.barIcon)
+        _, y = UI.Header(frame, "Add a button", y, Look.barIcon)
         y = dropZone(frame, y)
-        _, y = UI.SearchPicker(frame, "Pick something you own", "Bag items, mounts, and toys Barforge can see.", y, {
+        _, y = UI.SearchPicker(frame, "Pick something you own", "Search bag items, mounts, toys and saved transmog outfits.", y, {
             items = ownedChoices, width = 300,
             get = function() return "" end,
             set = function(value)
@@ -854,6 +870,10 @@ end
 local function buildButtons(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
+        _, y = UI.Header(frame, "Appearance", y, Look.barIcon)
+        local outlineGet, outlineSet = barSetting("buttonOutline")
+        _, y = UI.Dropdown(frame, "Button outline", "Choose a border for this bar's buttons and flyouts.", y,
+            { "BARFORGE", "BLIZZARD", "NONE" }, { "Barforge", "Blizzard-style", "None" }, outlineGet, outlineSet)
         _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
         local get, set = barSetting("tooltips")
         _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons, including in Edit Mode.", y, get, set)
