@@ -27,7 +27,7 @@ end
 
 local function defaults()
     local db = { enabled = true, bars = {}, primaryModes = {}, primaryHistory = {}, toyMode = "AUTO",
-        fishingAutoEquip = true, editWithSettings = true, addBarWizard = true, combinedPotionTypes = {} }
+        fishingAutoEquip = true, editWithSettings = true, addBarWizard = true, wizardSparkle = true, combinedPotionTypes = {} }
     for i = 1, ns.maxBars do db.bars[i] = barDefaults() end
     return db
 end

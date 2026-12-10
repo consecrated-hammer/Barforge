@@ -85,6 +85,53 @@ function ns.ApplyWizardPreset(key)
     refreshPage()
 end
 
+-- The controls each step wants used get a pulsing accent ring with a
+-- turning star at one corner. A control calms down once it's been used;
+-- Next keeps sparkling. Visibility can switch the effect off.
+local wizardGlows = {}
+ns.wizardGlows = wizardGlows
+local function wizardSparkle(target, tab, action)
+    local glow = CreateFrame("Frame", nil, target, "BackdropTemplate")
+    glow:SetPoint("TOPLEFT", -4, 4)
+    glow:SetPoint("BOTTOMRIGHT", 4, -4)
+    glow:SetFrameLevel(target:GetFrameLevel() + 8)
+    glow:EnableMouse(false)
+    if glow.SetBackdrop then
+        glow:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+        glow:SetBackdropBorderColor(T.Unpack("accent"))
+    end
+    local wash = glow:CreateTexture(nil, "BACKGROUND")
+    wash:SetPoint("TOPLEFT", 2, -2)
+    wash:SetPoint("BOTTOMRIGHT", -2, 2)
+    wash:SetColorTexture(T.Unpack("accent"))
+    wash:SetAlpha(0.12)
+    local star = glow:CreateTexture(nil, "OVERLAY")
+    star:SetTexture("Interface\\Cooldown\\star4")
+    if star.SetBlendMode then star:SetBlendMode("ADD") end
+    star:SetVertexColor(T.Unpack("accent"))
+    star:SetSize(30, 30)
+    star:SetPoint("CENTER", glow, "TOPRIGHT", -3, -3)
+    local clock = 0
+    glow:SetScript("OnUpdate", function(self, elapsed)
+        clock = clock + (elapsed or 0)
+        self:SetAlpha(0.6 + 0.4 * math.sin(clock * 4))
+        if star.SetRotation then star:SetRotation(clock * 1.5) end
+        star:SetSize(26 + 8 * math.abs(math.sin(clock * 2)), 26 + 8 * math.abs(math.sin(clock * 2)))
+    end)
+    glow:Hide()
+    if action then
+        target:HookScript(action, function()
+            if ns.wizard then
+                ns.wizard.used = ns.wizard.used or {}
+                ns.wizard.used[glow] = true
+            end
+            glow:Hide()
+        end)
+    end
+    wizardGlows[#wizardGlows + 1] = { glow = glow, tab = tab, calms = action ~= nil }
+    return glow
+end
+
 local function wizardActive()
     return ns.wizard ~= nil and ns.wizard.bar == ns.selectedBar and selected().created
 end
@@ -1014,6 +1061,11 @@ local function buildPicker(frame)
         blurb:SetText(("Step %d of %d.  %s"):format(step, #WIZARD_STEPS, WIZARD_BLURBS[step]))
         nextStep:SetText(step == #WIZARD_STEPS and "Finish" or "Next")
         UI.SetEnabled(back, step > 1)
+        local sparkle, used = on and ns.db.wizardSparkle ~= false, ns.wizard and ns.wizard.used or {}
+        for _, item in ipairs(wizardGlows) do
+            item.glow:SetShown(sparkle and (item.tab == nil or item.tab == WIZARD_STEPS[step])
+                and not (item.calms and used[item.glow]))
+        end
         for index, marker in ipairs(markers) do
             local done, current = index < step, index == step
             marker.dot:SetVertexColor(T.Unpack((done or current) and "accent" or "edge"))
@@ -1025,6 +1077,7 @@ local function buildPicker(frame)
             if marker.line then marker.line:SetColorTexture(T.Unpack(done and "accent" or "edge")) end
         end
     end)
+    wizardSparkle(nextStep)
     ns.wizardButtons = { next = nextStep, back = back, cancel = cancel, banner = banner, title = title,
         blurb = blurb, markers = markers }
     forwardWheel(frame, scrollBody)
@@ -1267,10 +1320,11 @@ local function buildContents(panel)
         return y
     end, function() return not hasSelectedBar() end)
     add(function(frame, y)
-        local row
-        row, y = UI.Dropdown(frame, "Start from", "Fill this bar with a ready-made set of categories. Change anything afterwards.", y,
+        local row, startButton
+        row, y, startButton = UI.Dropdown(frame, "Start from", "Fill this bar with a ready-made set of categories. Change anything afterwards.", y,
             presetKeys, presetLabels, function() return ns.wizard and ns.wizard.preset or "blank" end, ns.ApplyWizardPreset)
         ns.wizardStartFrom = row
+        wizardSparkle(startButton, TAB_CONTENTS, "OnClick")
         return y
     end, wizardActive)
     add(function(frame, y)
@@ -1291,6 +1345,7 @@ local function buildContents(panel)
             ns.OpenCategoryMenu(ns.selectedBar, self)
         end, "Tick the categories this bar shows. Each becomes one button, with the rest of its items on a flyout.", "primary")
         ns.categoryPicker = categories
+        wizardSparkle(categories, TAB_CONTENTS, "OnClick")
         local subgroup = UI.Button(frame, 160, 26)
         subgroup:SetPoint("LEFT", categories, "RIGHT", 8, 0)
         subgroup:SetText("New subgroup")
@@ -1363,10 +1418,14 @@ local function buildLayout(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Buttons", y, Look.barIcon)
         local get, set = barSetting("direction")
-        _, y = UI.Dropdown(frame, "Grow from", "The first icon and handle stay at this end as the bar fills.", y, directions, directionLabels, get, set)
+        local _, growButton
+        _, y, growButton = UI.Dropdown(frame, "Grow from", "The first icon and handle stay at this end as the bar fills.", y, directions, directionLabels, get, set)
+        wizardSparkle(growButton, TAB_LAYOUT, "OnClick")
         get, set = barSetting("size")
-        _, y = UI.Slider(frame, "Icon size", "Change this bar's button size.", y, 24, 56, 2, get, set,
+        local sizeRow
+        sizeRow, y = UI.Slider(frame, "Icon size", "Change this bar's button size.", y, 24, 56, 2, get, set,
             function(value) return value .. " px" end)
+        if sizeRow.hcSlider then wizardSparkle(sizeRow.hcSlider, TAB_LAYOUT, "OnMouseDown") end
         return y
     end, hasSelectedBar)
     add(function(frame, y)
@@ -1429,8 +1488,10 @@ local function buildButtons(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Appearance", y, Look.barIcon)
         local outlineGet, outlineSet = barSetting("buttonOutline")
-        _, y = UI.Dropdown(frame, "Button outline", "Choose a border for this bar's buttons and flyouts.", y,
+        local _, outlineButton
+        _, y, outlineButton = UI.Dropdown(frame, "Button outline", "Choose a border for this bar's buttons and flyouts.", y,
             { "BARFORGE", "BLIZZARD", "NONE" }, { "Barforge", "Blizzard-style", "None" }, outlineGet, outlineSet)
+        wizardSparkle(outlineButton, TAB_BUTTONS, "OnClick")
         _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
         local get, set = barSetting("tooltips")
         _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons, including in Edit Mode.", y, get, set)
@@ -1442,8 +1503,10 @@ local function buildButtons(panel)
         _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout. Long flyouts wrap to fit on screen.", y,
             1, ns.maxFlyoutChoices, 1, function() return ns.FlyoutLimit(countGet()) end, countSet)
         get, set = barSetting("flyout")
-        _, y = UI.Dropdown(frame, "Flyout direction", "Preferred direction. The flyout can change sides if it needs more room.", y,
+        local _, flyoutButton
+        _, y, flyoutButton = UI.Dropdown(frame, "Flyout direction", "Preferred direction. The flyout can change sides if it needs more room.", y,
             flyouts, flyoutLabels, get, set)
+        wizardSparkle(flyoutButton, TAB_BUTTONS, "OnClick")
         return y
     end, hasSelectedBar)
     return layout()
@@ -1486,9 +1549,11 @@ local function buildVisibility(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Rules", y, "Interface\\Icons\\Ability_EyeOfTheOwl")
         local get, set = barSetting("match")
-        _, y = UI.Dropdown(frame, "Show when",
+        local _, whenButton
+        _, y, whenButton = UI.Dropdown(frame, "Show when",
             "All: every rule you set must match. Any: one matching rule is enough. Rules on Any time, Any target, Any group, or Either are ignored.", y,
             { "ALL", "ANY" }, { "All rules match", "Any rule matches" }, get, set)
+        wizardSparkle(whenButton, TAB_VISIBILITY, "OnClick")
         for _, option in ipairs(ns.visibilityOptions) do
             get, set = barSetting(option.key)
             _, y = UI.Dropdown(frame, option.label, "Choose when this bar is shown.", y, option.values, option.labels, get, set)
@@ -1548,6 +1613,8 @@ HC.spec.visibility = function(panel, y)
         function() return ns.db.editWithSettings ~= false end, function(value) ns.db.editWithSettings = value; ns.RefreshPreview() end)
     _, y = UI.Check(panel, "Add bar opens the wizard", "Set up each new bar step by step: contents, layout, buttons, then visibility.", y,
         function() return ns.db.addBarWizard ~= false end, function(value) ns.db.addBarWizard = value end)
+    _, y = UI.Check(panel, "Sparkle in the wizard", "Make the controls each wizard step wants, and its Next button, glow and sparkle.", y,
+        function() return ns.db.wizardSparkle ~= false end, function(value) ns.db.wizardSparkle = value end)
     return y
 end
 

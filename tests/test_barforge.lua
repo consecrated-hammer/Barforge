@@ -258,6 +258,23 @@ local function run(forever, saved)
         for _, tab in ipairs(settings.tabButtons) do equal(tab:IsShown(), false, "the wizard hides the header tabs") end
         equal(wizard.blurb:GetText():sub(1, 12), "Step 1 of 4.", "the wizard starts on step 1")
         equal(wizard.markers[1].tick:IsShown(), false, "the current step isn't ticked")
+        local function lit(tab)
+            local count = 0
+            for _, item in ipairs(ns.wizardGlows) do
+                if item.tab == tab and item.glow:IsShown() then count = count + 1 end
+            end
+            return count
+        end
+        local nextGlow
+        for _, item in ipairs(ns.wizardGlows) do if item.tab == nil then nextGlow = item.glow end end
+        equal(lit("Contents"), 1, "Start from sparkles; Choose categories was already used")
+        equal(lit("Layout"), 0, "later steps wait their turn")
+        equal(nextGlow:IsShown(), true, "Next sparkles")
+        ns.db.wizardSparkle = false
+        settings.pages.Bars.hcRefreshAll()
+        equal(nextGlow:IsShown(), false, "the sparkle can be switched off")
+        ns.db.wizardSparkle = nil
+        settings.pages.Bars.hcRefreshAll()
         equal(wow.Visible(ns.wizardStartFrom), true, "Contents offers Start from during the wizard")
         ns.ApplyWizardPreset("travel")
         local bar = ns.db.bars[1]
@@ -273,6 +290,16 @@ local function run(forever, saved)
         bar.label = nil
         wow.Click(wizard.next)
         equal(settings.pages.Bars.selectedTab, "Layout", "Next moves to Layout")
+        equal(lit("Layout"), 2, "Grow from and Icon size sparkle on Layout")
+        local growGlow
+        for _, item in ipairs(ns.wizardGlows) do
+            if item.tab == "Layout" and item.glow:IsShown() and item.glow.parent and item.glow.parent.scripts.OnClick then growGlow = item.glow end
+        end
+        assert(growGlow, "Grow from has a sparkle")
+        growGlow.parent.scripts.OnClick(growGlow.parent)
+        settings.pages.Bars.hcRefreshAll()
+        equal(lit("Layout"), 1, "a used control stops sparkling")
+        equal(lit("Contents"), 0, "Contents stops sparkling once you move on")
         equal(wow.Visible(ns.wizardStartFrom), false, "Start from stays on Contents")
         equal(wizard.markers[1].tick:IsShown(), true, "a finished step is ticked")
         wow.Click(wizard.markers[1])
@@ -289,6 +316,7 @@ local function run(forever, saved)
         equal(bar.created, true, "Finish keeps the bar")
         equal(wow.Visible(ns.addBarButton), true, "Add bar returns after the wizard")
         equal(wow.Visible(wizard.banner), false, "the banner goes after the wizard")
+        equal(nextGlow:IsShown(), false, "nothing sparkles after the wizard")
         equal(settings.tabButtons[1]:IsShown(), true, "the header tabs come back")
         equal(wow.Visible(ns.wizardStartFrom), false, "Start from only shows during the wizard")
         wow.Click(ns.addBarButton)
