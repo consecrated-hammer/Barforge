@@ -235,51 +235,151 @@ local function addSelected(kind, id)
     return ns.AddEntry(ns.selectedBar, kind, id)
 end
 
-local function newFlyout(index, entry)
-    local bar = ns.db.bars[index]
-    local id
-    for i = 1, MAX_FLYOUTS do
-        if not bar.manualFlyouts[i] then id = i; break end
+-- ── Subgroups ─────────────────────────────────────────────────────────────
+-- A subgroup is a named set of this bar's own buttons sharing one slot: the
+-- first member sits on the bar and the rest go on its flyout. Saved as
+-- bar.manualFlyouts (names by id) and entry.flyout (membership).
+
+local function freeSubgroup(bar)
+    for id = 1, MAX_FLYOUTS do
+        if not bar.manualFlyouts[id] then return id end
     end
-    if not id then return end
-    HC.Dialog:Prompt({ title = "New flyout", text = "Name the flyout for these buttons.", maxLetters = 24,
+end
+
+local function subgroupKey(id) return "group:" .. id end
+
+-- Saves the bar's current order with keys put at anchorKey: in its place
+-- when replace is set, otherwise straight after it. Call before changing
+-- membership, so the moved buttons aren't listed twice.
+local function placeKeys(index, anchorKey, keys, replace)
+    local order = {}
+    for _, button in ipairs(ns.BarButtons(index)) do
+        if button.key == anchorKey then
+            if not replace then order[#order + 1] = button.key end
+            for _, key in ipairs(keys) do order[#order + 1] = key end
+        else
+            order[#order + 1] = button.key
+        end
+    end
+    ns.db.bars[index].order = order
+end
+
+local function nameSubgroup(bar, title, id, onName)
+    HC.Dialog:Prompt({ title = title, text = "Name this subgroup.", maxLetters = 24, default = bar.manualFlyouts[id],
         onAccept = function(name)
             name = name:match("^%s*(.-)%s*$")
-            if name == "" then return "Enter a name for the flyout." end
-            for _, existing in pairs(bar.manualFlyouts) do
-                if existing:lower() == name:lower() then return "This bar already has a flyout with that name." end
+            if name == "" then return "Enter a name for the subgroup." end
+            for other, existing in pairs(bar.manualFlyouts) do
+                if other ~= id and existing:lower() == name:lower() then return "This bar already has a subgroup with that name." end
             end
-            bar.manualFlyouts[id], entry.flyout = name, id
+            onName(name)
             ns.Refresh()
             refreshPage()
         end })
 end
 
-local function openEntryFlyouts(index, entry, anchor)
+-- Starts a subgroup, optionally with one entry in it. An entry with its own
+-- button hands its place on the bar to the new subgroup.
+local function newSubgroup(index, entry)
     local bar = ns.db.bars[index]
-    local function assign(id)
-        entry.flyout = id
+    local id = freeSubgroup(bar)
+    if not id then return HC.Print("This bar has no room for another subgroup.") end
+    nameSubgroup(bar, "New subgroup", id, function(name)
+        if entry then
+            local current = bar.manualFlyouts[entry.flyout] and subgroupKey(entry.flyout) or ns.EntryKey(entry)
+            placeKeys(index, current, { subgroupKey(id) }, current == ns.EntryKey(entry))
+            entry.flyout = id
+        end
+        bar.manualFlyouts[id] = name
+    end)
+end
+
+local function renameSubgroup(index, id)
+    local bar = ns.db.bars[index]
+    nameSubgroup(bar, "Rename subgroup", id, function(name) bar.manualFlyouts[id] = name end)
+end
+
+-- Gives a member its own button again, just after its old subgroup.
+local function takeOut(index, entry)
+    local bar = ns.db.bars[index]
+    if bar.manualFlyouts[entry.flyout] then
+        placeKeys(index, subgroupKey(entry.flyout), { ns.EntryKey(entry) })
+    end
+    entry.flyout = nil
+    ns.Refresh()
+    refreshPage()
+end
+
+local function moveInto(index, entry, id)
+    entry.flyout = id
+    ns.Refresh()
+    refreshPage()
+end
+
+-- One menu for an entry: join a subgroup, move to another, or come out.
+local function openEntrySubgroups(index, entry, anchor)
+    local bar = ns.db.bars[index]
+    local inside = bar.manualFlyouts[entry.flyout] ~= nil
+    local items = { { text = inside and "Move to" or "Add to subgroup", title = true } }
+    if inside then
+        items[#items + 1] = { text = "Own button on the bar", func = function() takeOut(index, entry) end }
+    end
+    for id = 1, MAX_FLYOUTS do
+        local name = bar.manualFlyouts[id]
+        if name and id ~= entry.flyout then
+            items[#items + 1] = { text = name, func = function() moveInto(index, entry, id) end }
+        end
+    end
+    if freeSubgroup(bar) then
+        if #items > 1 then items[#items + 1] = { separator = true } end
+        items[#items + 1] = { text = "New subgroup...", func = function() newSubgroup(index, entry) end }
+    end
+    HC.Menu:Open(items, anchor, 220)
+end
+
+-- Ticks which of this bar's own buttons belong to one subgroup.
+function ns.OpenSubgroupItems(index, id, anchor)
+    local bar = ns.db.bars[index]
+    local menu = { { text = bar.manualFlyouts[id], title = true } }
+    for _, entry in ipairs(bar.entries) do
+        local here = entry.flyout == id
+        local elsewhere = not here and bar.manualFlyouts[entry.flyout]
+        menu[#menu + 1] = { text = entryName(entry) .. (elsewhere and ("  (" .. elsewhere .. ")") or ""),
+            checked = here, func = function()
+                if here then takeOut(index, entry) else moveInto(index, entry, id) end
+                ns.OpenSubgroupItems(index, id, anchor)
+            end }
+    end
+    if #menu == 1 then menu[2] = { text = "Add buttons to this bar first", disabled = true } end
+    menu[#menu + 1] = { separator = true }
+    menu[#menu + 1] = { text = "Done", func = function() end }
+    return HC.Menu:Open(menu, anchor, 260)
+end
+
+-- Removing a subgroup asks what happens to its buttons.
+local function openRemoveSubgroup(index, id, anchor)
+    local bar = ns.db.bars[index]
+    local function remove(keep)
+        local keys = {}
+        for _, entry in ipairs(bar.entries) do
+            if entry.flyout == id then keys[#keys + 1] = ns.EntryKey(entry) end
+        end
+        placeKeys(index, subgroupKey(id), keep and keys or {}, true)
+        for position = #bar.entries, 1, -1 do
+            local entry = bar.entries[position]
+            if entry.flyout == id then
+                if keep then entry.flyout = nil else table.remove(bar.entries, position) end
+            end
+        end
+        bar.manualFlyouts[id] = nil
         ns.Refresh()
         refreshPage()
     end
-    local items = {
-        { text = "Flyout", title = true },
-        { text = "Separate button", checked = not bar.manualFlyouts[entry.flyout], func = function() assign(nil) end },
-    }
-    local available
-    for id = 1, MAX_FLYOUTS do
-        local name = bar.manualFlyouts[id]
-        if name then
-            items[#items + 1] = { text = name, checked = entry.flyout == id, func = function() assign(id) end }
-        else
-            available = true
-        end
-    end
-    if available then
-        items[#items + 1] = { separator = true }
-        items[#items + 1] = { text = "New flyout...", func = function() newFlyout(index, entry) end }
-    end
-    HC.Menu:Open(items, anchor, 200)
+    HC.Menu:Open({
+        { text = "Remove " .. bar.manualFlyouts[id], title = true },
+        { text = "Keep its buttons on the bar", func = function() remove(true) end },
+        { text = "Remove its buttons too", func = function() remove(false) end },
+    }, anchor, 240)
 end
 
 local function isMountCursor(kind, detail)
@@ -831,38 +931,45 @@ local function moveContentsRow(button, offset)
     end
 end
 
--- Flyout members keep their own row so each can be reassigned directly.
+-- Rows come in three kinds: categories, a bar's own buttons, and subgroups.
+-- Subgroup members follow their subgroup, inset behind a guide line, and
+-- keep their own controls so each can be reordered or moved directly.
+local NAME_RIGHT = 318
 local function buttonRow(frame, y, slot, current)
     local row = plumb(UI.Row(frame, y, 48), frame)
+    local guide = row:CreateTexture(nil, "ARTWORK")
+    guide:SetPoint("TOPLEFT", UI.CELL_INSET + 6, 0)
+    guide:SetPoint("BOTTOMLEFT", UI.CELL_INSET + 6, 0)
+    guide:SetWidth(2)
+    guide:SetColorTexture(T.Unpack("muted"))
+    guide:SetAlpha(0.5)
     local glyph = icon(row, 28)
     glyph:SetPoint("LEFT", UI.CELL_INSET, 0)
     local name = singleLine(UI.FontString(row, "GameFontHighlight"))
     name:SetPoint("TOPLEFT", glyph, "TOPRIGHT", 10, 1)
+    name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
     local detail = singleLine(UI.FontString(row, "GameFontHighlightSmall", "muted"))
     detail:SetPoint("BOTTOMLEFT", glyph, "BOTTOMRIGHT", 10, -1)
+    detail:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
     local remove = UI.Button(row, 74, 24, "danger")
     remove:SetPoint("RIGHT", -UI.CELL_INSET, 0)
     remove:SetText("Remove")
-    UI.AttachHint(remove, "Remove", "Take this button off the bar.")
-    remove:SetScript("OnClick", function()
+    UI.AttachHint(remove, "Remove", function()
+        local button = current()
+        if button and button.manualFlyout then return "Take this subgroup off the bar. Choose whether its buttons stay." end
+        if button and button.siblings then return "Take this button out of the subgroup and off the bar." end
+        return "Take this button off the bar."
+    end)
+    remove:SetScript("OnClick", function(self)
         local button = current()
         if not button then return end
+        if button.manualFlyout then return openRemoveSubgroup(ns.selectedBar, button.manualFlyout, self) end
         if button.category then
             ns.SetBarCategory(ns.selectedBar, button.category.key, false)
-        elseif button.manualFlyout then
-            local bar, id = selected(), button.manualFlyout
-            bar.manualFlyouts[id] = nil
-            for _, entry in ipairs(bar.entries) do
-                if entry.flyout == id then entry.flyout = nil end
-            end
-            for position, key in ipairs(bar.order or {}) do
-                if key == button.key then table.remove(bar.order, position); break end
-            end
-            ns.Refresh()
         else
             local entries = selected().entries
             for position, entry in ipairs(entries) do
-                if ns.EntryKey(entry) == button.key then table.remove(entries, position); break end
+                if entry == button.entry then table.remove(entries, position); break end
             end
             ns.Refresh()
         end
@@ -878,42 +985,57 @@ local function buttonRow(frame, y, slot, current)
     local down = UI.Button(row, 28, 24)
     down:SetPoint("RIGHT", remove, "LEFT", -8, 0)
     arrow(down, false)
-    UI.AttachHint(down, "Move later", "One place later on the bar.")
+    UI.AttachHint(down, "Move later", "One place later on the bar, or in its subgroup.")
     down:SetScript("OnClick", function()
         moveContentsRow(current(), 1)
     end)
     local up = UI.Button(row, 28, 24)
     up:SetPoint("RIGHT", down, "LEFT", -4, 0)
     arrow(up, true)
-    UI.AttachHint(up, "Move earlier", "One place earlier on the bar.")
+    UI.AttachHint(up, "Move earlier", "One place earlier on the bar, or in its subgroup. A subgroup's first button sits on the bar.")
     up:SetScript("OnClick", function()
         moveContentsRow(current(), -1)
     end)
     local items = UI.Button(row, 64, 24)
     items:SetPoint("RIGHT", up, "LEFT", -10, 0)
     items:SetText("Items")
-    UI.AttachHint(items, "Items", "Choose the entries shown in this flyout.")
+    UI.AttachHint(items, "Items", function()
+        local button = current()
+        if button and button.manualFlyout then return "Tick this bar's buttons that belong in this subgroup." end
+        return "Choose the entries shown in this flyout."
+    end)
     items:SetScript("OnClick", function(self)
         local button = current()
-        if button and button.category then ns.OpenItemsMenu(ns.selectedBar, button.category.key, self) end
+        if not button then return end
+        if button.category then ns.OpenItemsMenu(ns.selectedBar, button.category.key, self)
+        elseif button.manualFlyout then ns.OpenSubgroupItems(ns.selectedBar, button.manualFlyout, self) end
     end)
-    local flyout = UI.SelectButton(row, 145, 22)
-    flyout:SetPoint("RIGHT", up, "LEFT", -10, -7)
-    local flyoutTitle = UI.FontString(row, "GameFontHighlightSmall", "muted")
-    flyoutTitle:SetPoint("BOTTOMLEFT", flyout, "TOPLEFT", 0, 1)
-    flyoutTitle:SetText("Flyout")
-    UI.AttachHint(flyout, "Flyout", "Choose which flyout holds this button, or show it separately.")
-    flyout:SetScript("OnClick", function(self)
+    local rename = UI.Button(row, 72, 24)
+    rename:SetPoint("RIGHT", items, "LEFT", -6, 0)
+    rename:SetText("Rename")
+    UI.AttachHint(rename, "Rename", "Give this subgroup a new name.")
+    rename:SetScript("OnClick", function()
         local button = current()
-        if button and button.entry then openEntryFlyouts(ns.selectedBar, button.entry, self) end
+        if button and button.manualFlyout then renameSubgroup(ns.selectedBar, button.manualFlyout) end
     end)
-    name:SetPoint("RIGHT", flyout, "LEFT", -10, 0)
-    detail:SetPoint("RIGHT", flyout, "LEFT", -10, 0)
+    local subgroup = UI.Button(row, 96, 24)
+    subgroup:SetPoint("RIGHT", up, "LEFT", -10, 0)
+    UI.AttachHint(subgroup, "Subgroup", function()
+        local button = current()
+        if button and button.siblings then return "Move this button to another subgroup, or give it its own button on the bar." end
+        return "Put this button in a subgroup, or start a new one with it."
+    end)
+    subgroup:SetScript("OnClick", function(self)
+        local button = current()
+        if button and button.entry then openEntrySubgroups(ns.selectedBar, button.entry, self) end
+    end)
     UI.OnRefresh(frame, function()
         local button = current()
         if not button then return end
+        local member = button.siblings ~= nil
         glyph:ClearAllPoints()
-        glyph:SetPoint("LEFT", UI.CELL_INSET + (button.siblings and 14 or 0), 0)
+        glyph:SetPoint("LEFT", UI.CELL_INSET + (member and 20 or 0), 0)
+        guide:SetShown(member)
         if button.category then
             local key = button.category.key
             local hidden = 0
@@ -928,25 +1050,26 @@ local function buttonRow(frame, y, slot, current)
             glyph:SetTexture(live and live.icon or Look.barIcon)
             glyph:SetDesaturated(live == nil)
             name:SetText(selected().manualFlyouts[button.manualFlyout])
-            detail:SetText("Flyout  ·  " .. plural(#button.members, "button", "buttons"))
+            detail:SetText("Subgroup  ·  " .. (#button.members > 0 and plural(#button.members, "button", "buttons") or "Empty"))
         else
             local live = ns.CustomEntry(button.entry)
             glyph:SetTexture(live and live.icon or 134400)
             glyph:SetDesaturated(live == nil)
             name:SetText(entryName(button.entry))
-            detail:SetText(kindLabels[button.entry.kind] or "Item")
-            flyout:SetText(selected().manualFlyouts[button.entry.flyout] or "Separate button")
+            local where = ""
+            if member then where = button.position == 1 and "  ·  On the bar" or "  ·  In the flyout" end
+            detail:SetText((kindLabels[button.entry.kind] or "Item") .. where)
+            subgroup:SetText(member and "Move" or "Subgroup")
         end
-        remove:SetText(button.manualFlyout and "Ungroup" or "Remove")
-        items:SetShown(button.category ~= nil)
-        flyout:SetShown(button.entry ~= nil)
-        flyoutTitle:SetShown(button.entry ~= nil)
+        items:SetShown(button.category ~= nil or button.manualFlyout ~= nil)
+        rename:SetShown(button.manualFlyout ~= nil)
+        subgroup:SetShown(button.entry ~= nil)
         UI.SetEnabled(up, button.position > 1)
         UI.SetEnabled(down, button.position < button.count)
         up.arrow:SetAlpha(button.position > 1 and 1 or 0.3)
         down.arrow:SetAlpha(button.position < button.count and 1 or 0.3)
     end)
-    row.remove, row.up, row.down, row.items, row.flyout = remove, up, down, items, flyout
+    row.remove, row.up, row.down, row.items, row.rename, row.subgroup = remove, up, down, items, rename, subgroup
     ns.buttonRows = ns.buttonRows or {}
     ns.buttonRows[slot] = row
     return row.hcNextY
@@ -986,10 +1109,17 @@ local function buildContents(panel)
             ns.OpenCategoryMenu(ns.selectedBar, self)
         end, "Tick the categories this bar shows. Each becomes one button, with the rest of its items on a flyout.", "primary")
         ns.categoryPicker = categories
+        local subgroup = UI.Button(frame, 160, 26)
+        subgroup:SetPoint("LEFT", categories, "RIGHT", 8, 0)
+        subgroup:SetText("New subgroup")
+        UI.AttachHint(subgroup, "New subgroup", "Group some of this bar's own buttons on one button with a flyout.")
+        subgroup:SetScript("OnClick", function() newSubgroup(ns.selectedBar) end)
+        UI.OnRefresh(frame, function() UI.SetEnabled(subgroup, freeSubgroup(selected()) ~= nil) end)
+        ns.newSubgroupButton = subgroup
         return y
     end, hasSelectedBar)
     add(function(frame, y)
-        _, y = UI.Text(frame, "Nothing here yet. Choose categories, or add an item below.", y)
+        _, y = UI.Text(frame, "Nothing here yet. Choose categories, or add a button below.", y)
         return y
     end, function() return hasSelectedBar() and count == 0 end)
     for slot = 1, #ns.categories + MAX_ENTRIES + MAX_FLYOUTS do
