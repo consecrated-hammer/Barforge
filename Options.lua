@@ -856,7 +856,7 @@ local function buildButtons(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
         local get, set = barSetting("tooltips")
-        _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons.", y, get, set)
+        _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons, including in Edit Mode.", y, get, set)
         _, y = UI.Header(frame, "Flyouts", y, Look.barIcon)
         local hoverGet, hoverSet = barSetting("hoverFlyouts")
         _, y = UI.Check(frame, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,

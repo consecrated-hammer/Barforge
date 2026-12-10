@@ -28,14 +28,49 @@ local function droppedPosition(overlay)
     return math.floor(left - cx + overlay.firstX + 0.5), math.floor(top - cy + overlay.firstY + 0.5)
 end
 
-local function tooltip(overlay)
+local function tooltip(button, overlay)
     if not GameTooltip then return end
-    GameTooltip:SetOwner(overlay, "ANCHOR_RIGHT")
-    GameTooltip:SetText(ns.BarLabel(overlay.index))
-    GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
-    GameTooltip:AddLine("Click: edit this bar", 0.85, 0.85, 0.85)
-    GameTooltip:AddLine("Right-click: menu", 0.85, 0.85, 0.85)
+    if not (ns.db.bars[overlay.index].tooltips and ns.SetEntryTooltip(button, button.entry)) then
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.BarLabel(overlay.index))
+        GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Click: edit this bar", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Right-click: menu", 0.85, 0.85, 0.85)
+    end
     GameTooltip:Show()
+end
+
+local function bindControls(button, overlay)
+    button:RegisterForDrag("LeftButton")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnEnter", function(self)
+        overlay.hover = self
+        EditMode:Paint(overlay)
+        if not overlay.moving then tooltip(self, overlay) end
+    end)
+    button:SetScript("OnLeave", function(self)
+        if overlay.hover == self then overlay.hover = nil end
+        EditMode:Paint(overlay)
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    button:SetScript("OnClick", function(self, mouse)
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        if mouse == "RightButton" then
+            return ns.HammerCore.Menu:Open(ns.BarMenuItems(overlay.index, overlay), overlay)
+        end
+        ns.OpenBar(overlay.index)
+    end)
+    button:SetScript("OnDragStart", function(self)
+        if ns.InCombat() then return end
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        overlay.moving = true
+        ns.editDragging = overlay.index
+        local frame = ns.frames[overlay.index]
+        if frame then frame:SetAlpha(0) end
+        EditMode:Paint(overlay)
+        overlay:StartMoving()
+    end)
+    button:SetScript("OnDragStop", function() EditMode:Drop(overlay) end)
 end
 
 local function create(index)
@@ -47,40 +82,14 @@ local function create(index)
     overlay:SetFrameLevel(100)
     overlay:SetMovable(true)
     overlay:SetClampedToScreen(true)
-    overlay:RegisterForDrag("LeftButton")
-    overlay:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bindControls(overlay, overlay)
     Theme.Surface(overlay, "transparent", "edge")
-    overlay.icons = {}
+    overlay.buttons = {}
     overlay.label = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     overlay.label:SetPoint("BOTTOMLEFT", overlay, "TOPLEFT", 0, 3)
-    overlay:SetScript("OnEnter", function(self)
-        self.hover = true
-        EditMode:Paint(self)
-        tooltip(self)
-    end)
-    overlay:SetScript("OnLeave", function(self)
-        self.hover = nil
-        EditMode:Paint(self)
-        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-    end)
-    overlay:SetScript("OnClick", function(self, mouse)
-        if mouse == "RightButton" then
-            return ns.HammerCore.Menu:Open(ns.BarMenuItems(self.index, self), self)
-        end
-        ns.OpenBar(self.index)
-    end)
-    overlay:SetScript("OnDragStart", function(self)
-        if ns.InCombat() then return end
-        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-        self.moving = true
-        ns.editDragging = self.index
-        local frame = ns.frames[self.index]
-        if frame then frame:SetAlpha(0) end
-        EditMode:Paint(self)
-        self:StartMoving()
-    end)
-    overlay:SetScript("OnDragStop", function(self) EditMode:Drop(self) end)
     overlay:SetScript("OnHide", function(self)
+        if GameTooltip and self.hover and GameTooltip:IsOwned(self.hover) then GameTooltip:Hide() end
+        self.hover = nil
         if self.moving then EditMode:Drop(self, true) end
     end)
     EditMode.overlays[index] = overlay
@@ -111,14 +120,27 @@ function EditMode:Paint(overlay)
     overlay.label:SetTextColor(unpack(edge))
 end
 
+local function slot(overlay, index)
+    local button = overlay.buttons[index]
+    if button then return button end
+    button = CreateFrame("Button", nil, overlay)
+    button:SetFrameLevel(overlay:GetFrameLevel() + 1)
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    button.icon:SetPoint("TOPLEFT", 1, -1)
+    button.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    bindControls(button, overlay)
+    overlay.buttons[index] = button
+    return button
+end
+
 local function place(overlay, index, config)
     local G = ns.BarGeometry
     local frame = ns.frames[index]
     local live = frame and frame:IsShown() and (frame.used or 0) > 0
-    local icons = live and {} or ns.PreviewIcons(index)
-    local sample = not live and #icons == 0
-    if sample then icons = { G.EMPTY_ICON } end
-    local count = live and frame.used or #icons
+    local groups = not live and ns.PreviewGroups(index)
+    local sample = groups and #groups == 0
+    local count = live and frame.used or math.max(1, #groups)
     local baseX, baseY = ns.BarPosition(index)
     local layout = G.layout(config, count, baseX, baseY)
     overlay.firstX, overlay.firstY = layout.firstX, layout.firstY
@@ -128,27 +150,29 @@ local function place(overlay, index, config)
     end
     overlay:SetSize(layout.width, layout.height)
     overlay.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
-    -- A bar its rules hide right now is drawn from its icons, faintly.
-    for i = 1, math.max(#icons, #overlay.icons) do
-        local texture = overlay.icons[i]
-        if not texture then
-            texture = overlay:CreateTexture(nil, "ARTWORK")
-            texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            overlay.icons[i] = texture
-        end
-        if icons[i] then
-            texture:SetTexture(icons[i])
-            texture:SetAlpha(sample and 0.35 or 0.6)
-            texture:SetSize(config.size - 2, config.size - 2)
-            texture:ClearAllPoints()
-            local offsetX, offsetY = G.offset(layout, i)
-            texture:SetPoint("TOPLEFT", overlay, "TOPLEFT", offsetX + 1, offsetY - 1)
-            texture:Show()
+    for i = 1, count do
+        local button = slot(overlay, i)
+        button:SetSize(config.size, config.size)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", overlay, "TOPLEFT", G.offset(layout, i))
+        if live then
+            button.entry = frame.buttons[i].entry
+            button.icon:Hide()
         else
-            texture:Hide()
+            local group = groups[i]
+            button.entry = group and group.entries[1]
+            button.icon:SetTexture(group and group.icons[1] or G.EMPTY_ICON)
+            button.icon:SetAlpha(sample and 0.35 or 0.6)
+            button.icon:Show()
         end
+        button:Show()
     end
-    overlay.live = live
+    for i = count + 1, #overlay.buttons do
+        local button = overlay.buttons[i]
+        button.entry = nil
+        if overlay.hover == button then button:GetScript("OnLeave")(button) end
+        button:Hide()
+    end
 end
 
 function EditMode:Refresh()
@@ -162,6 +186,9 @@ function EditMode:Refresh()
             place(overlay, index, config)
             self:Paint(overlay)
             overlay:Show()
+            if GameTooltip and overlay.hover and not overlay.moving and GameTooltip:IsOwned(overlay.hover) then
+                tooltip(overlay.hover, overlay)
+            end
         elseif overlay then
             overlay:Hide()
         end

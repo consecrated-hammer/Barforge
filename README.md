@@ -60,7 +60,8 @@ already have. To build bars yourself:
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
   - **Buttons** sets item tooltips, hover flyouts, how many choices a flyout
-    shows, and which way it opens.
+    shows, and which way it opens. **Show item tooltips** also works when
+    you hover over an icon on screen in Edit Mode.
   - **Visibility** sets combat, target, group, and mount rules, with options
     for vehicles, pet battles, and fading until mouseover.
 - **Categories** has two menus per category. **Bars** ticks every bar that

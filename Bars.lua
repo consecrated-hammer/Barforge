@@ -123,11 +123,9 @@ local HOVER_ALTERNATIVES = [=[
     end
 ]=]
 
-local function tooltip(button)
-    local entry = button.entry
-    local bar = ns.db.bars[button.barIndex]
-    if not entry or not (bar and bar.tooltips) or not GameTooltip then return end
-    GameTooltip:SetOwner(button, button.tooltipAnchor or "ANCHOR_RIGHT")
+function ns.SetEntryTooltip(owner, entry, anchor)
+    if not (entry and GameTooltip) then return false end
+    GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
     if entry.kind == "spell" then
         GameTooltip:SetSpellByID(entry.id)
     elseif entry.kind == "toy" and GameTooltip.SetToyByItemID then
@@ -135,6 +133,12 @@ local function tooltip(button)
     else
         GameTooltip:SetItemByID(entry.id)
     end
+    return true
+end
+
+local function tooltip(button)
+    local bar = ns.db.bars[button.barIndex]
+    if not (bar and bar.tooltips and ns.SetEntryTooltip(button, button.entry, button.tooltipAnchor)) then return end
     if button.fishingPole then
         GameTooltip:AddLine("Click to equip " .. button.fishingPole.name .. ". Click again to fish.")
     end
@@ -372,8 +376,6 @@ local function previewIcons(index)
     end
     return icons
 end
-
-ns.PreviewIcons = previewIcons
 
 function ns.PreviewOn() return ns.previewOn == true end
 

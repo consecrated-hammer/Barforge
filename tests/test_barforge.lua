@@ -276,6 +276,57 @@ local function run(forever, saved)
     equal(ns.Preview.scrollX, 10, "dragging the bar scrolls the preview")
     UIParent.GetWidth = realWidth
     ns.Preview:Refresh()
+    do
+        local oldTooltip = GameTooltip
+        local owner, item
+        GameTooltip = {
+            SetOwner = function(_, button) owner, item = button, nil end,
+            IsOwned = function(_, button) return owner == button end,
+            SetItemByID = function(_, id) item = id end,
+            SetText = function() end,
+            AddLine = function() end,
+            Show = function() end,
+            Hide = function() owner, item = nil, nil end,
+        }
+        local frame, edit = ns.frames[1], ns.EditMode.overlays[1]
+        local slot = edit.buttons[1]
+        slot.scripts.OnEnter(slot)
+        equal(item, frame.buttons[1].entry.id, "edit hover describes the actual live item")
+        equal(slot:GetAttribute("type1"), nil, "edit slots are never item actions")
+        ns.db.bars[1].tooltips = false
+        ns.RefreshPreview()
+        equal(item, nil, "edit hover respects the per-bar tooltip switch")
+        ns.db.bars[1].tooltips = true
+        frame:Hide()
+        ns.EditMode:Refresh()
+        equal(item, ns.PreviewGroups(1)[1].entries[1].id, "hover describes the ghost bar's visible icon")
+        slot.scripts.OnLeave(slot)
+        equal(owner, nil, "leaving an edit slot dismisses its tooltip")
+        frame:Show()
+        ns.EditMode:Refresh()
+        slot.scripts.OnEnter(slot)
+        slot.scripts.OnDragStart(slot)
+        equal(owner, nil, "dragging from the icon dismisses its tooltip")
+        equal(ns.editDragging, 1, "dragging an icon moves its whole bar")
+        edit.GetLeft, edit.GetTop = function() return 700 end, function() return 300 end
+        slot.scripts.OnDragStop(slot)
+        edit.GetLeft, edit.GetTop = nil, nil
+        ns.SelectBar(2)
+        wow.Click(slot)
+        equal(ns.selectedBar, 1, "clicking the icon still edits the bar")
+        local menu = ns.HammerCore.Menu
+        local originalOpen = menu.Open
+        local menuAnchor
+        menu.Open = function(_, _, anchor) menuAnchor = anchor end
+        slot.scripts.OnClick(slot, "RightButton")
+        equal(menuAnchor, edit, "right-clicking an icon still opens the bar menu")
+        menu.Open = originalOpen
+        slot.scripts.OnEnter(slot)
+        ns.EditMode:CombatStarted()
+        equal(owner, nil, "ending edit mode dismisses an icon tooltip")
+        ns.RefreshPreview()
+        GameTooltip = oldTooltip
+    end
     ns.SetBarCategory(1, "potions", false)
     -- Edit mode: with settings open every bar gets an overlay to drag.
     local overlay = ns.EditMode.overlays[1]

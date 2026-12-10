@@ -236,11 +236,7 @@ local function config() return ns.db.bars[ns.selectedBar] end
 function Preview:ShowTooltip(button)
     local bar = config()
     local entry = button.entry
-    if not (bar and bar.tooltips and entry and GameTooltip) then return end
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    if entry.kind == "spell" then GameTooltip:SetSpellByID(entry.id)
-    elseif entry.kind == "toy" and GameTooltip.SetToyByItemID then GameTooltip:SetToyByItemID(entry.id)
-    else GameTooltip:SetItemByID(entry.id) end
+    if not (bar and bar.tooltips and ns.SetEntryTooltip(button, entry)) then return end
     local pole = ns.FishingEquipTarget(entry, ns.selectedBar)
     if pole then GameTooltip:AddLine("Click to equip " .. pole.name .. ". Click again to fish.") end
     if button.flyout then
