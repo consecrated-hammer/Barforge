@@ -63,8 +63,9 @@ already have. To build bars yourself:
   - **Layout** sets where the bar grows from, icon size, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
-  - **Buttons** sets item tooltips, hover flyouts, how many choices a flyout
-    shows, and which way it opens. **Button outline** offers Barforge,
+  - **Buttons** sets item tooltips, hover flyouts, and which way flyouts open.
+    **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
+    Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
     Blizzard-style, and None. **Show item tooltips** also works when you
     hover over an icon on screen in Edit Mode.
   - **Visibility** sets combat, target, group, and mount rules, with options

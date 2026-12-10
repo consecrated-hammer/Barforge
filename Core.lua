@@ -3,7 +3,9 @@ local HC = ns.HammerCore
 local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
 ns.maxBars = 16
-ns.maxEntries = 12
+ns.maxFlyoutChoices = 60
+ns.maxEntries = ns.maxFlyoutChoices + 1
+ns.maxManualFlyouts = 12
 local legacyNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
     "Mounts", "Toys", "Quests", "First Aid", "Utility",

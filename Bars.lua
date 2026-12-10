@@ -298,7 +298,7 @@ end
 
 -- Shared with the settings preview window (Preview.lua).
 ns.BarGeometry = { layout = barLayout, offset = buttonOffset, grip = gripOffset, shape = barShape,
-    HANDLE_SIZE = HANDLE_SIZE, EMPTY_ICON = EMPTY_ICON, GAP = GAP }
+    HANDLE_SIZE = HANDLE_SIZE, EMPTY_ICON = EMPTY_ICON }
 
 -- The drag preview is a plain frame of textures. It never takes the mouse and
 -- never touches the protected bar, so it can follow the handle at any time.
@@ -496,7 +496,7 @@ function ns.BarButtons(index)
             list[#list + 1] = { key = ns.EntryKey(entry), entry = entry }
         end
     end
-    for id = 1, ns.maxEntries do
+    for id = 1, ns.maxManualFlyouts do
         if bar.manualFlyouts[id] then
             list[#list + 1] = { key = "group:" .. id, manualFlyout = id, members = flyouts[id] or {} }
         end
@@ -665,11 +665,57 @@ end
 
 -- Which way flyouts open: the bar's setting, or for Automatic the side of
 -- the screen with more room.
-function ns.FlyoutSide(config, layout)
+local vectors = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
+local opposite = { LEFT = "RIGHT", RIGHT = "LEFT", UP = "DOWN", DOWN = "UP" }
+
+local function flyoutSide(config, layout)
     local side = config.flyout
-    if side ~= "AUTO" then return side end
+    if vectors[side] then return side end
     if layout.horizontal then return layout.y - layout.height / 2 > 0 and "DOWN" or "UP" end
     return layout.x + layout.width / 2 > 0 and "LEFT" or "RIGHT"
+end
+
+function ns.FlyoutLimit(value)
+    return math.max(1, math.min(ns.maxFlyoutChoices, math.floor(tonumber(value) or 4)))
+end
+
+-- Lay out the first lane away from the button and wrap across the remaining
+-- screen space. The live flyout and the preview use the same coordinates.
+function ns.FlyoutPositions(config, layout, x, y, count)
+    local positions = {}
+    if count <= 0 then return positions end
+    local step, halfW, halfH = config.size + GAP, UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+    x, y = layout.x + x, layout.y + y
+    local room = { LEFT = halfW + x, RIGHT = halfW - x - config.size,
+        UP = halfH - y, DOWN = halfH + y - config.size }
+    for side, pixels in pairs(room) do room[side] = math.max(0, math.floor(pixels / step)) end
+
+    local preferred = flyoutSide(config, layout)
+    local horizontal = vectors[preferred][1] ~= 0
+    local side, cross, capacity = preferred, nil, 0
+    for _, candidate in ipairs({ preferred, opposite[preferred], horizontal and "UP" or "RIGHT",
+        horizontal and "DOWN" or "LEFT" }) do
+        local a, b = "LEFT", "RIGHT"
+        if vectors[candidate][1] ~= 0 then a, b = "DOWN", "UP" end
+        local slots = room[candidate] * (1 + room[a] + room[b])
+        if slots > capacity then
+            side, cross, capacity = candidate, room[a] > room[b] and a or b, slots
+        end
+        if capacity >= count then break end
+    end
+    if capacity == 0 then return positions end
+
+    local dx, dy = unpack(vectors[side])
+    local cx, cy = unpack(vectors[cross])
+    local length = room[side]
+    for index = 0, math.min(count, capacity) - 1 do
+        local forward = index % length + 1
+        local lane = math.floor(index / length)
+        if lane > room[cross] then lane = room[cross] - lane end
+        positions[#positions + 1] = { x = (dx * forward + cx * lane) * step,
+            y = (dy * forward + cy * lane) * step }
+    end
+    return positions, side
 end
 
 local function buttonEntries(index, button)
@@ -700,12 +746,13 @@ function ns.PreviewGroups(index)
     return groups
 end
 
-local function placeFlyout(frame, button, side, size, group, oldOpen)
+local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
     local key = button.flyoutKey
     local entries = group.entries
     local panel = frame.flyouts[key]
-    local limit = math.min(#entries - 1, ns.db.bars[frame.index].alternatives or 4)
-    if limit == 0 then
+    local size = config.size
+    local positions, side = ns.FlyoutPositions(config, layout, x, y, math.min(#entries - 1, ns.FlyoutLimit(config.alternatives)))
+    if #positions == 0 then
         if panel then panel:Hide() end
         return
     end
@@ -717,25 +764,26 @@ local function placeFlyout(frame, button, side, size, group, oldOpen)
         frame.flyouts[key] = panel
         SecureHandlerSetFrameRef(frame, key, panel)
     end
-    local sideways = side == "LEFT" or side == "RIGHT"
-    local reverse = side == "LEFT" or side == "DOWN"
-    local edge = ({ LEFT = "RIGHT", RIGHT = "LEFT", UP = "BOTTOM", DOWN = "TOP" })[side]
-    local target = ({ LEFT = "LEFT", RIGHT = "RIGHT", UP = "TOP", DOWN = "BOTTOM" })[side]
-    local length = limit * (size + GAP) - GAP
+    local left, right, top, bottom = math.huge, -math.huge, -math.huge, math.huge
+    for _, position in ipairs(positions) do
+        left, right = math.min(left, position.x), math.max(right, position.x + size)
+        top, bottom = math.max(top, position.y), math.min(bottom, position.y - size)
+    end
     panel:ClearAllPoints()
-    panel:SetPoint(edge, button, target, sideways and (reverse and -GAP or GAP) or 0,
-        sideways and 0 or (reverse and -GAP or GAP))
-    panel:SetSize(sideways and length or size, sideways and size or length)
-    for i = 1, math.max(limit, #panel.buttons) do
+    panel:SetPoint("TOPLEFT", button, "TOPLEFT", left, top)
+    panel:SetSize(right - left, top - bottom)
+    for i = 1, math.max(#positions, #panel.buttons) do
         local option = panel.buttons[i]
         if not option then
             option = createButton(panel, frame.index)
             panel.buttons[i] = option
         end
-        setEntry(option, i <= limit and entries[i + 1] or nil, size, group.category)
-        option:ClearAllPoints()
-        local shift = (i - 1) * (size + GAP) * (reverse and -1 or 1)
-        option:SetPoint(edge, panel, edge, sideways and shift or 0, sideways and 0 or shift)
+        local position = positions[i]
+        setEntry(option, position and entries[i + 1] or nil, size, group.category)
+        if position then
+            option:ClearAllPoints()
+            option:SetPoint("TOPLEFT", panel, "TOPLEFT", position.x - left, position.y - top)
+        end
     end
     button:SetAttribute("barforgeFlyout", key)
     button.marker:SetText("+")
@@ -744,6 +792,7 @@ local function placeFlyout(frame, button, side, size, group, oldOpen)
         frame:SetAttribute("barforgeOpen", key)
         frame:SetAttribute("barforgePinned", key)
     end
+    return side
 end
 
 local function renderBar(index, config, groups)
@@ -773,7 +822,6 @@ local function renderBar(index, config, groups)
         frame.grip:ClearAllPoints()
         frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", layout.x + layout.gripX, layout.y + layout.gripY)
     end
-    local side = ns.FlyoutSide(config, layout)
     for i = 1, math.max(used, #frame.buttons) do
         local group = i <= used and groups[i]
         local button = frame.buttons[i]
@@ -782,13 +830,15 @@ local function renderBar(index, config, groups)
             frame.buttons[i] = button
         end
         setEntry(button, group and group.entries[1] or nil, size, group and group.category)
-        button.tooltipAnchor = group and #group.entries > 1 and side == "RIGHT" and "ANCHOR_LEFT" or nil
+        local x, y = buttonOffset(layout, i)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", buttonOffset(layout, i))
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
+        local side
         if group and group.key then
             button.flyoutKey = group.key
-            placeFlyout(frame, button, side, size, group, oldOpen)
+            side = placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
         end
+        button.tooltipAnchor = side == "RIGHT" and "ANCHOR_LEFT" or nil
     end
 
     local driver = used > 0 and ns.VisibilityDriver(config) or "hide"

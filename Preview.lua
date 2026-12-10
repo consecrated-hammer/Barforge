@@ -341,13 +341,10 @@ function Preview:Refresh()
     end
     local openBefore, pinnedBefore = self.open, self.pinned
 
-    local size, step = bar.size, bar.size + geometry.GAP
+    local size = bar.size
     local baseX, baseY = ns.BarPosition(index)
-    local layout = geometry.layout(bar, #groups, 0, 0)
-    local side = ns.FlyoutSide(bar, geometry.layout(bar, #groups, baseX, baseY))
-    local limit = bar.alternatives or 4
-    local dx = ({ LEFT = -1, RIGHT = 1 })[side] or 0
-    local dy = ({ UP = 1, DOWN = -1 })[side] or 0
+    local layout = geometry.layout(bar, #groups, baseX, baseY)
+    local limit = ns.FlyoutLimit(bar.alternatives)
 
     -- Extents cover every flyout's reach, so opening one never resizes the
     -- window; y grows downwards here.
@@ -375,12 +372,12 @@ function Preview:Refresh()
         main:SetAlpha((group.sample or group.empty) and 0.35 or 1)
         main:Show()
         local choices = {}
-        local count = group.flyout and math.min(#group.entries - 1, limit) or 0
-        if count > 0 then
+        local positions = group.flyout and ns.FlyoutPositions(bar, layout, x, y, math.min(#group.entries - 1, limit))
+        if positions and #positions > 0 then
             main.flyout, main.group = true, i
             main.marker:SetText("+")
-            for k = 1, count do
-                local choice = place(x + dx * k * step, y + dy * k * step, group.icons[k + 1], group.entries[k + 1])
+            for k, position in ipairs(positions) do
+                local choice = place(x + position.x, y + position.y, group.icons[k + 1], group.entries[k + 1])
                 choice.group = i
                 choice:Hide()
                 choices[k] = choice

@@ -10,7 +10,7 @@ local Look = ns.Look
 
 local PAGE_BARS, PAGE_CATEGORIES = "Bars", "Categories"
 local TAB_CONTENTS, TAB_LAYOUT, TAB_BUTTONS, TAB_VISIBILITY = "Contents", "Layout", "Buttons", "Visibility"
-local ROW_H, MAX_ENTRIES = 56, ns.maxEntries
+local ROW_H, MAX_ENTRIES, MAX_FLYOUTS = 56, ns.maxEntries, ns.maxManualFlyouts
 
 local directions = { "RIGHT", "LEFT", "DOWN", "UP" }
 local directionLabels = { "Left (grow right)", "Right (grow left)", "Top (grow down)", "Bottom (grow up)" }
@@ -238,7 +238,7 @@ end
 local function newFlyout(index, entry)
     local bar = ns.db.bars[index]
     local id
-    for i = 1, MAX_ENTRIES do
+    for i = 1, MAX_FLYOUTS do
         if not bar.manualFlyouts[i] then id = i; break end
     end
     if not id then return end
@@ -267,7 +267,7 @@ local function openEntryFlyouts(index, entry, anchor)
         { text = "Separate button", checked = not bar.manualFlyouts[entry.flyout], func = function() assign(nil) end },
     }
     local available
-    for id = 1, MAX_ENTRIES do
+    for id = 1, MAX_FLYOUTS do
         local name = bar.manualFlyouts[id]
         if name then
             items[#items + 1] = { text = name, checked = entry.flyout == id, func = function() assign(id) end }
@@ -992,7 +992,7 @@ local function buildContents(panel)
         _, y = UI.Text(frame, "Nothing here yet. Choose categories, or add an item below.", y)
         return y
     end, function() return hasSelectedBar() and count == 0 end)
-    for slot = 1, #ns.categories + 2 * MAX_ENTRIES do
+    for slot = 1, #ns.categories + MAX_ENTRIES + MAX_FLYOUTS do
         local function current() return rows[slot] end
         add(function(frame, y) return buttonRow(frame, y, slot, current) end,
             function() return hasSelectedBar() and current() ~= nil end)
@@ -1127,10 +1127,10 @@ local function buildButtons(panel)
         _, y = UI.Check(frame, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,
             function() return hoverGet() ~= false end, hoverSet)
         local countGet, countSet = barSetting("alternatives")
-        _, y = UI.Slider(frame, "Flyout choices", "How many alternatives a category's flyout shows.", y, 1, 8, 1,
-            function() return countGet() or 4 end, countSet)
+        _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout. Long flyouts wrap to fit on screen.", y,
+            1, ns.maxFlyoutChoices, 1, function() return ns.FlyoutLimit(countGet()) end, countSet)
         get, set = barSetting("flyout")
-        _, y = UI.Dropdown(frame, "Flyout direction", "Where the choices open. Automatic picks the side with more room.", y,
+        _, y = UI.Dropdown(frame, "Flyout direction", "Preferred direction. The flyout can change sides if it needs more room.", y,
             flyouts, flyoutLabels, get, set)
         return y
     end, hasSelectedBar)

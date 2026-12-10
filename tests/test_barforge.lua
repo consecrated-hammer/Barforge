@@ -840,6 +840,48 @@ local function run(forever, saved)
         equal(custom.used, 2, "entries get their own buttons after ungrouping")
     end
     do
+        local bar = ns.db.bars[11]
+        local entries, x, y, direction, alternatives = bar.entries, bar.x, bar.y, bar.flyout, bar.alternatives
+        bar.entries, bar.x, bar.y, bar.flyout = {}, 0, 250, "UP"
+        bar.manualFlyouts[1] = "Collection"
+        for i = 1, 61 do
+            bar.entries[i] = { kind = "spell", id = 2000 + i, flyout = 1 }
+        end
+        ns.OpenBar(11, "Buttons")
+        for _, row in ipairs(wow.frames) do
+            if row.hcHintTitle == "Flyout choices" and row.hcSlider and wow.Visible(row) then
+                row.hcSlider:SetValue(60)
+                break
+            end
+        end
+        equal(bar.alternatives, 60, "settings accept sixty alternatives")
+        ns.Preview:Show()
+        local flyout = custom.flyouts["group:1"]
+        local preview = ns.Preview.groups[1]
+        local _, _, _, left, top = flyout:GetPoint()
+        local _, _, _, baseX, baseY = custom:GetPoint()
+        local _, _, _, previewX, previewY = preview.main:GetPoint()
+        equal(#preview.choices, 60, "preview renders all sixty choices")
+        equal(#flyout.buttons, 60, "live flyout renders all sixty choices")
+        equal(flyout.buttons[60]:GetAttribute("spell1"), 2061, "the last choice has a secure action")
+        for i, button in ipairs(flyout.buttons) do
+            local _, _, _, dx, dy = button:GetPoint()
+            local _, _, _, px, py = preview.choices[i]:GetPoint()
+            equal(px - previewX, dx + left, "preview matches the live choice x")
+            equal(py - previewY, dy + top, "preview matches the live choice y")
+            local screenX, screenY = baseX + dx + left, baseY + dy + top
+            assert(screenX >= -640 and screenX + bar.size <= 640, "flyout choice stays inside the screen width")
+            assert(screenY <= 400 and screenY - bar.size >= -400, "flyout choice stays inside the screen height")
+        end
+        assert(select(4, flyout.buttons[4]:GetPoint()) ~= select(4, flyout.buttons[1]:GetPoint()),
+            "the upward flyout starts another column at the screen edge")
+        bar.entries, bar.x, bar.y, bar.flyout, bar.alternatives = entries, x, y, direction, alternatives
+        bar.manualFlyouts[1] = nil
+        ns.Preview:Hide()
+        ns.OpenBar(11, "Contents")
+        ns.Refresh()
+    end
+    do
         local contents = settings.pages.Bars.bodies.Contents
         local scroll = contents.scroll
         local offset, rectUpdates = 0, 0
