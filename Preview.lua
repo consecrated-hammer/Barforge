@@ -236,8 +236,9 @@ function Preview:ShowTooltip(button)
     local pole = ns.FishingEquipTarget(entry, ns.selectedBar)
     if pole then GameTooltip:AddLine("Click to equip " .. pole.name .. ". Click again to fish.") end
     if button.flyout then
-        GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
-            or "Right-click for other choices.")
+        local pin = ns.FlyoutPinLabel(bar)
+        GameTooltip:AddLine(bar.hoverFlyouts ~= false and ("Hover for other choices. " .. pin .. " keeps them open.")
+            or (pin .. " for other choices."))
     end
     GameTooltip:Show()
 end
@@ -273,7 +274,8 @@ function Preview:Leave(button)
 end
 
 function Preview:Click(button, mouse)
-    if mouse ~= "RightButton" or not button.flyout then return end
+    local bar = config()
+    if mouse ~= "RightButton" or not button.flyout or not bar or not ns.IsFlyoutPinClick(bar.clickRight ~= false) then return end
     if self.pinned == button.group then self:Close() else self:Open(button.group, true) end
 end
 
@@ -394,8 +396,9 @@ function Preview:Refresh()
         self:Open(openBefore, false)
     end
 
-    local hint = bar.hoverFlyouts ~= false and "hover a + to open its choices, right-click to pin"
-        or "right-click a + to open its choices"
+    local pin = ns.FlyoutPinLabel(bar):lower()
+    local hint = bar.hoverFlyouts ~= false and ("hover a + to open its choices, " .. pin .. " to pin")
+        or (pin .. " a + to open its choices")
     self.note:SetText(ns.BarLabel(index) .. (sample and "  ·  nothing on it yet" or ("  ·  " .. hint))
         .. (bar.enabled and "" or "  ·  turned off"))
 

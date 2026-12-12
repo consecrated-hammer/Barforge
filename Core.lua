@@ -21,6 +21,7 @@ local function barDefaults()
         manualFlyouts = {},
         splitCategories = true, handle = "START",
         showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
+        clickLeft = true, clickRight = true,
         buttonOutline = "BARFORGE",
     }
 end

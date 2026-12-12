@@ -73,14 +73,28 @@ end
 -- The restricted handlers change only visibility. Item assignments are built
 -- outside combat, so the same click continues to use the same item in combat.
 -- Hover opens a category's flyout with a short autohide, which covers the gap
--- to the flyout and closes it once the pointer has left both. Right-click
--- pins it open, or closes it, without the timer. Both run in combat.
+-- to the flyout and closes it once the pointer has left both. Pinning the
+-- flyout keeps it open without the timer. Both run in combat.
 local FLYOUT_GRACE = 0.35
 ns.FLYOUT_GRACE = FLYOUT_GRACE
+
+local shiftOnly = "IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown()"
+local function isShiftOnly()
+    return IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown()
+end
+
+function ns.FlyoutPinLabel(bar)
+    return bar.clickRight ~= false and "Shift-right-click" or "Right-click"
+end
+
+function ns.IsFlyoutPinClick(rightClickUsesEntry)
+    return not rightClickUsesEntry or isShiftOnly()
+end
 
 local TOGGLE_ALTERNATIVES = [=[
     if button == "RightButton" then
         local key = self:GetAttribute("barforgeFlyout")
+        if control:GetAttribute("barforgeUseRight") and not (key and ]=] .. shiftOnly .. [=[) then return end
         local open = control:GetAttribute("barforgeOpen")
         local previous = open and control:GetFrameRef(open)
         local wasPinned = previous and previous:IsShown() and control:GetAttribute("barforgePinned") == open
@@ -145,10 +159,18 @@ local function tooltip(button)
         GameTooltip:AddLine("Click to equip " .. button.fishingPole.name .. ". Click again to fish.")
     end
     if button:GetAttribute("barforgeFlyout") then
-        GameTooltip:AddLine(bar.hoverFlyouts ~= false and "Hover for other choices. Right-click keeps them open."
-            or "Right-click for other choices.")
+        local pin = ns.FlyoutPinLabel(bar)
+        GameTooltip:AddLine(bar.hoverFlyouts ~= false and ("Hover for other choices. " .. pin .. " keeps them open.")
+            or (pin .. " for other choices."))
     end
     GameTooltip:Show()
+end
+
+local function usesEntry(button, key, down)
+    if down then return false end
+    if key == "LeftButton" then return button.useLeft end
+    return key == "RightButton" and button.useRight
+        and not (button:GetAttribute("barforgeFlyout") and isShiftOnly())
 end
 
 local function createButton(parent, index, owner)
@@ -172,13 +194,13 @@ local function createButton(parent, index, owner)
     button.marker:SetPoint("TOPRIGHT", -2, -1)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
-    button:HookScript("PreClick", function(self, key)
-        if key == "LeftButton" and self.entry and not self.fishingPole and not self.mountID then
+    button:HookScript("PreClick", function(self, key, down)
+        if self.entry and not self.fishingPole and not self.mountID and usesEntry(self, key, down) then
             ns.BeginUse(self.category, self.entry, index)
         end
     end)
     button:HookScript("PostClick", function(self, key, down)
-        if key ~= "LeftButton" or down or not self.mountID or ns.InCombat() then return end
+        if not self.mountID or ns.InCombat() or not usesEntry(self, key, down) then return end
         ns.BeginUse(self.category, self.entry, index)
         C_MountJournal.SummonByID(self.mountID)
     end)
@@ -237,18 +259,24 @@ local function setEntry(button, entry, size, category)
     button.entry, button.category = entry, category
     button.fishingPole = ns.FishingEquipTarget(entry, button.barIndex)
     button:SetSize(size, size)
-    Look.StyleButton(button, ns.db.bars[button.barIndex].buttonOutline)
+    local bar = ns.db.bars[button.barIndex]
+    Look.StyleButton(button, bar.buttonOutline)
     local action = button.fishingPole or entry
     local kind = action and (action.kind or "item")
     button.mountID = kind == "spell" and ns.JournalMountID(action) or nil
     if button.mountID then kind = nil end
-    button:SetAttribute("type1", kind)
-    button:SetAttribute("item1", kind == "item" and ("item:" .. action.id) or nil)
-    button:SetAttribute("toy1", kind == "toy" and entry.id or nil)
-    button:SetAttribute("spell1", kind == "spell" and entry.id or nil)
-    -- Save the stable outfit ID; the secure action expects its current slot number.
-    button:SetAttribute("outfit-index1", kind == "outfit" and entry.outfitIndex or nil)
-    button:SetAttribute("action1", kind == "outfit" and "change" or nil)
+    button.useLeft, button.useRight = bar.clickLeft ~= false, bar.clickRight ~= false
+    for suffix = 1, 2 do
+        local enabled = suffix == 1 and button.useLeft or suffix == 2 and button.useRight
+        button:SetAttribute("type" .. suffix, enabled and kind or nil)
+        button:SetAttribute("item" .. suffix, enabled and kind == "item" and ("item:" .. action.id) or nil)
+        button:SetAttribute("toy" .. suffix, enabled and kind == "toy" and entry.id or nil)
+        button:SetAttribute("spell" .. suffix, enabled and kind == "spell" and entry.id or nil)
+        -- Save the stable outfit ID; the secure action expects its current slot number.
+        button:SetAttribute("outfit-index" .. suffix, enabled and kind == "outfit" and entry.outfitIndex or nil)
+        button:SetAttribute("action" .. suffix, enabled and kind == "outfit" and "change" or nil)
+    end
+    button:SetAttribute("shift-type2", nil)
     button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
     button.icon:SetTexture(entry and (entry.icon or EMPTY_ICON))
@@ -816,6 +844,7 @@ local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
         end
     end
     button:SetAttribute("barforgeFlyout", key)
+    button:SetAttribute("shift-type2", "") -- Pin the flyout without also using its primary action.
     button.marker:SetText("+")
     panel:SetShown(key == oldOpen)
     if key == oldOpen then
@@ -838,6 +867,7 @@ local function renderBar(index, config, groups)
     frame:SetAttribute("barforgeOpen", nil)
     frame:SetAttribute("barforgePinned", nil)
     frame:SetAttribute("barforgeHover", config.hoverFlyouts ~= false)
+    frame:SetAttribute("barforgeUseRight", config.clickRight ~= false)
     for _, panel in pairs(frame.flyouts) do panel:Hide() end
 
     local used = active and #groups or 0

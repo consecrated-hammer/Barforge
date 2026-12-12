@@ -1495,9 +1495,14 @@ local function buildButtons(panel)
         _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
         local get, set = barSetting("tooltips")
         _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons, including in Edit Mode.", y, get, set)
+        _, y = UI.Header(frame, "Clicks", y, Look.barIcon)
+        get, set = barSetting("clickLeft")
+        _, y = UI.Check(frame, "Use on left-click", "Use this bar's buttons and flyout choices with the left mouse button.", y, get, set)
+        get, set = barSetting("clickRight")
+        _, y = UI.Check(frame, "Use on right-click", "Use this bar's buttons with the right mouse button. Shift-right-click pins flyouts while this is on.", y, get, set)
         _, y = UI.Header(frame, "Flyouts", y, Look.barIcon)
         local hoverGet, hoverSet = barSetting("hoverFlyouts")
-        _, y = UI.Check(frame, "Show choices on hover", "Open a category's other choices when you hover its button, as Buffsmith does. Right-click still keeps them open.", y,
+        _, y = UI.Check(frame, "Show choices on hover", "Open the other choices when you hover over a button with a flyout.", y,
             function() return hoverGet() ~= false end, hoverSet)
         local countGet, countSet = barSetting("alternatives")
         _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout. Long flyouts wrap to fit on screen.", y,

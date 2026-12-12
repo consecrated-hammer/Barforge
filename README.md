@@ -38,8 +38,8 @@ already have. To build bars yourself:
    options and the minimap menu. Each bar's **Layout** tab can hide the
    square, move it to a side or corner, or make right-click open the bar's
    settings instead.
-4. Click an icon to use the displayed choice. Hover a button with a **+** to
-   see alternatives. Right-click the button to keep its flyout open.
+4. Left-click or right-click an icon to use the displayed choice. Hover a
+   button with a **+** to see alternatives. Shift-right-click to pin its flyout.
 
 ## Settings
 
@@ -48,7 +48,7 @@ already have. To build bars yourself:
   **Show live preview** in the page header opens an actual-size preview of
   the bar you're editing in its own window, docked to settings as in Salve.
   It opens with settings and starts docked at their top left; drag it
-  anywhere. It works like the bar: hover a **+** to open its flyout, right-click to
+  anywhere. It works like the bar: hover a **+** to open its flyout, Shift-right-click to
   pin it, and tooltips and fading follow the bar's settings. A very large bar
   scrolls, with scroll bars like the settings pages.
   It can stay in front, and also draw
@@ -72,6 +72,8 @@ already have. To build bars yourself:
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
   - **Buttons** sets item tooltips, hover flyouts, and which way flyouts open.
+    **Use on left-click** and **Use on right-click** are on by default. Turn off
+    right-click use to pin flyouts with plain right-click.
     **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
     Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
     Blizzard-style, and None. **Show item tooltips** also works when you

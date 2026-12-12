@@ -29,6 +29,10 @@ end
 
 local function run(forever, saved)
     wow.Install({ Barforge = { Version = "0.1.0-dev13" } })
+    local shift, control = false, false
+    IsShiftKeyDown = function() return shift end
+    IsControlKeyDown = function() return control end
+    IsAltKeyDown = function() return false end
     local createFrame, children = CreateFrame, {}
     CreateFrame = function(kind, name, parent, ...)
         local frame = createFrame(kind, name, parent, ...)
@@ -351,12 +355,12 @@ local function run(forever, saved)
     equal(ns.Preview.note:GetText(), "Bar 1  ·  nothing on it yet", "an empty bar previews sample slots")
     equal(ns.Preview.icons[1]:IsShown(), true, "sample slots are drawn")
     ns.SetBarCategory(1, "potions", true)
-    equal(ns.Preview.note:GetText(), "Bar 1  ·  hover a + to open its choices, right-click to pin", "the preview follows changes to the bar")
+    equal(ns.Preview.note:GetText(), "Bar 1  ·  hover a + to open its choices, shift-right-click to pin", "the preview follows changes to the bar")
     local previewGroups = ns.PreviewGroups(1)
     local choices = #previewGroups[1].icons - 1
     assert(choices > 0, "the potion fixture has alternatives to preview")
     -- The preview behaves like the bar: hover opens, leaving closes, and
-    -- right-click pins, following this bar's own flyout settings.
+    -- Shift-right-click pins while right-click use is enabled.
     local group = ns.Preview.groups[1]
     equal(#group.choices, math.min(choices, ns.db.bars[1].alternatives), "the flyout holds the bar's number of choices")
     equal(group.choices[1]:IsShown(), false, "flyouts start closed, as on the bar")
@@ -371,13 +375,19 @@ local function run(forever, saved)
     ns.Preview:CheckHover(0.3)
     equal(group.choices[1]:IsShown(), false, "then closes")
     main.scripts.OnClick(main, "RightButton")
+    equal(group.choices[1]:IsShown(), false, "plain right-click does not pin by default")
+    shift = true
+    main.scripts.OnClick(main, "RightButton")
+    shift = false
     ns.Preview:CheckHover(1)
-    equal(group.choices[1]:IsShown(), true, "right-click pins it open")
+    equal(group.choices[1]:IsShown(), true, "Shift-right-click pins it open")
     ns.Refresh()
     equal(ns.Preview.groups[1].choices[1]:IsShown(), true, "a pinned flyout survives a refresh")
     main = ns.Preview.groups[1].main
+    shift = true
     main.scripts.OnClick(main, "RightButton")
-    equal(ns.Preview.groups[1].choices[1]:IsShown(), false, "right-click again unpins it")
+    shift = false
+    equal(ns.Preview.groups[1].choices[1]:IsShown(), false, "Shift-right-click again unpins it")
     ns.db.bars[1].hoverFlyouts = false
     ns.Preview:Refresh()
     main = ns.Preview.groups[1].main
@@ -652,10 +662,20 @@ local function run(forever, saved)
     equal(flyout.buttons[1]:GetFrameStrata(), "HIGH", "flyout buttons get the raised interaction layer")
     equal(potions.grip:GetFrameStrata(), "HIGH", "handles share the raised interaction layer")
     equal(flyout:IsShown(), false, "flyout starts closed")
+    equal(potions.buttons[1]:GetAttribute("item2"), potions.buttons[1]:GetAttribute("item1"), "both clicks use the same entry by default")
+    equal(potions.buttons[1]:GetAttribute("shift-type2"), "", "pinning suppresses the secure use action")
     combat = true
     potions.buttons[1]:secureClick("RightButton")
-    equal(flyout:IsShown(), true, "secure right-click opens flyout")
+    equal(flyout:IsShown(), false, "plain right-click uses the entry without pinning")
+    shift, control = true, true
+    potions.buttons[1]:secureClick("RightButton")
+    equal(flyout:IsShown(), false, "adding another modifier does not pin the flyout")
+    control = false
+    potions.buttons[1]:secureClick("RightButton")
+    equal(flyout:IsShown(), true, "secure Shift-right-click opens flyout")
     equal(flyout.buttons[1]:GetAttribute("item1"), "item:10", "alternate has its own secure action")
+    equal(flyout.buttons[1]:GetAttribute("item2"), "item:10", "alternates can also be used with right-click")
+    equal(flyout.buttons[1]:GetAttribute("shift-type2"), nil, "alternates do not reserve a pin gesture")
     potions.buttons[1]:secureClick("RightButton")
     equal(flyout:IsShown(), false, "secure right-click closes flyout")
 
@@ -675,6 +695,7 @@ local function run(forever, saved)
     equal(flyout.autoHide, nil, "hovering a pinned flyout keeps it pinned")
     potions.buttons[1]:secureClick("RightButton")
     equal(flyout:IsShown(), false, "right-click closes a pinned flyout")
+    shift = false
     potions:SetAttribute("barforgeHover", false)
     potions.buttons[1].secure.OnEnter(potions.buttons[1])
     equal(flyout:IsShown(), false, "hover can be turned off")
@@ -689,10 +710,26 @@ local function run(forever, saved)
     event("PLAYER_REGEN_ENABLED")
     equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "queued action assigned after combat")
 
+    local config = ns.db.bars[1]
+    config.clickLeft = false
+    ns.Refresh()
+    equal(potions.buttons[1]:GetAttribute("type1"), nil, "left-click use can be turned off independently")
+    equal(potions.buttons[1]:GetAttribute("item2"), "item:17", "right-click remains enabled")
+    config.clickLeft, config.clickRight = true, false
+    ns.Refresh()
+    equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "left-click still uses the entry")
+    equal(potions.buttons[1]:GetAttribute("type2"), nil, "disabled right-click cannot use the entry")
+    equal(flyout.buttons[1]:GetAttribute("type2"), nil, "disabled right-click applies to flyout choices too")
+    potions.buttons[1]:secureClick("RightButton")
+    equal(flyout:IsShown(), true, "plain right-click pins when right-click use is off")
+    potions.buttons[1]:secureClick("RightButton")
+    config.clickRight = true
+    ns.Refresh()
+
     ns.db.primaryModes.potions = "LAST"
     local alternative = potions.flyouts.potions.buttons[2]
     equal(alternative:GetAttribute("item1"), "item:10", "lower priority remains in the flyout")
-    alternative.scripts.PreClick(alternative, "LeftButton")
+    alternative.scripts.PreClick(alternative, "RightButton")
     event("UNIT_SPELLCAST_SUCCEEDED", "party1", "cast", 1010)
     equal(ns.db.primaryHistory.potions, nil, "another player's cast does not confirm")
     equal(potions.buttons[1]:GetAttribute("item1"), "item:17", "click alone does not promote an item")
@@ -851,20 +888,21 @@ local function run(forever, saved)
         equal(mountButton.entry.id, 107203, "typed mount IDs retain the existing summon spell save format")
         equal(mountButton:GetAttribute("spell1"), nil, "journal mounts do not also try to cast a spell")
         mountButton.scripts.PostClick(mountButton, "LeftButton", true)
-        mountButton.scripts.PostClick(mountButton, "RightButton")
         combat = true
         mountButton.scripts.PostClick(mountButton, "LeftButton")
         combat = false
-        equal(#summons, 0, "press, right-click and combat do not summon")
+        equal(#summons, 0, "press and combat do not summon")
         mountButton.scripts.PostClick(mountButton, "LeftButton")
         equal(summons[1], 439, "clicking Tyrael's Charger calls the Mount Journal with its ID")
+        mountButton.scripts.PostClick(mountButton, "RightButton")
+        equal(summons[2], 439, "right-click also summons the mount")
         local bar = ns.db.bars[11]
         bar.manualFlyouts[1] = "Mounts"
         bar.entries[3].flyout, bar.entries[5].flyout = 1, 1
         ns.Refresh()
         local choice = custom.flyouts["group:1"].buttons[1]
         choice.scripts.PostClick(choice, "LeftButton")
-        equal(summons[2], 439, "the existing saved mount also summons from a subgroup flyout")
+        equal(summons[3], 439, "the existing saved mount also summons from a subgroup flyout")
         bar.entries[3].flyout, bar.entries[5].flyout = nil, nil
         bar.manualFlyouts[1] = nil
         table.remove(ns.db.bars[11].entries)
@@ -916,7 +954,9 @@ local function run(forever, saved)
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
         local action = custom.buttons[5]
         equal(action:GetAttribute("type1"), "outfit", "outfit drag creates a secure outfit action")
+        equal(action:GetAttribute("type2"), "outfit", "right-click also uses the secure outfit action")
         equal(action:GetAttribute("action1"), "change", "outfit clicks select the outfit")
+        equal(action:GetAttribute("action2"), "change", "right-click selects the outfit without toggling it off")
         equal(action:GetAttribute("outfit-index1"), 3, "outfit action points at its current slot")
         equal(ns.db.bars[11].entries[5].id, 501, "the stable outfit ID is persisted")
         outfit.playerFacingOutfitIndex = 5
@@ -1329,6 +1369,19 @@ local function run(forever, saved)
     wow.Click(ns.addBarButton)
     local everyday = ns.selectedBar
     ns.db.bars[everyday].label = "Everyday"
+    ns.OpenBar(everyday, "Buttons")
+    local useRight
+    for _, row in ipairs(wow.frames) do
+        if row.hcHintTitle == "Use on right-click" and row.hcCheckbox and wow.Visible(row) then
+            useRight = row.hcCheckbox
+            break
+        end
+    end
+    assert(useRight and useRight:GetChecked(), "right-click use is enabled in the settings by default")
+    wow.Click(useRight)
+    equal(ns.db.bars[everyday].clickRight, false, "the setting disables right-click use for this bar")
+    equal(ns.db.bars[1].clickRight, true, "other bars keep their setting")
+    wow.Click(useRight)
     ns.OpenBar(everyday, "Layout")
     for _, row in ipairs(wow.frames) do
         if row.hcHintTitle == "Icon size" and row.hcSlider and wow.Visible(row) then
