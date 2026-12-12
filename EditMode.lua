@@ -99,7 +99,7 @@ end
 -- Hovering a live icon opens its real flyout, as hovering the bar does
 -- outside edit mode, when the bar opens flyouts on hover. It closes a
 -- moment after the pointer leaves both the icon and the flyout. A flyout
--- that was already open (pinned by right-click) is left alone.
+-- that was already pinned open is left alone.
 local CLOSE_DELAY = 0.2
 local watcher = CreateFrame("Frame")
 watcher:Hide()

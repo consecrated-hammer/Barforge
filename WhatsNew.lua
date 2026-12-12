@@ -39,7 +39,7 @@ ns.WHATS_NEW = {
     { version = "1.0.0", date = "2026-11-29", items = {
         { title = "Hello, Barforge", text = "Bars that fill themselves from your bags, spellbook, mounts and toys. Pick the categories and Barforge keeps up as you loot, eat and drink.",
             page = "Bars" },
-        { title = "Best one first", text = "Each category shows one button with your best option, like the food that heals the most. Hover it for the rest, or right-click to keep them open.",
+        { title = "Best one first", text = "Each category shows one button with your best option, like the food that heals the most. Hover it for the rest.",
             page = "Categories" },
         { title = "As many bars as you like", text = "Each bar gets its own spot, size, layout and rules for when it shows. Add your own items, spells and toys too.",
             page = "Bars" },

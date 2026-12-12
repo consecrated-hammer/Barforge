@@ -222,7 +222,7 @@ function ns.UpdateOutfitCooldown()
     local outfits = C_TransmogOutfitInfo
     if not (outfits and outfits.GetActiveOutfitID) then return end
     local id = ns.Plain(outfits.GetActiveOutfitID())
-    if type(id) ~= "number" or id == activeOutfit then return end
+    if type(id) ~= "number" or id < 0 or id == activeOutfit then return end
     local changed = activeOutfit ~= nil
     activeOutfit = id
     if changed then
@@ -246,7 +246,15 @@ local function updateDetails(button)
             start, duration = outfitChangedAt, OUTFIT_COOLDOWN
         end
     elseif entry.kind == "spell" and not button.mountID then
-        start, duration, enabled, rate = ns.SpellCooldown(entry.id)
+        local hidden
+        start, duration, enabled, rate, hidden = ns.SpellCooldown(entry.id)
+        if hidden then
+            if C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
+                local object = C_Spell.GetSpellCooldownDuration(entry.id)
+                if object then button.cooldown:SetCooldownFromDurationObject(object) end
+            end
+            return
+        end
     end
     if start and duration and start > 0 and duration > 0 and enabled ~= 0 and enabled ~= false then
         button.cooldown:SetCooldown(start, duration, rate or 1)
@@ -256,6 +264,10 @@ local function updateDetails(button)
 end
 
 local function setEntry(button, entry, size, category)
+    local previous = button.entry
+    if not (previous and entry and previous.kind == entry.kind and previous.id == entry.id) then
+        button.cooldown:SetCooldown(0, 0)
+    end
     button.entry, button.category = entry, category
     button.fishingPole = ns.FishingEquipTarget(entry, button.barIndex)
     button:SetSize(size, size)
@@ -280,7 +292,7 @@ local function setEntry(button, entry, size, category)
     button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
     button.icon:SetTexture(entry and (entry.icon or EMPTY_ICON))
-    if entry then updateDetails(button) else button.cooldown:SetCooldown(0, 0) end
+    if entry then updateDetails(button) end
     button:SetShown(entry ~= nil)
 end
 

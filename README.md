@@ -39,7 +39,7 @@ already have. To build bars yourself:
    square, move it to a side or corner, or make right-click open the bar's
    settings instead.
 4. Left-click or right-click an icon to use the displayed choice. Hover a
-   button with a **+** to see alternatives. Shift-right-click to pin its flyout.
+   button with a **+** to see alternatives. Shift-right-click to pin or close its flyout.
 
 ## Settings
 

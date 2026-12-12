@@ -999,6 +999,20 @@ local function run(forever, saved)
         event("SPELL_UPDATE_COOLDOWN")
         equal(spellButton.cooldown.duration, 20, "regular spells use the game-reported cooldown")
         equal(spellButton.cooldown.rate, 1.5, "the game-reported spell cooldown rate is preserved")
+        local hidden, durationObject = {}, {}
+        local oldSecretCheck, oldSpellCooldown = issecretvalue, C_Spell.GetSpellCooldown
+        issecretvalue = function(value) return value == hidden end
+        C_Spell.GetSpellCooldown = function() return { duration = hidden } end
+        combat = true
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldown.duration, 20, "unreadable cooldown fields leave the running sweep intact")
+        C_Spell.GetSpellCooldownDuration = function(id) if id == 123 then return durationObject end end
+        spellButton.cooldown.SetCooldownFromDurationObject = function(self, object) self.durationObject = object end
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldown.durationObject, durationObject, "combat cooldowns can use the native opaque duration object")
+        combat = false
+        issecretvalue, C_Spell.GetSpellCooldown = oldSecretCheck, oldSpellCooldown
+        C_Spell.GetSpellCooldownDuration = nil
         event("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
         equal(outfitChoice.cooldown.duration, 0, "the initial outfit does not start a cooldown")
         activeID = 501

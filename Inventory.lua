@@ -222,9 +222,15 @@ end
 
 function ns.SpellCooldown(id)
     if C_Spell and C_Spell.GetSpellCooldown then
-        local info = ns.Plain(C_Spell.GetSpellCooldown(id))
+        local info = C_Spell.GetSpellCooldown(id)
+        if issecretvalue and issecretvalue(info) then return nil, nil, nil, nil, true end
         if info then
-            return ns.Plain(info.startTime), ns.Plain(info.duration), ns.Plain(info.isEnabled), ns.Plain(info.modRate)
+            local start, duration, enabled, rate = info.startTime, info.duration, info.isEnabled, info.modRate
+            if issecretvalue and (issecretvalue(start) or issecretvalue(duration)
+                or issecretvalue(enabled) or issecretvalue(rate)) then
+                return nil, nil, nil, nil, true
+            end
+            return start, duration, enabled, rate
         end
     elseif GetSpellCooldown then
         local start, duration, enabled, rate = GetSpellCooldown(id)
