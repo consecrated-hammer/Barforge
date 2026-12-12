@@ -220,6 +220,18 @@ function ns.ItemCooldown(id)
     return ns.Plain(start), ns.Plain(duration), ns.Plain(enabled)
 end
 
+function ns.SpellCooldown(id)
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local info = ns.Plain(C_Spell.GetSpellCooldown(id))
+        if info then
+            return ns.Plain(info.startTime), ns.Plain(info.duration), ns.Plain(info.isEnabled), ns.Plain(info.modRate)
+        end
+    elseif GetSpellCooldown then
+        local start, duration, enabled, rate = GetSpellCooldown(id)
+        return ns.Plain(start), ns.Plain(duration), ns.Plain(enabled), ns.Plain(rate)
+    end
+end
+
 local function readSlot(bag, slot)
     if bags.GetContainerItemInfo then
         local info = bags.GetContainerItemInfo(bag, slot)

@@ -329,10 +329,11 @@ HC.Profiles:Setup({
 local frame = CreateFrame("Frame")
 for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED",
-    "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
+    "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "TOYS_UPDATED", "NEW_MOUNT_ADDED",
     "MOUNT_JOURNAL_USABILITY_CHANGED", "SPELLS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
-    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRANSMOG_OUTFITS_CHANGED", "CURSOR_CHANGED",
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
+    "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "CURSOR_CHANGED",
 }) do
     if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(event) then
         frame:RegisterEvent(event)
@@ -352,8 +353,10 @@ frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
             ns.CheckMountCursor()
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             if ns.Plain(arg) == "player" then ns.ConfirmSpellUse(ns.Plain(spellID)) end
-        elseif event == "BAG_UPDATE_COOLDOWN" then
+        elseif event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
             ns.UpdateButtonDetails()
+        elseif event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then
+            ns.UpdateOutfitCooldown()
         elseif event == "GET_ITEM_INFO_RECEIVED" then
             if ns.waitingItems[arg] then
                 ns.waitingItems[arg] = nil
@@ -365,6 +368,7 @@ frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
             ns.RefreshPreview()
         elseif event ~= "PLAYER_REGEN_ENABLED" or ns.pendingRefresh then
             if event == "BAG_UPDATE_DELAYED" then ns.ConfirmConsumedItems() end
+            if event == "PLAYER_ENTERING_WORLD" or event == "TRANSMOG_OUTFITS_CHANGED" then ns.UpdateOutfitCooldown() end
             ns.QueueRefresh()
         end
     end

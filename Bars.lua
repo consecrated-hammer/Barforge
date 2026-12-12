@@ -192,6 +192,23 @@ local function createButton(parent, index, owner)
     return button
 end
 
+local activeOutfit, outfitChangedAt
+-- The outfit API reports the active outfit, but does not expose a cooldown query.
+local OUTFIT_COOLDOWN = 3
+
+function ns.UpdateOutfitCooldown()
+    local outfits = C_TransmogOutfitInfo
+    if not (outfits and outfits.GetActiveOutfitID) then return end
+    local id = ns.Plain(outfits.GetActiveOutfitID())
+    if type(id) ~= "number" or id == activeOutfit then return end
+    local changed = activeOutfit ~= nil
+    activeOutfit = id
+    if changed then
+        outfitChangedAt = GetTime()
+        ns.UpdateButtonDetails()
+    end
+end
+
 local function updateDetails(button)
     local entry = button.entry
     if not entry then return end
@@ -199,12 +216,18 @@ local function updateDetails(button)
     local count = isItem and (ns.ItemCount(entry.id) or entry.count or 0)
     button.count:SetText(count or "")
     button.icon:SetDesaturated(count == 0)
-    local start, duration, enabled
+    local start, duration, enabled, rate
     if isItem or entry.kind == "toy" then
         start, duration, enabled = ns.ItemCooldown(entry.id)
+    elseif entry.kind == "outfit" then
+        if outfitChangedAt and GetTime() < outfitChangedAt + OUTFIT_COOLDOWN then
+            start, duration = outfitChangedAt, OUTFIT_COOLDOWN
+        end
+    elseif entry.kind == "spell" and not button.mountID then
+        start, duration, enabled, rate = ns.SpellCooldown(entry.id)
     end
     if start and duration and start > 0 and duration > 0 and enabled ~= 0 and enabled ~= false then
-        button.cooldown:SetCooldown(start, duration)
+        button.cooldown:SetCooldown(start, duration, rate or 1)
     else
         button.cooldown:SetCooldown(0, 0)
     end
@@ -229,7 +252,7 @@ local function setEntry(button, entry, size, category)
     button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
     button.icon:SetTexture(entry and (entry.icon or EMPTY_ICON))
-    if entry then updateDetails(button) end
+    if entry then updateDetails(button) else button.cooldown:SetCooldown(0, 0) end
     button:SetShown(entry ~= nil)
 end
 

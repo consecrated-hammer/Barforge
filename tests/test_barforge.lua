@@ -931,13 +931,49 @@ local function run(forever, saved)
         ns.OpenCategoryBars("outfits")
         menuChoice(ns.BarLabel(11))
         ns.HammerCore.Menu:Close()
+        assert(ns.AddEntry(11, "spell", 123))
         local categoryButton
         for _, button in ipairs(custom.buttons) do
             if button:GetAttribute("barforgeFlyout") == "outfits" then categoryButton = button end
         end
         equal(assert(categoryButton):GetAttribute("outfit-index1"), 1, "the outfits category starts with the first saved slot")
-        equal(custom.flyouts.outfits.buttons[1]:GetAttribute("outfit-index1"), 5, "other saved outfits are secure flyout choices")
+        local outfitChoice = custom.flyouts.outfits.buttons[1]
+        equal(outfitChoice:GetAttribute("outfit-index1"), 5, "other saved outfits are secure flyout choices")
+        local timestamp, activeID = 100, 901
+        local oldGetTime = GetTime
+        GetTime = function() return timestamp end
+        C_TransmogOutfitInfo.GetActiveOutfitID = function() return activeID end
+        local spellButton
+        for _, button in ipairs(custom.buttons) do
+            if button.entry and button.entry.id == 123 then spellButton = button end
+        end
+        assert(spellButton, "fixture has a regular spell on the same bar")
+        for _, button in ipairs({ categoryButton, outfitChoice, spellButton }) do
+            button.cooldown.SetCooldown = function(self, start, duration, rate)
+                self.start, self.duration, self.rate = start, duration, rate
+            end
+        end
+        C_Spell.GetSpellCooldown = function(id)
+            if id == 123 then return { startTime = 99, duration = 20, isEnabled = true, modRate = 1.5 } end
+        end
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldown.duration, 20, "regular spells use the game-reported cooldown")
+        equal(spellButton.cooldown.rate, 1.5, "the game-reported spell cooldown rate is preserved")
+        event("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+        equal(outfitChoice.cooldown.duration, 0, "the initial outfit does not start a cooldown")
+        activeID = 501
+        event("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+        equal(categoryButton.cooldown.duration, 3, "a confirmed swap puts the category button on cooldown")
+        equal(outfitChoice.cooldown.duration, 3, "the shared outfit cooldown is visible in the flyout")
+        timestamp = 101
+        event("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+        equal(outfitChoice.cooldown.start, 100, "a repeated notification cannot extend the cooldown")
+        timestamp = 103
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(outfitChoice.cooldown.duration, 0, "an expired outfit cooldown is cleared on refresh")
+        C_Spell.GetSpellCooldown, GetTime = nil, oldGetTime
         ns.SetBarCategory(11, "outfits", false)
+        table.remove(ns.db.bars[11].entries)
         table.remove(ns.db.bars[11].entries)
         table.remove(ns.db.bars[11].entries)
         table.remove(ns.db.bars[11].entries)
