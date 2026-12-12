@@ -249,10 +249,15 @@ local function updateDetails(button)
         local hidden
         start, duration, enabled, rate, hidden = ns.SpellCooldown(entry.id)
         if hidden then
-            if C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
+            if C_Spell and C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
                 local object = C_Spell.GetSpellCooldownDuration(entry.id)
-                if object then button.cooldown:SetCooldownFromDurationObject(object) end
+                if object then
+                    button.cooldown:SetCooldownFromDurationObject(object)
+                else
+                    button.cooldown:SetCooldown(0, 0)
+                end
             end
+            -- On clients without an opaque setter, an existing sweep expires on its own.
             return
         end
     end

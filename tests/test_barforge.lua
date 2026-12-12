@@ -1010,6 +1010,9 @@ local function run(forever, saved)
         spellButton.cooldown.SetCooldownFromDurationObject = function(self, object) self.durationObject = object end
         event("SPELL_UPDATE_COOLDOWN")
         equal(spellButton.cooldown.durationObject, durationObject, "combat cooldowns can use the native opaque duration object")
+        C_Spell.GetSpellCooldownDuration = function() end
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldown.duration, 0, "the native duration API can clear a missing cooldown")
         combat = false
         issecretvalue, C_Spell.GetSpellCooldown = oldSecretCheck, oldSpellCooldown
         C_Spell.GetSpellCooldownDuration = nil
