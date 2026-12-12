@@ -815,9 +815,14 @@ local function run(forever, saved)
         local oldJournal, oldOutfits = C_MountJournal, C_TransmogOutfitInfo
         local outfit = { outfitID = 501, playerFacingOutfitIndex = 3, name = "Seafarer", icon = 132344 }
         local second = { outfitID = 901, playerFacingOutfitIndex = 1, name = "Rider", icon = 132345 }
+        local summons = {}
         C_MountJournal = {
             Pickup = oldJournal.Pickup,
-            GetMountFromSpell = oldJournal.GetMountFromSpell,
+            GetMountFromSpell = function(spell)
+                if spell == 107203 then return 439 end
+                return oldJournal.GetMountFromSpell(spell)
+            end,
+            SummonByID = function(id) summons[#summons + 1] = id end,
             GetMountInfoByID = function(id)
                 if id == 28 then return "Warband mount", 456, 132344 end
                 if id == 439 then return "Tyrael's Charger", 107203, 574565 end
@@ -842,7 +847,26 @@ local function run(forever, saved)
         equal(custom.buttons[4]:GetAttribute("spell1"), 459, "releasing over the drop zone resolves the displayed mount")
         ns.entryInput:SetText("mount:439")
         wow.Click(ns.entryAdd)
-        equal(custom.buttons[5]:GetAttribute("spell1"), 107203, "typed mount IDs become summon spells")
+        local mountButton = custom.buttons[5]
+        equal(mountButton.entry.id, 107203, "typed mount IDs retain the existing summon spell save format")
+        equal(mountButton:GetAttribute("spell1"), nil, "journal mounts do not also try to cast a spell")
+        mountButton.scripts.PostClick(mountButton, "LeftButton", true)
+        mountButton.scripts.PostClick(mountButton, "RightButton")
+        combat = true
+        mountButton.scripts.PostClick(mountButton, "LeftButton")
+        combat = false
+        equal(#summons, 0, "press, right-click and combat do not summon")
+        mountButton.scripts.PostClick(mountButton, "LeftButton")
+        equal(summons[1], 439, "clicking Tyrael's Charger calls the Mount Journal with its ID")
+        local bar = ns.db.bars[11]
+        bar.manualFlyouts[1] = "Mounts"
+        bar.entries[3].flyout, bar.entries[5].flyout = 1, 1
+        ns.Refresh()
+        local choice = custom.flyouts["group:1"].buttons[1]
+        choice.scripts.PostClick(choice, "LeftButton")
+        equal(summons[2], 439, "the existing saved mount also summons from a subgroup flyout")
+        bar.entries[3].flyout, bar.entries[5].flyout = nil, nil
+        bar.manualFlyouts[1] = nil
         table.remove(ns.db.bars[11].entries)
         ns.Refresh()
         local oldFoci, oldClearCursor = GetMouseFoci, ClearCursor
@@ -854,19 +878,19 @@ local function run(forever, saved)
         equal(#ns.db.bars[11].entries, 4, "release over a covering frame doesn't add a mount")
         GetMouseFoci = function() return { ns.dropZone } end
         ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
-        equal(custom.buttons[5]:GetAttribute("spell1"), 107203, "a journal release adds the same mount as its typed ID")
+        equal(custom.buttons[5].mountID, 439, "a journal release adds the same mount as its typed ID")
         equal(cleared, 1, "the focused drop clears the mount cursor")
         table.remove(ns.db.bars[11].entries)
         ns.Refresh()
         C_MountJournal.Pickup(5)
         ns.dropZone.scripts.OnEvent(ns.dropZone, "GLOBAL_MOUSE_UP", "LeftButton")
-        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "companion 137 MOUNT uses the journal pickup row")
+        equal(custom.buttons[5].mountID, 84, "companion 137 MOUNT uses the journal pickup row")
         equal(cleared, 2, "the companion mount drop clears the cursor")
         table.remove(ns.db.bars[11].entries)
         ns.Refresh()
         C_Spell.PickupSpell(23214)
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
-        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "spell pickup preserves the mount behind the companion cursor")
+        equal(custom.buttons[5].mountID, 84, "spell pickup preserves the mount behind the companion cursor")
         table.remove(ns.db.bars[11].entries)
         ns.Refresh()
         local oldTimer = C_Timer
@@ -880,7 +904,7 @@ local function run(forever, saved)
         event("CURSOR_CHANGED")
         expirePickup()
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)
-        equal(custom.buttons[5]:GetAttribute("spell1"), 23214, "a delayed spellbook cursor binds to its original spell")
+        equal(custom.buttons[5].mountID, 84, "a delayed spellbook cursor binds to its original mount")
         C_Timer = oldTimer
         GetCursorInfo = function() return "companion", 137, "CRITTER" end
         ns.dropZone.scripts.OnReceiveDrag(ns.dropZone)

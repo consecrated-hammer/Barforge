@@ -347,13 +347,21 @@ function ns.MountSpellID(id, displayIndex)
     end
 end
 
+-- Manual mounts from older saves are stored by their summon spell ID.
+function ns.JournalMountID(entry)
+    local journal = C_MountJournal
+    if not (journal and journal.SummonByID) then return end
+    local id = entry.mountID or (journal.GetMountFromSpell and ns.Plain(journal.GetMountFromSpell(entry.id)))
+    if type(id) == "number" and id > 0 then return id end
+end
+
 local function collectMounts(list)
     local journal = C_MountJournal
     if not (journal and journal.GetMountIDs and journal.GetMountInfoByID) then return end
     for _, id in ipairs(journal.GetMountIDs() or {}) do
         local _, spell, icon, _, _, _, favorite, _, _, hidden, collected = journal.GetMountInfoByID(id)
         if collected and favorite and not hidden and spell then
-            list[#list + 1] = { id = spell, icon = icon, level = 0, kind = "spell" }
+            list[#list + 1] = { id = spell, icon = icon, level = 0, kind = "spell", mountID = id }
         end
     end
 end

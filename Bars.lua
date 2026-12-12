@@ -173,9 +173,14 @@ local function createButton(parent, index, owner)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
     button:HookScript("PreClick", function(self, key)
-        if key == "LeftButton" and self.entry and not self.fishingPole then
+        if key == "LeftButton" and self.entry and not self.fishingPole and not self.mountID then
             ns.BeginUse(self.category, self.entry, index)
         end
+    end)
+    button:HookScript("PostClick", function(self, key, down)
+        if key ~= "LeftButton" or down or not self.mountID or ns.InCombat() then return end
+        ns.BeginUse(self.category, self.entry, index)
+        C_MountJournal.SummonByID(self.mountID)
     end)
     button:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
@@ -212,6 +217,8 @@ local function setEntry(button, entry, size, category)
     Look.StyleButton(button, ns.db.bars[button.barIndex].buttonOutline)
     local action = button.fishingPole or entry
     local kind = action and (action.kind or "item")
+    button.mountID = kind == "spell" and ns.JournalMountID(action) or nil
+    if button.mountID then kind = nil end
     button:SetAttribute("type1", kind)
     button:SetAttribute("item1", kind == "item" and ("item:" .. action.id) or nil)
     button:SetAttribute("toy1", kind == "toy" and entry.id or nil)
