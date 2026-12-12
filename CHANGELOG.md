@@ -7,6 +7,16 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-12
+
+- **Either click works.** Left- and right-click both use the button or flyout
+  choice by default. Set each one under **Bars → Buttons**. Shift-right-click
+  pins a flyout, or turn off **Use on right-click** to pin with plain right-click.
+- **Mount buttons summon from the Mount Journal.** This works with the mounts
+  already on your bars, including ones in subgroups.
+- **Give that outfit a moment.** Saved outfits share a three-second cooldown
+  sweep after a swap. Spell buttons also show their game-reported cooldowns.
+
 ## [1.3.0] - 2026-12-10
 
 New bars come with a guide now, and it sparkles.

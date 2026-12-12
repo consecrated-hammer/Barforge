@@ -5,6 +5,11 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.3.1", date = "2026-12-12", items = {
+        { title = "Either click works", text = "Left- and right-click use the button by default. Set them separately under Bars → Buttons. Shift-right-click pins a flyout, or plain right-click if you turn right-click use off.", page = "Bars" },
+        { title = "Mounts from the journal", text = "Mount buttons now summon through the Mount Journal, including mounts you already put in subgroups." },
+        { title = "Give that outfit a moment", text = "Outfit buttons show a shared three-second cooldown sweep after a swap. Spells also show their game-reported cooldowns." },
+    } },
     { version = "1.3.0", date = "2026-12-10", items = {
         { title = "A wizard for new bars", text = "Add bar now walks you through each step, starting from a ready-made set if you like. The things worth clicking glow until you do. Turn it off on Visibility.",
             page = "Bars" },
