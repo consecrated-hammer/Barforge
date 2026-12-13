@@ -7,6 +7,13 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-13
+
+- **Dress up your bars.** Barforge now supports Masque. With Masque enabled,
+  go to **Bars → Buttons → Button outline** and choose **Masque**, then use
+  `/msq` to pick a skin for each bar. The bar, its flyouts, and its preview
+  all match.
+
 ## [1.3.1] - 2026-12-12
 
 - **Either click works.** Left- and right-click both use the button or flyout

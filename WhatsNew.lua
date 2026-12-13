@@ -5,6 +5,9 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.3.2", date = "2026-12-13", items = {
+        { title = "Dress up your bars", text = "Barforge now supports Masque. With Masque enabled, go to Bars → Buttons → Button outline and choose Masque, then use /msq to pick a skin for each bar. The bar, its flyouts, and its preview all match.", page = "Bars" },
+    } },
     { version = "1.3.1", date = "2026-12-12", items = {
         { title = "Either click works", text = "Left- and right-click use the button by default. Set them separately under Bars → Buttons. Shift-right-click pins a flyout, or plain right-click if you turn right-click use off.", page = "Bars" },
         { title = "Mounts from the journal", text = "Mount buttons now summon through the Mount Journal, including mounts you already put in subgroups." },
