@@ -7,6 +7,12 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-13
+
+- **Skins that survive a reload.** Masque skins keep their shape after
+  `/reload`. Before, a skin could shrink and wander off its button, which is
+  not the look anyone picked in `/msq`.
+
 ## [1.3.2] - 2026-12-13
 
 - **Dress up your bars.** Barforge now supports Masque. With Masque enabled,

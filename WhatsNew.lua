@@ -5,6 +5,9 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.3.3", date = "2026-12-13", items = {
+        { title = "Skins that survive a reload", text = "Masque skins keep their shape after /reload. Before, a skin could shrink and wander off its button, which is not the look anyone picked in /msq.", page = "Bars" },
+    } },
     { version = "1.3.2", date = "2026-12-13", items = {
         { title = "Dress up your bars", text = "Barforge now supports Masque. With Masque enabled, go to Bars → Buttons → Button outline and choose Masque, then use /msq to pick a skin for each bar. The bar, its flyouts, and its preview all match.", page = "Bars" },
     } },
