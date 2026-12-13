@@ -196,6 +196,7 @@ end
 
 function Preview:Hide()
     if self.window then self.window:Hide() end
+    self:Refresh()
     local settings = ns.HammerCore.Settings
     if settings and settings.RefreshHeaderAction then settings:RefreshHeaderAction() end
 end
@@ -320,11 +321,15 @@ local function capped()
 end
 
 function Preview:Refresh()
-    if not self:IsShown() then return end
+    if not self:IsShown() then
+        for _, button in ipairs(self.icons or {}) do ns.Look.ClearMasque(button) end
+        return
+    end
     self:RefreshControls()
     local index = ns.selectedBar
     local bar = index and ns.db.bars[index]
     if not (bar and bar.created) then
+        for _, button in ipairs(self.icons) do ns.Look.ClearMasque(button) end
         self.note:SetText("Add a bar to preview it.")
         self.frame:Hide()
         self.groups = {}
@@ -358,7 +363,7 @@ function Preview:Refresh()
         button:SetSize(size, size)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, y)
-        ns.Look.StyleButton(button, bar.buttonOutline)
+        ns.Look.StyleButton(button, bar.buttonOutline, index)
         button.icon:SetTexture(texture)
         button.entry, button.flyout, button.group = entry, nil, nil
         button.marker:SetText("")
@@ -387,7 +392,10 @@ function Preview:Refresh()
         end
         self.groups[i] = { main = main, choices = choices }
     end
-    for i = used + 1, #self.icons do self.icons[i]:Hide() end
+    for i = used + 1, #self.icons do
+        ns.Look.ClearMasque(self.icons[i])
+        self.icons[i]:Hide()
+    end
     self.open, self.pinned = nil, nil
     -- A pinned flyout survives a refresh, as on the bar.
     if pinnedBefore and self.groups[pinnedBefore] and #self.groups[pinnedBefore].choices > 0 then

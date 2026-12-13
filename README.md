@@ -76,7 +76,9 @@ already have. To build bars yourself:
     right-click use to pin flyouts with plain right-click.
     **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
     Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
-    Blizzard-style, and None. **Show item tooltips** also works when you
+    Blizzard-style, and None. With Masque enabled, choose **Masque** and use
+    `/msq` to pick a skin for each bar, its flyouts and preview.
+    **Show item tooltips** also works when you
     hover over an icon on screen in Edit Mode, and **Show choices on hover**
     opens its flyout there too.
   - **Visibility** sets combat, target, group, and mount rules, with options

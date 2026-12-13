@@ -1483,14 +1483,20 @@ end
 
 -- ── Edit bar: buttons ─────────────────────────────────────────────────────
 
+local outlineStyles, outlineLabels = { "BARFORGE", "BLIZZARD", "NONE" }, { "Barforge", "Blizzard-style", "None" }
+local masqueStyles, masqueLabels = { "BARFORGE", "BLIZZARD", "NONE", "MASQUE" },
+    { "Barforge", "Blizzard-style", "None", "Masque" }
+
 local function buildButtons(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
         _, y = UI.Header(frame, "Appearance", y, Look.barIcon)
         local outlineGet, outlineSet = barSetting("buttonOutline")
         local _, outlineButton
-        _, y, outlineButton = UI.Dropdown(frame, "Button outline", "Choose a border for this bar's buttons and flyouts.", y,
-            { "BARFORGE", "BLIZZARD", "NONE" }, { "Barforge", "Blizzard-style", "None" }, outlineGet, outlineSet)
+        _, y, outlineButton = UI.Dropdown(frame, "Button outline",
+            "Choose a border for this bar's buttons and flyouts. When Masque is enabled, choose Masque here and pick a skin in /msq.", y,
+            function() return Look.Masque() and masqueStyles or outlineStyles end,
+            function() return Look.Masque() and masqueLabels or outlineLabels end, outlineGet, outlineSet)
         wizardSparkle(outlineButton, TAB_BUTTONS, "OnClick")
         _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
         local get, set = barSetting("tooltips")

@@ -256,11 +256,12 @@ local function place(overlay, index, config)
         button:SetPoint("TOPLEFT", overlay, "TOPLEFT", G.offset(layout, i))
         if live then
             button.entry = frame.buttons[i].entry
+            Look.ClearMasque(button.art)
             button.art:Hide()
         else
             local group = groups[i]
             button.entry = group and group.entries[1]
-            Look.StyleButton(button.art, config.buttonOutline)
+            Look.StyleButton(button.art, config.buttonOutline, index)
             button.art.icon:SetTexture(group and group.icons[1] or G.EMPTY_ICON)
             button.art:SetAlpha(sample and 0.35 or 0.6)
             button.art:Show()
@@ -270,6 +271,7 @@ local function place(overlay, index, config)
     for i = count + 1, #overlay.buttons do
         local button = overlay.buttons[i]
         button.entry = nil
+        Look.ClearMasque(button.art)
         if overlay.hover == button then button:GetScript("OnLeave")(button) end
         button:Hide()
     end

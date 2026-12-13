@@ -36,6 +36,7 @@ local function run(forever, saved)
     local createFrame, children = CreateFrame, {}
     CreateFrame = function(kind, name, parent, ...)
         local frame = createFrame(kind, name, parent, ...)
+        frame.GetObjectType = function() return kind end
         children[frame] = {}
         if children[parent] then
             local siblings = children[parent]
@@ -580,6 +581,65 @@ local function run(forever, saved)
         ns.Refresh()
         equal(potions.buttons[1].actionFrame:IsShown(), false, "None removes the Blizzard outline")
         equal(potions.buttons[1].backdrop.edgeFile, nil, "None leaves no flat edge")
+
+        local oldLibStub, groups = LibStub, {}
+        local masque = {}
+        function masque:Group(addon, label, id)
+            equal(addon, "Barforge", "Masque settings appear under Barforge")
+            assert(not groups[id], "a bar reuses its Masque group")
+            local group = { label = label, buttons = {}, reskins = 0 }
+            function group:AddButton(button, regions) self.buttons[button] = regions end
+            function group:RemoveButton(button) self.buttons[button] = nil end
+            function group:ReSkin(button)
+                assert(self.buttons[button], "only registered buttons are reskinned")
+                self.reskins = self.reskins + 1
+            end
+            function group:SetName(name) self.label = name end
+            groups[id] = group
+            return group
+        end
+        LibStub = nil
+        ns.db.bars[1].buttonOutline = "MASQUE"
+        ns.Refresh()
+        local main = potions.buttons[1]
+        equal(main.outlineStyle, "BARFORGE", "an unavailable Masque style falls back")
+        equal(ns.db.bars[1].buttonOutline, "MASQUE", "fallback preserves the saved choice")
+        local originalIcon, originalCooldown = main.icon, main.cooldown
+        local leftAction, rightAction = main:GetAttribute("item1"), main:GetAttribute("item2")
+        LibStub = function(name) if name == "Masque" then return masque end end
+        event("ADDON_LOADED", "Masque")
+        local group = assert(groups["bar-1"])
+        local previewMain = ns.Preview.groups[1].main
+        for _, button in ipairs({ main, alternativeCount, previewMain, ns.Preview.groups[1].choices[1] }) do
+            local art = button.masque.frame
+            equal(group.buttons[art].Icon, button.icon, "live and preview buttons share their bar's skin")
+            equal(art:IsMouseEnabled(), false, "the Masque art cannot intercept input")
+        end
+        equal(group.buttons[main.masque.frame].Cooldown, main.cooldown, "live cooldowns use the skinned region")
+        equal(main:GetAttribute("item1"), leftAction, "skinning preserves the secure left-click action")
+        equal(main:GetAttribute("item2"), rightAction, "skinning preserves the secure right-click action")
+        local bar, otherBar = ns.db.bars[1], ns.db.bars[2]
+        local oldLabel, oldSize = bar.label, bar.size
+        bar.label, bar.size, otherBar.buttonOutline = "Renamed", 44, "MASQUE"
+        ns.Refresh()
+        equal(group.label, "Renamed", "renaming keeps the same skin group")
+        assert(group.reskins > 0, "resizing reapplies the skin")
+        ns.SelectBar(2)
+        equal(group.buttons[previewMain.masque.frame], nil, "switching previews removes stale group membership")
+        equal(previewMain.masque.group, groups["bar-2"], "the preview adopts the selected bar's group")
+        ns.Preview:Hide()
+        equal(previewMain.masque.group, nil, "closing the preview unregisters its buttons")
+        bar.label, bar.size, otherBar.buttonOutline = oldLabel, oldSize, "BARFORGE"
+        ns.SelectBar(1)
+        ns.Preview:Show()
+        ns.db.bars[1].buttonOutline = "BLIZZARD"
+        ns.Refresh()
+        equal(group.buttons[main.masque.frame], nil, "switching outlines unregisters the live button")
+        equal(main.masque.frame:IsShown(), false, "the entire Masque art is hidden after switching")
+        equal(main.icon, originalIcon, "the built-in icon is restored")
+        equal(main.cooldown, originalCooldown, "the built-in cooldown is restored")
+        equal(main.actionFrame:IsShown(), true, "the selected built-in outline is restored")
+        LibStub = oldLibStub
         ns.db.bars[1].buttonOutline = "BARFORGE"
         ns.Refresh()
         C_Texture = textureAPI

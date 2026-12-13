@@ -6,6 +6,7 @@
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## AllowLoadGameType: camelot
 ## SavedVariables: BarforgeDB
+## OptionalDeps: Masque
 ## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## X-License: GPL-3.0

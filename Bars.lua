@@ -269,15 +269,15 @@ local function updateDetails(button)
 end
 
 local function setEntry(button, entry, size, category)
-    local previous = button.entry
-    if not (previous and entry and previous.kind == entry.kind and previous.id == entry.id) then
-        button.cooldown:SetCooldown(0, 0)
-    end
+    local previous, cooldown = button.entry, button.cooldown
     button.entry, button.category = entry, category
     button.fishingPole = ns.FishingEquipTarget(entry, button.barIndex)
     button:SetSize(size, size)
     local bar = ns.db.bars[button.barIndex]
-    Look.StyleButton(button, bar.buttonOutline)
+    Look.StyleButton(button, entry and bar.buttonOutline, button.barIndex)
+    if cooldown ~= button.cooldown or not (previous and entry and previous.kind == entry.kind and previous.id == entry.id) then
+        button.cooldown:SetCooldown(0, 0)
+    end
     local action = button.fishingPole or entry
     local kind = action and (action.kind or "item")
     button.mountID = kind == "spell" and ns.JournalMountID(action) or nil
@@ -390,10 +390,13 @@ local function ensurePreview()
     return preview
 end
 
-local function drawGhost(view, index, config, layout, icon, alpha)
+local function drawGhost(view, index, barIndex, config, layout, icon, alpha)
     local button = view.icons[index]
     if not icon then
-        if button then button:Hide() end
+        if button then
+            Look.ClearMasque(button)
+            button:Hide()
+        end
         return
     end
     if not button then
@@ -403,7 +406,7 @@ local function drawGhost(view, index, config, layout, icon, alpha)
     button:SetSize(config.size, config.size)
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", view, "TOPLEFT", buttonOffset(layout, index))
-    Look.StyleButton(button, config.buttonOutline)
+    Look.StyleButton(button, config.buttonOutline, barIndex)
     button.icon:SetTexture(icon)
     button:SetAlpha(alpha)
     button:Show()
@@ -425,14 +428,17 @@ function ns.UpdateDragPreview(index)
     for i = 1, math.max(1, count, #view.icons) do
         local button = i <= count and frame.buttons[i]
         local icon = i <= math.max(1, count) and (button and button.icon:GetTexture() or EMPTY_ICON)
-        drawGhost(view, i, config, layout, icon, count > 0 and 0.85 or 0.35)
+        drawGhost(view, i, index, config, layout, icon, count > 0 and 0.85 or 0.35)
     end
     view.index, view.x, view.y = index, layout.x, layout.y
     view:Show()
 end
 
 function ns.HideDragPreview()
-    if preview then preview:Hide() end
+    if preview then
+        for _, button in ipairs(preview.icons) do Look.ClearMasque(button) end
+        preview:Hide()
+    end
 end
 
 -- The settings preview, as in Salve and Buffsmith: while settings are open
@@ -471,7 +477,10 @@ function ns.RefreshPreview()
     local open = settings and settings.IsShown and settings:IsShown()
     -- Edit mode already draws every bar where it sits.
     if editing or not (ns.previewOn and open and config and config.created) then
-        if settingsPreview then settingsPreview:Hide() end
+        if settingsPreview then
+            for _, button in ipairs(settingsPreview.icons) do Look.ClearMasque(button) end
+            settingsPreview:Hide()
+        end
         return
     end
     if not settingsPreview then
@@ -498,7 +507,7 @@ function ns.RefreshPreview()
     view:SetBackdropBorderColor(Look.Unpack("barforge"))
     view.label:SetText(ns.BarLabel(index) .. (sample and "  (empty)" or ""))
     for i = 1, math.max(#icons, #view.icons) do
-        drawGhost(view, i, config, layout, not live and icons[i], sample and 0.35 or 0.9)
+        drawGhost(view, i, index, config, layout, not live and icons[i], sample and 0.35 or 0.9)
     end
     view.index, view.live = index, live
     view:Show()
@@ -899,6 +908,7 @@ local function renderBar(index, config, groups)
         frame.grip:ClearAllPoints()
         frame.grip:SetPoint("BOTTOMLEFT", UIParent, "CENTER", layout.x + layout.gripX, layout.y + layout.gripY)
     end
+    local usedFlyouts = {}
     for i = 1, math.max(used, #frame.buttons) do
         local group = i <= used and groups[i]
         local button = frame.buttons[i]
@@ -914,8 +924,14 @@ local function renderBar(index, config, groups)
         if group and group.key then
             button.flyoutKey = group.key
             side = placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
+            if side then usedFlyouts[group.key] = true end
         end
         button.tooltipAnchor = side == "RIGHT" and "ANCHOR_LEFT" or nil
+    end
+    for key, panel in pairs(frame.flyouts) do
+        if not usedFlyouts[key] then
+            for _, button in ipairs(panel.buttons) do Look.ClearMasque(button) end
+        end
     end
 
     local driver = used > 0 and ns.VisibilityDriver(config) or "hide"

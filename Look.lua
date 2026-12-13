@@ -6,6 +6,8 @@ ns.Look = Look
 local Theme = ns.HammerCore.Theme
 
 local ACTION_FRAME = "UI-HUD-ActionBar-IconFrame"
+local HIGHLIGHT = "Interface\\Buttons\\ButtonHilight-Square"
+local masqueGroups = {}
 
 function Look.ButtonIcon(button)
     local icon = button:CreateTexture(nil, "ARTWORK")
@@ -20,8 +22,99 @@ function Look.GhostButton(parent)
     return button
 end
 
-function Look.StyleButton(button, style)
+function Look.Masque()
+    return LibStub and LibStub("Masque", true)
+end
+
+local function masqueGroup(index)
+    local masque = Look.Masque()
+    if not masque then return end
+    local name = ns.BarLabel(index)
+    local record = masqueGroups[index]
+    if not record then
+        local group = masque:Group("Barforge", name, "bar-" .. index)
+        record = { group = group, name = name }
+        masqueGroups[index] = record
+    elseif record.name ~= name and record.group.SetName then
+        record.group:SetName(name)
+        record.name = name
+    end
+    return record.group
+end
+
+local function masqueArt(button)
+    -- Masque can create its own textures. Keep all of them on one art frame
+    -- so turning it off can hide the entire skin without touching the action.
+    local highlight = button:GetObjectType() == "Button"
+    local art = CreateFrame(highlight and "Button" or "Frame", nil, button)
+    art:SetAllPoints()
+    art:SetFrameLevel(button:GetFrameLevel())
+    art:EnableMouse(false)
+    local icon = Look.ButtonIcon(art)
+    icon:SetAllPoints()
+    local regions = { Icon = icon, Normal = art:CreateTexture(nil, "ARTWORK") }
+    local originalHighlight
+    if highlight then
+        originalHighlight = button:GetHighlightTexture()
+        art:SetHighlightTexture(HIGHLIGHT, "ADD")
+        regions.Highlight = art:GetHighlightTexture()
+        button:HookScript("OnEnter", function() art:LockHighlight() end)
+        button:HookScript("OnLeave", function() art:UnlockHighlight() end)
+    end
+    if button.cooldown then
+        local cooldown = CreateFrame("Cooldown", nil, art, "CooldownFrameTemplate")
+        cooldown:SetAllPoints(icon)
+        cooldown:EnableMouse(false)
+        regions.Cooldown = cooldown
+    end
+    local skin = { frame = art, regions = regions, icon = button.icon, cooldown = button.cooldown,
+        highlight = originalHighlight }
+    button.masque = skin
+    return skin
+end
+
+function Look.ClearMasque(button)
+    local skin = button.masque
+    if not (skin and skin.group) or ns.InCombat() then return end
+    skin.group:RemoveButton(skin.frame)
+    skin.group, skin.size = nil, nil
+    skin.frame:Hide()
+    button.icon, button.cooldown = skin.icon, skin.cooldown
+    button.icon:Show()
+    if button.cooldown then button.cooldown:Show() end
+    if skin.highlight then skin.highlight:SetAlpha(1) end
+    button.outlineStyle = nil
+end
+
+function Look.StyleButton(button, style, barIndex)
     style = style or "BARFORGE"
+    local skin = button.masque
+    if style == "MASQUE" and barIndex and not ns.InCombat() then
+        local group = masqueGroup(barIndex)
+        if group then
+            if skin and skin.group ~= group then Look.ClearMasque(button) end
+            skin = skin or masqueArt(button)
+            local size = ns.db.bars[barIndex].size
+            if not skin.group then
+                if button.actionFrame then button.actionFrame:Hide() end
+                button:SetBackdrop(nil)
+                skin.icon:Hide()
+                if skin.cooldown then skin.cooldown:Hide() end
+                if skin.highlight then skin.highlight:SetAlpha(0) end
+                button.icon, button.cooldown = skin.regions.Icon, skin.regions.Cooldown
+                skin.frame:Show()
+                group:AddButton(skin.frame, skin.regions, nil, true)
+                skin.group = group
+            elseif size ~= skin.size then
+                group:ReSkin(skin.frame)
+            end
+            skin.size, button.outlineStyle = size, style
+            return
+        end
+    end
+    if skin and skin.group and ns.InCombat() then return end
+    Look.ClearMasque(button)
+    if style == "MASQUE" then style = "BARFORGE" end
     if button.outlineStyle == style then return end
     button.outlineStyle = style
     local inset = 1

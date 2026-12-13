@@ -342,13 +342,13 @@ for _, event in ipairs({
 end
 frame:SetScript("OnEvent", function(self, event, arg, detail, spellID)
     if event == "ADDON_LOADED" then
+        if arg == "Masque" and ns.db then ns.QueueRefresh() end
         if arg ~= addonName then return end
         initDefaults()
         HC.Profiles:Ready()
         initDefaults()
         ns.StarterPending()
         HC:Start()
-        self:UnregisterEvent(event)
     elseif ns.db then
         if event == "CURSOR_CHANGED" then
             ns.CheckMountCursor()
