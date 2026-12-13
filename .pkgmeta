@@ -2,6 +2,9 @@
 # Barforge folder; both TOCs ship inside it.
 package-as: Barforge
 
+optional-dependencies:
+  - masque
+
 # HammerCore is vendored and committed, not a packager external.
 enable-nolib-creation: no
 

@@ -611,11 +611,11 @@ local function run(forever, saved)
         local group = assert(groups["bar-1"])
         local previewMain = ns.Preview.groups[1].main
         for _, button in ipairs({ main, alternativeCount, previewMain, ns.Preview.groups[1].choices[1] }) do
-            local art = button.masque.frame
+            local art = button.hcMasque.frame
             equal(group.buttons[art].Icon, button.icon, "live and preview buttons share their bar's skin")
             equal(art:IsMouseEnabled(), false, "the Masque art cannot intercept input")
         end
-        equal(group.buttons[main.masque.frame].Cooldown, main.cooldown, "live cooldowns use the skinned region")
+        equal(group.buttons[main.hcMasque.frame].Cooldown, main.cooldown, "live cooldowns use the skinned region")
         equal(main:GetAttribute("item1"), leftAction, "skinning preserves the secure left-click action")
         equal(main:GetAttribute("item2"), rightAction, "skinning preserves the secure right-click action")
         local bar, otherBar = ns.db.bars[1], ns.db.bars[2]
@@ -627,26 +627,26 @@ local function run(forever, saved)
         ns.Refresh()
         local fresh = assert(otherFrame.buttons[oldCount + 1])
         equal(fresh.outlineStyle, "MASQUE", "a new live button starts directly in Masque")
-        equal(fresh.masque.icon:GetPoint(), "TOPLEFT", "a fresh skinned button's label anchor has bounds")
+        equal(fresh.hcMasque.icon:GetPoint(), "TOPLEFT", "a fresh skinned button's label anchor has bounds")
         table.remove(otherBar.entries)
         equal(group.label, "Renamed", "renaming keeps the same skin group")
         assert(group.reskins > 0, "resizing reapplies the skin")
-        assert(previewMain.marker:GetParent():GetFrameLevel() > previewMain.masque.frame:GetFrameLevel(),
+        assert(previewMain.marker:GetParent():GetFrameLevel() > previewMain.hcMasque.frame:GetFrameLevel(),
             "the preview flyout marker sits above the skin")
         combat = true
         ns.SelectBar(2)
-        equal(group.buttons[previewMain.masque.frame], nil, "switching previews removes stale group membership")
-        equal(previewMain.masque.group, groups["bar-2"], "the preview adopts the selected bar's group")
+        equal(group.buttons[previewMain.hcMasque.frame], nil, "switching previews removes stale group membership")
+        equal(previewMain.hcMasque.group, groups["bar-2"], "the preview adopts the selected bar's group")
         ns.Preview:Hide()
-        equal(previewMain.masque.group, nil, "closing the preview unregisters its buttons")
+        equal(previewMain.hcMasque.group, nil, "closing the preview unregisters its buttons")
         combat = false
         bar.label, bar.size, otherBar.buttonOutline = oldLabel, oldSize, "BARFORGE"
         ns.SelectBar(1)
         ns.Preview:Show()
         ns.db.bars[1].buttonOutline = "BLIZZARD"
         ns.Refresh()
-        equal(group.buttons[main.masque.frame], nil, "switching outlines unregisters the live button")
-        equal(main.masque.frame:IsShown(), false, "the entire Masque art is hidden after switching")
+        equal(group.buttons[main.hcMasque.frame], nil, "switching outlines unregisters the live button")
+        equal(main.hcMasque.frame:IsShown(), false, "the entire Masque art is hidden after switching")
         equal(main.icon, originalIcon, "the built-in icon is restored")
         equal(main.cooldown, originalCooldown, "the built-in cooldown is restored")
         equal(main.actionFrame:IsShown(), true, "the selected built-in outline is restored")
