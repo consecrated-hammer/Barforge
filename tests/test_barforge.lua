@@ -631,9 +631,10 @@ local function run(forever, saved)
         table.remove(otherBar.entries)
         equal(group.label, "Renamed", "renaming keeps the same skin group")
         assert(group.reskins > 0, "resizing reapplies the skin")
-        local before = group.reskins
-        main.hcMasque.frame.scripts.OnSizeChanged(main.hcMasque.frame, 42, 42)
-        equal(group.reskins, before + 1, "a late layout after /reload reapplies the skin")
+        local art = main.hcMasque.frame
+        equal(art:GetWidth(), 44, "the skin art carries the button's size before layout runs")
+        equal(art:GetHeight(), 44, "the skin art height matches the button")
+        equal(art.points[1][1], "CENTER", "the skin art is centred rather than sized by anchors")
         assert(previewMain.marker:GetParent():GetFrameLevel() > previewMain.hcMasque.frame:GetFrameLevel(),
             "the preview flyout marker sits above the skin")
         combat = true
