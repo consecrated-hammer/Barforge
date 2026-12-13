@@ -12,6 +12,8 @@ local masqueGroups = {}
 function Look.ButtonIcon(button)
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetPoint("TOPLEFT", 1, -1)
+    icon:SetPoint("BOTTOMRIGHT", -1, 1)
     return icon
 end
 
@@ -51,6 +53,7 @@ local function masqueArt(button)
     art:SetFrameLevel(button:GetFrameLevel())
     art:EnableMouse(false)
     local icon = Look.ButtonIcon(art)
+    icon:ClearAllPoints()
     icon:SetAllPoints()
     local regions = { Icon = icon, Normal = art:CreateTexture(nil, "ARTWORK") }
     local originalHighlight
@@ -73,9 +76,13 @@ local function masqueArt(button)
     return skin
 end
 
+local function cannotChangeSkin(button)
+    return button.barIndex and ns.InCombat()
+end
+
 function Look.ClearMasque(button)
     local skin = button.masque
-    if not (skin and skin.group) or ns.InCombat() then return end
+    if not (skin and skin.group) or cannotChangeSkin(button) then return end
     skin.group:RemoveButton(skin.frame)
     skin.group, skin.size = nil, nil
     skin.frame:Hide()
@@ -89,7 +96,7 @@ end
 function Look.StyleButton(button, style, barIndex)
     style = style or "BARFORGE"
     local skin = button.masque
-    if style == "MASQUE" and barIndex and not ns.InCombat() then
+    if style == "MASQUE" and barIndex and not cannotChangeSkin(button) then
         local group = masqueGroup(barIndex)
         if group then
             if skin and skin.group ~= group then Look.ClearMasque(button) end
@@ -112,7 +119,7 @@ function Look.StyleButton(button, style, barIndex)
             return
         end
     end
-    if skin and skin.group and ns.InCombat() then return end
+    if skin and skin.group and cannotChangeSkin(button) then return end
     Look.ClearMasque(button)
     if style == "MASQUE" then style = "BARFORGE" end
     if button.outlineStyle == style then return end

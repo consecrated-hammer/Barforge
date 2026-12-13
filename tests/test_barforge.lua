@@ -621,14 +621,25 @@ local function run(forever, saved)
         local bar, otherBar = ns.db.bars[1], ns.db.bars[2]
         local oldLabel, oldSize = bar.label, bar.size
         bar.label, bar.size, otherBar.buttonOutline = "Renamed", 44, "MASQUE"
+        local otherFrame = ns.frames[2]
+        local oldCount = #otherFrame.buttons
+        otherBar.entries[#otherBar.entries + 1] = { kind = "item", id = 15 }
         ns.Refresh()
+        local fresh = assert(otherFrame.buttons[oldCount + 1])
+        equal(fresh.outlineStyle, "MASQUE", "a new live button starts directly in Masque")
+        equal(fresh.masque.icon:GetPoint(), "TOPLEFT", "a fresh skinned button's label anchor has bounds")
+        table.remove(otherBar.entries)
         equal(group.label, "Renamed", "renaming keeps the same skin group")
         assert(group.reskins > 0, "resizing reapplies the skin")
+        assert(previewMain.marker:GetParent():GetFrameLevel() > previewMain.masque.frame:GetFrameLevel(),
+            "the preview flyout marker sits above the skin")
+        combat = true
         ns.SelectBar(2)
         equal(group.buttons[previewMain.masque.frame], nil, "switching previews removes stale group membership")
         equal(previewMain.masque.group, groups["bar-2"], "the preview adopts the selected bar's group")
         ns.Preview:Hide()
         equal(previewMain.masque.group, nil, "closing the preview unregisters its buttons")
+        combat = false
         bar.label, bar.size, otherBar.buttonOutline = oldLabel, oldSize, "BARFORGE"
         ns.SelectBar(1)
         ns.Preview:Show()
