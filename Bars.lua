@@ -809,9 +809,10 @@ local function buttonEntries(index, button)
         return ns.CategoryEntries(index, key, list)
     end
     local entries = {}
+    local hideMissing = ns.db.bars[index].hideMissing ~= false
     for _, stored in ipairs(button.members or { button.entry }) do
         local entry = ns.CustomEntry(stored)
-        if entry then entries[#entries + 1] = entry end
+        if entry and (not hideMissing or ns.EntryAvailable(entry)) then entries[#entries + 1] = entry end
     end
     return entries
 end

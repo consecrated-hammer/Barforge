@@ -936,9 +936,10 @@ local function run(forever, saved)
             end,
             SummonByID = function(id) summons[#summons + 1] = id end,
             GetMountInfoByID = function(id)
-                if id == 28 then return "Warband mount", 456, 132344 end
-                if id == 439 then return "Tyrael's Charger", 107203, 574565 end
-                if id == 137 then return "Swift Red Gryphon", 32289, 132344 end
+                if id == 28 then return "Warband mount", 456, 132344, nil, nil, nil, nil, nil, nil, nil, true end
+                if id == 439 then return "Tyrael's Charger", 107203, 574565, nil, nil, nil, nil, nil, nil, nil, true end
+                if id == 84 then return "Charger", 23214, 132345, nil, nil, nil, nil, nil, nil, nil, true end
+                if id == 137 then return "Swift Red Gryphon", 32289, 132344, nil, nil, nil, nil, nil, nil, nil, true end
             end,
             GetDisplayedMountInfo = function(index)
                 if index == 5 then return "Charger", 23214, 132345 end
@@ -1177,6 +1178,28 @@ local function run(forever, saved)
         bar.order = nil
         ns.Refresh()
         settings.pages.Bars.hcRefreshAll()
+    end
+    do
+        -- Profiles are shared: another character's custom items aren't here.
+        local bar = ns.db.bars[11]
+        local saved, oldKnown, oldJournal = bar.entries, IsPlayerSpell, C_MountJournal
+        IsPlayerSpell = function(id) return id == 7001 end
+        C_MountJournal = { SummonByID = function() end,
+            GetMountFromSpell = function(spell) if spell == 7003 then return 70 end end,
+            GetMountInfoByID = function() return "Unowned", 7003, 132344, nil, nil, nil, nil, nil, nil, nil, false end }
+        bar.entries = { { kind = "item", id = 4242 }, { kind = "spell", id = 7002 }, { kind = "spell", id = 7003 },
+            { kind = "item", id = 14 }, { kind = "spell", id = 7001 } }
+        ns.Refresh()
+        equal(custom.used, 2, "missing items, unknown spells and uncollected mounts are hidden")
+        equal(custom.buttons[1]:GetAttribute("item1"), "item:14", "items in the bags still show")
+        equal(custom.buttons[2]:GetAttribute("spell1"), 7001, "known spells still show")
+        bar.hideMissing = false
+        ns.Refresh()
+        equal(custom.used, 5, "turning the setting off shows every entry")
+        equal(custom.buttons[1].count:GetText(), 0, "a missing item shows a zero count when shown")
+        bar.hideMissing = nil
+        IsPlayerSpell, C_MountJournal, bar.entries = oldKnown, oldJournal, saved
+        ns.Refresh()
     end
     do
         local bar = ns.db.bars[11]

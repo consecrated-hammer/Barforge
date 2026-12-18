@@ -7,6 +7,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **Only what this character has.** Profiles are shared, so a custom button
+  can name an item this character has none of, or a spell or mount it never
+  learned. Barforge now leaves those off the bar instead of showing a grey
+  zero. Turn off **Bars → Buttons → Hide missing items** to show them again.
+
 ## [1.3.3] - 2026-12-13
 
 - **Skins that survive a reload.** Masque skins keep their shape after

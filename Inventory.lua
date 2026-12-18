@@ -532,6 +532,25 @@ function ns.CustomEntry(entry)
     return { kind = kind, id = id, icon = ns.Plain(icon) }
 end
 
+-- Profiles are shared, so a custom button can name an item this character
+-- has none of or a spell or mount it never learned.
+function ns.EntryAvailable(entry)
+    local kind = entry.kind
+    if not kind or kind == "item" then
+        return not itemCount or (ns.ItemCount(entry.id) or 0) > 0
+    elseif kind == "spell" then
+        local mountID = ns.JournalMountID(entry)
+        local journal = C_MountJournal
+        if mountID and journal.GetMountInfoByID then
+            return ns.Plain(select(11, journal.GetMountInfoByID(mountID))) == true
+        end
+        local book = C_SpellBook
+        if not (IsPlayerSpell or IsSpellKnown or (book and book.IsSpellKnown)) then return true end
+        return spellKnown(entry.id) and true or false
+    end
+    return true
+end
+
 ns.waitingItems = {}
 
 function ns.ScanInventory()
