@@ -52,14 +52,16 @@ CLIENTS = {
 }
 
 # Spell effect and aura numbers.
-EFFECT_HEAL, EFFECT_ENERGIZE, EFFECT_SUMMON_OBJECT = 10, 30, 50
+EFFECT_HEAL, EFFECT_RESURRECT, EFFECT_ENERGIZE, EFFECT_SUMMON_OBJECT, EFFECT_RESURRECT_NEW = 10, 18, 30, 50, 113
+# Soulstones and the novelty jumper cables use a dummy effect; their spell names give them away.
+RESURRECT_SPELL_WORDS = ("soulstone", "jumper cables")
 AURA_PERIODIC_HEAL, AURA_HEALTH_REGEN, AURA_MANA_REGEN, AURA_MOD_POWER_REGEN = 8, 84, 85, 21
 AURA_HEALTH_PERCENT, AURA_POWER_PERCENT = 20, 24  # newer food restores a share per tick
 HEALTH_AURAS = (AURA_PERIODIC_HEAL, AURA_HEALTH_REGEN, AURA_HEALTH_PERCENT)
 MANA_AURAS = (AURA_MANA_REGEN, AURA_MOD_POWER_REGEN, AURA_POWER_PERCENT)
 POWER_MANA = 0
 
-CLASS_CONSUMABLE, CLASS_TRADEGOODS = 0, 7
+CLASS_CONSUMABLE, CLASS_TRADEGOODS, CLASS_QUEST = 0, 7, 12
 SUB_POTION, SUB_FOOD, SUB_ENHANCEMENT, SUB_OTHER = 1, 5, 6, 8
 NOT_FOOD_SUBCLASSES = {1, 2, 3, 4, 6, 7}  # potion, elixir, flask, scroll, enhancement, bandage
 FOOD_SPELL_NAMES = ("food", "drink", "refreshment")
@@ -166,10 +168,15 @@ def label_items(tables: dict[str, list[dict]]) -> dict[int, tuple[str, str]]:
         spells = use_spells.get(item)
         if not name or not spells:
             continue
-        if cls not in (CLASS_CONSUMABLE, CLASS_TRADEGOODS):
-            labels[item] = (None, name, spells[0])
-            continue
         spell, lower = spells[0], name.lower()
+        revives = any(number(e["Effect"]) in (EFFECT_RESURRECT, EFFECT_RESURRECT_NEW) for e in spell_effects[spell])
+        # Jumper cables are miscellaneous armour on Forever; a real resurrect counts in any bag item but quest items.
+        if revives and cls != CLASS_QUEST:
+            labels[item] = ("resurrection", name, spell)
+            continue
+        if cls not in (CLASS_CONSUMABLE, CLASS_TRADEGOODS):
+            labels[item] = (None, name, spell)
+            continue
         regen = any(number(e["EffectAura"]) in HEALTH_AURAS + MANA_AURAS for e in spell_effects[spell])
         potion = cls == CLASS_CONSUMABLE and (sub == SUB_POTION or (sub in (0, SUB_OTHER) and "potion" in lower))
         food = not (cls == CLASS_CONSUMABLE and sub in NOT_FOOD_SUBCLASSES) and (
@@ -177,7 +184,9 @@ def label_items(tables: dict[str, list[dict]]) -> dict[int, tuple[str, str]]:
         enhancement = cls == CLASS_CONSUMABLE and not potion and not food and (
             sub == SUB_ENHANCEMENT or any(word in lower for word in ENHANCEMENT_WORDS)
             or lower.startswith("oil of ") or lower.endswith(" oil"))
-        if enhancement:
+        if any(word in spell_names.get(spell, "") for word in RESURRECT_SPELL_WORDS):
+            category = "resurrection"
+        elif enhancement:
             category = "enhancements"
         elif potion:
             health, mana = heals(spell), restores_mana(spell)
@@ -195,7 +204,8 @@ def label_items(tables: dict[str, list[dict]]) -> dict[int, tuple[str, str]]:
     return labels
 
 
-CATEGORY_ORDER = ("healthPotions", "manaPotions", "potions", "food", "drink", "buffFood", "enhancements")
+CATEGORY_ORDER = ("healthPotions", "manaPotions", "potions", "food", "drink", "buffFood", "enhancements",
+                  "resurrection")
 
 
 def render(label: str, build: str, table: dict[int, str], forever: bool) -> str:

@@ -95,6 +95,7 @@ Look.categoryIcons = {
     toys = ICON .. "INV_Misc_Spyglass_03",
     professions = ICON .. "Trade_BlackSmithing",
     classBuffs = ICON .. "Spell_Holy_WordFortitude",
+    resurrection = ICON .. "Spell_Holy_Resurrection",
     quest = ICON .. "INV_Misc_Note_06", bandages = ICON .. "INV_Misc_Bandage_15",
     scrolls = ICON .. "INV_Scroll_03", enhancements = ICON .. "INV_Stone_SharpeningStone_01",
     utility = ICON .. "INV_Misc_Gear_01",

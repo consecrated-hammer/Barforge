@@ -74,6 +74,11 @@ equal(ns.Classify(1179, 0, 5, "Lait glacé", false, "Boisson"), "drink", "French
 equal(ns.Classify(2862, 0, 8, "Pierre à aiguiser brute", false, "Aiguiser la lame"), "enhancements", "French sharpening stone")
 equal(ns.Classify(5997, 0, 2, "Élixir de défense mineure", false, "Défense mineure"), "elixirs",
     "an elixir sharing an oil's spell keeps its own category")
+equal(ns.Classify(16896, 0, 8, "Pierre d'âme majeure", false, "Résurrection de pierre d'âme"), "resurrection",
+    "a soulstone resurrects")
+equal(ns.Classify(8546, 0, 0, "Sels très odorants", false, "Sels"), "resurrection", "so do smelling salts")
+equal(ns.Classify(7148, 4, 0, "Câbles de démarrage gobelins", false, "Défibrillation"), "resurrection",
+    "jumper cables, which Forever files as armour")
 equal(ns.Classify(6948, 15, 0, "Pierre de foyer", false, "Pierre de foyer"), "hearth", "the hearthstone still wins")
 equal(ns.Classify(118, 12, 0, "Potion de soins mineure", true, "Potion de soins"), "quest", "quest items still win")
 WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
@@ -90,7 +95,7 @@ do
     local known = { [1460] = true, [1243] = true, [1244] = true, [5697] = true }
     local oldKnown = IsPlayerSpell
     IsPlayerSpell = function(id) return known[id] == true end
-    ns.classBuffSpells = { { 1461, 1460, 1459 }, { 9999 }, { 1244, 1243 }, { 5697 } }
+    ns.classSpells = { classBuffs = { { 1461, 1460, 1459 }, { 9999 }, { 1244, 1243 }, { 5697 } } }
     local list = ns.ScanInventory().classBuffs
     equal(#list, 3, "only buffs this character knows")
     equal(list[1].id, 1460, "the highest known rank, not the highest rank")
@@ -98,18 +103,22 @@ do
     equal(list[3].id, 5697, "single-rank buffs work")
     equal(list[1].kind, "spell", "buffs are cast as spells")
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 2
-    ns.classBuffSpells = nil
-    assert(loadfile("ClassBuffs_Retail.lua"))("Barforge", ns)
-    equal(ns.classBuffSpells, nil, "Forever skips the Retail list")
-    assert(loadfile("ClassBuffs_Forever.lua"))("Barforge", ns)
-    equal(ns.classBuffSpells[1][#ns.classBuffSpells[1]], 1459, "Forever starts with Arcane Intellect rank 1 last")
-    known = { [10157] = true, [1459] = true }
+    ns.classSpells = nil
+    assert(loadfile("ClassSpells_Retail.lua"))("Barforge", ns)
+    equal(ns.classSpells, nil, "Forever skips the Retail list")
+    assert(loadfile("ClassSpells_Forever.lua"))("Barforge", ns)
+    equal(ns.classSpells.classBuffs[1][#ns.classSpells.classBuffs[1]], 1459, "Forever starts with Arcane Intellect rank 1 last")
+    known = { [10157] = true, [1459] = true, [10880] = true, [2006] = true }
     equal(ns.ScanInventory().classBuffs[1].id, 10157, "a max-rank mage gets rank 5")
+    local rez = ns.ScanInventory().resurrection
+    equal(#rez, 1, "one resurrection spell known")
+    equal(rez[1].id, 10880, "Resurrection at the best known rank")
     WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
-    ns.classBuffSpells = nil
-    assert(loadfile("ClassBuffs_Retail.lua"))("Barforge", ns)
-    assert(#ns.classBuffSpells >= 15, "Retail has its own list")
-    ns.classBuffSpells, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, IsPlayerSpell = nil, nil, nil, oldKnown
+    ns.classSpells = nil
+    assert(loadfile("ClassSpells_Retail.lua"))("Barforge", ns)
+    assert(#ns.classSpells.classBuffs >= 15, "Retail has its own list")
+    assert(#ns.classSpells.resurrection >= 10, "Retail has resurrection spells")
+    ns.classSpells, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, IsPlayerSpell = nil, nil, nil, oldKnown
 end
 print("class buffs: ranks and order passed")
 

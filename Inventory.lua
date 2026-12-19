@@ -19,6 +19,7 @@ ns.categories = {
     { key = "toys", label = "Toys", legacyBar = 7 },
     { key = "professions", label = "Professions", legacyBar = 0 },
     { key = "classBuffs", label = "Class buffs" },
+    { key = "resurrection", label = "Resurrection" },
     { key = "quest", label = "Quest items", legacyBar = 8 },
     { key = "bandages", label = "Bandages", legacyBar = 9 },
     { key = "scrolls", label = "Scrolls", legacyBar = 10 },
@@ -292,6 +293,8 @@ local function priority(first, second)
     return first.id < second.id
 end
 
+-- Spells lead, in their own order, then any items in the same category.
+local spellsFirst = { professions = true, classBuffs = true, resurrection = true }
 local function professionPriority(first, second)
     if (first.kind == "spell") ~= (second.kind == "spell") then return first.kind == "spell" end
     return priority(first, second)
@@ -498,13 +501,15 @@ local function collectProfessions(list)
     end
 end
 
--- Class buffs: the generated ClassBuffs file lists each buff's ranks,
--- highest first. Show the best rank this character knows, in list order.
-local function collectClassBuffs(list)
-    for index, ranks in ipairs(ns.classBuffSpells or {}) do
+-- Class buffs and Resurrection: the generated ClassSpells file lists each
+-- spell's ranks, highest first. Show the best rank this character knows, in
+-- list order and ahead of any items in the same category.
+local function collectClassSpells(list, key)
+    local spells = ns.classSpells and ns.classSpells[key] or {}
+    for index, ranks in ipairs(spells) do
         for _, id in ipairs(ranks) do
             if spellKnown(id) then
-                list[#list + 1] = { id = id, icon = spellIcon(id), level = #ns.classBuffSpells - index, kind = "spell" }
+                list[#list + 1] = { id = id, icon = spellIcon(id), level = #spells - index, kind = "spell" }
                 break
             end
         end
@@ -627,10 +632,11 @@ function ns.ScanInventory()
     collectHearthSpells(grouped.hearth, spellKnown, spellIcon)
     collectMounts(grouped.mounts)
     collectProfessions(grouped.professions)
-    collectClassBuffs(grouped.classBuffs)
+    collectClassSpells(grouped.classBuffs, "classBuffs")
+    collectClassSpells(grouped.resurrection, "resurrection")
     ns.waitingItems = uncached
     for category, list in pairs(grouped) do
-        if category ~= "outfits" then table.sort(list, category == "professions" and professionPriority or priority) end
+        if category ~= "outfits" then table.sort(list, spellsFirst[category] and professionPriority or priority) end
     end
     -- Give each type a slot before adding more of any one type. This keeps
     -- mana and utility options visible when the flyout has a short limit.

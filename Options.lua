@@ -21,7 +21,7 @@ local bestLabels = {
     combinedPotions = "One of each type first",
     manaPotions = "Most mana", food = "Restores most", drink = "Restores most",
     hearth = "Hearthstone first", mounts = "Fixed order", toys = "Fixed order", professions = "Fixed order",
-    classBuffs = "Fixed order",
+    classBuffs = "Fixed order", resurrection = "Spells first",
 }
 local function choiceLabel(key, mode)
     if mode == "LAST" then return "Last used" end
@@ -66,6 +66,7 @@ local presets = {
     { key = "travel", label = "Travel", name = "Travel", categories = { "hearth", "mounts", "toys" } },
     { key = "professions", label = "Professions", name = "Professions", categories = { "professions" } },
     { key = "classBuffs", label = "Class buffs", name = "Buffs", categories = { "classBuffs" } },
+    { key = "resurrection", label = "Resurrection", name = "Resurrection", categories = { "resurrection" } },
     { key = "outfits", label = "Transmog outfits", name = "Outfits", categories = { "outfits" } },
 }
 local presetKeys, presetLabels, presetByKey = {}, {}, {}
@@ -649,6 +650,7 @@ local function categorySummary(key)
     local list = inBags(key)
     if key == "outfits" and #list == 0 then return "No saved outfits available" end
     if key == "classBuffs" and #list == 0 then return "No class buffs known" end
+    if key == "resurrection" and #list == 0 then return "No resurrection spells or items" end
     if #list == 0 then return "None in your bags right now" end
     return plural(#list, "choice", "choices") .. " available"
 end

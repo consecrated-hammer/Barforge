@@ -31,6 +31,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shields, weapon imbues and Retail poisons, always at the highest rank you
   know. Add it to a bar, or start a new bar from the **Class buffs** preset.
   Your raid will thank you. Probably.
+- **Back on your feet.** A **Resurrection** category gathers your
+  resurrection spells, in-combat ones and Retail's mass resurrections, each
+  at your best rank, followed by soulstones, smelling salts and jumper
+  cables. There's a **Resurrection** preset for new bars too. Results with
+  the jumper cables may vary.
 - **Sharper sorting.** Sharpening stones and oils named "Oil of..." now land
   in **Item enhancements**, and a Poisonous Mushroom is no longer mistaken
   for a weapon poison. Please don't put it on your blade.

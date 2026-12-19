@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Generate Barforge's Class buffs spell lists from the game's own data.
+"""Generate Barforge's class spell categories from the game's own data.
 
 Class buffs are spells you keep up out of combat: Arcane Intellect, Power
-Word: Fortitude, blessings, armors, aspects, shields and weapon imbues. Older
-clients teach most of them in ranks, each with its own spell ID, and Forever
-has its own IDs for some. This script finds every class-taught rank of each
-buff named in BUFFS (SkillLineAbility in a class skill line, or a talent in
-TraitDefinition, from wago.tools) and writes one Lua list per client, highest
-rank first. Damage procs and passives that share a buff's name are left out. Inventory.lua shows
-the highest rank the character knows. Names are matched here, at build time,
-so the addon itself doesn't depend on the client's language.
+Word: Fortitude, blessings, armors, aspects, shields and weapon imbues.
+Resurrection holds the spells that bring players back, in and out of combat.
+Older clients teach most of these in ranks, each with its own spell ID, and
+Forever has its own IDs for some. This script finds every class-taught rank
+of each spell named in CATEGORIES (SkillLineAbility in a class skill line, or
+a Retail talent or specialisation spell, from wago.tools) and writes one Lua file per
+client, highest rank first. Damage procs, passives and crafting recipes that
+share a spell's name are left out. Inventory.lua shows the highest rank the
+character knows. Names are matched here, at build time, so the addon itself
+doesn't depend on the client's language.
 
-    tools/gen_class_buffs.py                     # latest builds, writes ClassBuffs_*.lua
-    tools/gen_class_buffs.py --cache /tmp/db2    # reuse downloaded CSVs
-    tools/gen_class_buffs.py --check             # exit 1 if the lists are out of date
+    tools/gen_class_spells.py                     # latest builds, writes ClassSpells_*.lua
+    tools/gen_class_spells.py --cache /tmp/db2    # reuse downloaded CSVs
+    tools/gen_class_spells.py --check             # exit 1 if the lists are out of date
 """
 
 from __future__ import annotations
@@ -32,18 +34,22 @@ CLASS_SKILL_CATEGORY = 7
 EFFECT_SCHOOL_DAMAGE, EFFECT_APPLY_AURA, EFFECT_CREATE_ITEM = 2, 6, 24
 AURA_PERIODIC_DAMAGE = 3
 ATTRIBUTE_PASSIVE = 0x40
-TABLES = ("SkillLineAbility", "SkillLine", "TraitDefinition", "SpellName", "Spell", "SpellMisc", "SpellEffect")
+TABLES = ("SkillLineAbility", "SkillLine", "TraitDefinition", "SpecializationSpells", "SpellName", "Spell",
+          "SpellMisc", "SpellEffect")
 data.REQUIRED_COLUMNS.update({
     "SkillLineAbility": {"SkillLine", "Spell"},
     "SkillLine": {"ID", "CategoryID"},
     "TraitDefinition": {"SpellID"},
+    "SpecializationSpells": {"SpellID"},
     "SpellMisc": {"SpellID", "Attributes_0"},
 })
-# Talent trees only matter on Retail; Forever's build may not serve the table.
+# Talent trees and specialisation spells only exist on Retail; Forever's build
+# doesn't serve those tables.
 TALENT_CLIENTS = {"Retail"}
+TALENT_TABLES = {"TraitDefinition", "SpecializationSpells"}
 
 # Shown in this order. A name a client doesn't teach is skipped for that client.
-BUFFS = (
+CLASS_BUFFS = (
     # Mage
     "Arcane Intellect", "Arcane Brilliance", "Frost Armor", "Ice Armor", "Mage Armor", "Molten Armor",
     "Arcane Familiar", "Dampen Magic", "Amplify Magic",
@@ -78,14 +84,25 @@ BUFFS = (
     "Blessing of the Bronze", "Source of Magic",
 )
 
+RESURRECTION = (
+    # Out of combat
+    "Resurrection", "Redemption", "Ancestral Spirit", "Revive", "Resuscitate", "Return", "Raise Ally",
+    # In combat
+    "Rebirth", "Intercession", "Soulstone",
+    # Everyone at once (Retail)
+    "Mass Resurrection", "Absolution", "Ancestral Vision", "Revitalize", "Reawaken", "Mass Return",
+)
+
+CATEGORIES = {"classBuffs": CLASS_BUFFS, "resurrection": RESURRECTION}
+
 
 def rank_of(subtext: str) -> int:
     match = re.search(r"(\d+)", subtext or "")
     return int(match.group(1)) if match else 0
 
 
-def buff_ranks(tables) -> list[list[int]]:
-    """One list per buff in BUFFS order, highest rank first."""
+def spell_ranks(tables, wanted_names) -> tuple[list, list, list]:
+    """One list per named spell in order, highest rank first."""
     class_lines = {r["ID"] for r in tables["SkillLine"] if data.number(r["CategoryID"]) == CLASS_SKILL_CATEGORY}
     names = {r["ID"]: (r.get("Name_lang") or "").strip() for r in tables["SpellName"]}
     subtexts = {r["ID"]: r.get("NameSubtext_lang") or "" for r in tables["Spell"]}
@@ -103,16 +120,17 @@ def buff_ranks(tables) -> list[list[int]]:
                   for effect, aura in kinds]
         return not (damage and all(damage))
 
-    wanted = set(BUFFS)
+    wanted = set(wanted_names)
     found: dict[str, set[str]] = defaultdict(set)
     candidates = [r["Spell"] for r in tables["SkillLineAbility"] if r["SkillLine"] in class_lines]
     candidates += [r["SpellID"] for r in tables["TraitDefinition"]]
+    candidates += [r["SpellID"] for r in tables["SpecializationSpells"]]
     for spell in candidates:
         name = names.get(spell, "")
         if name in wanted and usable(spell):
             found[name].add(spell)
     lists, missing, ties = [], [], []
-    for name in BUFFS:
+    for name in wanted_names:
         spells = sorted(found.get(name, ()), key=lambda s: (rank_of(subtexts.get(s, "")), int(s)), reverse=True)
         if not spells:
             missing.append(name)
@@ -124,21 +142,24 @@ def buff_ranks(tables) -> list[list[int]]:
     return lists, missing, ties
 
 
-def render(label: str, build: str, lists, forever: bool) -> str:
+def render(label: str, build: str, categories: dict, forever: bool) -> str:
     lines = [
-        f"-- Generated by tools/gen_class_buffs.py from {label} build {build}. Do not edit by hand.",
-        "-- Class buff spells in display order, each with its ranks highest first.",
-        "-- Inventory.lua shows the highest rank this character knows.",
+        f"-- Generated by tools/gen_class_spells.py from {label} build {build}. Do not edit by hand.",
+        "-- Class spell categories in display order, each spell with its ranks highest",
+        "-- first. Inventory.lua shows the highest rank this character knows.",
         "local _, ns = ...",
         "",
         "-- Both TOCs load both lists; each applies only on its own client.",
         "local forever = WOW_PROJECT_ID and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE",
         f"if {'not ' if forever else ''}forever then return end",
         "",
-        "ns.classBuffSpells = {",
+        "ns.classSpells = {",
     ]
-    for name, spells in lists:
-        lines.append(f"    {{ {', '.join(str(s) for s in spells)} }}, -- {name}")
+    for key, lists in categories.items():
+        lines.append(f"    {key} = {{")
+        for name, spells in lists:
+            lines.append(f"        {{ {', '.join(str(s) for s in spells)} }}, -- {name}")
+        lines.append("    },")
     lines += ["}", ""]
     return "\n".join(lines)
 
@@ -155,19 +176,22 @@ def main() -> int:
     for client, (product, label) in data.CLIENTS.items():
         build = getattr(args, f"{client.lower()}_build") or data.latest_build(product)
         if client in TALENT_CLIENTS:
-            data.OPTIONAL_TABLES.discard("TraitDefinition")
+            data.OPTIONAL_TABLES.difference_update(TALENT_TABLES)
         else:
-            data.OPTIONAL_TABLES.add("TraitDefinition")
+            data.OPTIONAL_TABLES.update(TALENT_TABLES)
         tables = {name: data.load_table(name, build, args.cache) for name in TABLES}
-        lists, missing, ties = buff_ranks(tables)
-        if len(lists) < 15:
-            raise SystemExit(f"{label} {build} found only {len(lists)} class buffs; refusing to write anything")
-        print(f"{label} {build}: {len(lists)} buffs, {sum(len(s) for _, s in lists)} spells")
-        print(f"  not taught here: {', '.join(missing) or 'none'}")
-        for tie in ties:
-            print(f"  same rank, first known wins: {tie}")
-        path = ROOT / f"ClassBuffs_{client}.lua"
-        text = render(label, build, lists, client == "Forever")
+        categories = {}
+        for key, names in CATEGORIES.items():
+            lists, missing, ties = spell_ranks(tables, names)
+            if len(lists) < (15 if key == "classBuffs" else 4):
+                raise SystemExit(f"{label} {build} found only {len(lists)} {key}; refusing to write anything")
+            categories[key] = lists
+            print(f"{label} {build} {key}: {len(lists)} spells, {sum(len(s) for _, s in lists)} ranks")
+            print(f"  not taught here: {', '.join(missing) or 'none'}")
+            for tie in ties:
+                print(f"  same rank, first known wins: {tie}")
+        path = ROOT / f"ClassSpells_{client}.lua"
+        text = render(label, build, categories, client == "Forever")
         if args.check:
             old = path.read_text() if path.is_file() else ""
             if old.split("\n", 1)[-1] != text.split("\n", 1)[-1]:

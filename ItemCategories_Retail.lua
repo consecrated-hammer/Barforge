@@ -8,7 +8,7 @@ local _, ns = ...
 local forever = WOW_PROJECT_ID and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE
 if forever then return end
 
-local categories = { "healthPotions", "manaPotions", "potions", "food", "drink", "buffFood", "enhancements" }
+local categories = { "healthPotions", "manaPotions", "potions", "food", "drink", "buffFood", "enhancements", "resurrection" }
 local ids = {
     -- healthPotions
     [118]=1, [858]=1, [929]=1, [1710]=1, [3928]=1, [4596]=1, [13446]=1, [17348]=1, [17349]=1, [18839]=1,
@@ -320,6 +320,9 @@ local ids = {
     [191945]=7, [203862]=7, [203865]=7, [222502]=7, [222503]=7, [222504]=7, [222508]=7, [222509]=7, [222510]=7, [224105]=7,
     [224106]=7, [224107]=7, [224108]=7, [224109]=7, [224110]=7, [224111]=7, [224112]=7, [224113]=7, [237367]=7, [237369]=7,
     [237370]=7, [237371]=7, [243733]=7, [243734]=7, [243735]=7, [243736]=7,
+    -- resurrection
+    [5232]=8, [7148]=8, [18587]=8, [40772]=8, [83137]=8, [114943]=8, [153113]=8, [179534]=8, [221952]=8, [221953]=8,
+    [221954]=8, [221955]=8,
 }
 
 ns.ItemCategory = {}
