@@ -3,6 +3,42 @@ local Theme = ns.HammerCore.Theme
 local Look = ns.Look
 local GAP, HANDLE_GAP, HANDLE_SIZE = 4, 2, 10
 local EMPTY_ICON = 134400
+ns.maxButtonSpacing = 20
+ns.defaultFadeOpacity = 18
+
+-- Pixels between this bar's buttons, and between its flyout choices.
+function ns.ButtonSpacing(config)
+    local value = math.floor(tonumber(config and config.spacing) or GAP)
+    return math.max(0, math.min(ns.maxButtonSpacing, value))
+end
+
+-- How visible a faded bar stays, from 0 to 1.
+function ns.FadeAlpha(config)
+    local value = tonumber(config and config.fadeOpacity) or ns.defaultFadeOpacity
+    return math.max(0, math.min(100, value)) / 100
+end
+
+-- A category or subgroup can lay every choice out on the bar as its own
+-- button instead of a flyout. Keyed by the button's key, per bar.
+function ns.ShowsEveryItem(index, key)
+    local expanded = ns.db.bars[index].expanded
+    return type(expanded) == "table" and expanded[key] == true
+end
+
+function ns.SetShowsEveryItem(index, key, on)
+    local bar = ns.db.bars[index]
+    if type(bar.expanded) ~= "table" then bar.expanded = {} end
+    bar.expanded[key] = on or nil
+    ns.Refresh()
+end
+
+-- The first choice plus as many alternatives as the flyout would offer.
+local function everyItem(index, entries)
+    local limit = 1 + ns.FlyoutLimit(ns.db.bars[index].alternatives)
+    local list = {}
+    for i = 1, math.min(#entries, limit) do list[i] = entries[i] end
+    return list
+end
 
 ns.frames = {}
 
@@ -326,7 +362,8 @@ end
 local function barShape(config, count)
     local direction, size = config.direction, config.size
     local horizontal = direction == "RIGHT" or direction == "LEFT"
-    local length = math.max(1, count) * (size + GAP) - GAP
+    local gap = ns.ButtonSpacing(config)
+    local length = math.max(1, count) * (size + gap) - gap
     local width, height = horizontal and length or size, horizontal and size or length
     local firstX = direction == "LEFT" and width - size or 0
     local firstY = direction == "UP" and size - height or 0
@@ -349,7 +386,7 @@ end
 local function barLayout(config, count, anchorX, anchorY)
     local direction, size = config.direction, config.size
     local width, height, firstX, firstY, horizontal = barShape(config, count)
-    local step = size + GAP
+    local step = size + ns.ButtonSpacing(config)
     local x, y = anchorX - firstX, anchorY - firstY
     local gripX, gripY = gripOffset(config, width, height, firstX, firstY)
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
@@ -514,6 +551,7 @@ function ns.RefreshPreview()
 end
 
 local function updateBarAlpha(frame, fade)
+    local config = ns.db.bars[frame.index]
     if frame.grip.moving or ns.editDragging == frame.index then
         frame:SetAlpha(0)
         return
@@ -523,7 +561,7 @@ local function updateBarAlpha(frame, fade)
         local open = frame:GetAttribute("barforgeOpen")
         local flyout = open and frame.flyouts[open]
         if not (frame:IsMouseOver() or (flyout and flyout:IsShown() and flyout:IsMouseOver())) then
-            alpha = 0.18
+            alpha = ns.FadeAlpha(config)
         end
     end
     frame:SetAlpha(alpha)
@@ -768,7 +806,7 @@ end
 function ns.FlyoutPositions(config, layout, x, y, count)
     local positions = {}
     if count <= 0 then return positions end
-    local step, halfW, halfH = config.size + GAP, UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+    local step, halfW, halfH = config.size + ns.ButtonSpacing(config), UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
     x, y = layout.x + x, layout.y + y
     local room = { LEFT = halfW + x, RIGHT = halfW - x - config.size,
         UP = halfH - y, DOWN = halfH + y - config.size }
@@ -823,10 +861,16 @@ function ns.PreviewGroups(index)
     local groups = {}
     for _, button in ipairs(ns.BarButtons(index)) do
         local icons, entries = {}, buttonEntries(index, button)
-        for _, entry in ipairs(entries) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
-        if #icons == 0 then icons[1] = button.category and Look.categoryIcons[button.category.key] or EMPTY_ICON end
-        groups[#groups + 1] = { icons = icons, entries = entries,
-            flyout = button.category ~= nil or button.manualFlyout ~= nil, empty = #entries == 0 }
+        if #entries > 0 and ns.ShowsEveryItem(index, button.key) then
+            for _, entry in ipairs(everyItem(index, entries)) do
+                groups[#groups + 1] = { icons = { entry.icon or EMPTY_ICON }, entries = { entry }, flyout = false }
+            end
+        else
+            for _, entry in ipairs(entries) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
+            if #icons == 0 then icons[1] = button.category and Look.categoryIcons[button.category.key] or EMPTY_ICON end
+            groups[#groups + 1] = { icons = icons, entries = entries,
+                flyout = button.category ~= nil or button.manualFlyout ~= nil, empty = #entries == 0 }
+        end
     end
     return groups
 end
@@ -922,6 +966,7 @@ local function renderBar(index, config, groups)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
         local side
+        button.flyoutKey = nil
         if group and group.key then
             button.flyoutKey = group.key
             side = placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
@@ -973,8 +1018,12 @@ function ns.Refresh()
         if ns.db.enabled and bar.created and bar.enabled then
             for _, button in ipairs(ns.BarButtons(index)) do
                 local entries = buttonEntries(index, button)
-                if #entries > 0 then
-                    local category = button.category and button.category.key
+                local category = button.category and button.category.key
+                if #entries > 0 and ns.ShowsEveryItem(index, button.key) then
+                    for _, entry in ipairs(everyItem(index, entries)) do
+                        groups[#groups + 1] = { entries = { entry }, category = category }
+                    end
+                elseif #entries > 0 then
                     groups[#groups + 1] = { entries = entries, category = category,
                         key = category or (button.manualFlyout and button.key) }
                 end

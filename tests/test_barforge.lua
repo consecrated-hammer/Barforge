@@ -398,6 +398,10 @@ local function run(forever, saved)
     ns.db.bars[1].mouseover = true
     ns.Preview:Refresh()
     equal(ns.Preview.frame:GetAlpha(), 0.18, "Fade until mouseover previews too")
+    ns.db.bars[1].fadeOpacity = 40
+    ns.Preview:Refresh()
+    equal(ns.Preview.frame:GetAlpha(), 0.4, "the preview uses the bar's faded opacity")
+    ns.db.bars[1].fadeOpacity = 18
     ns.db.bars[1].mouseover = false
     ns.Preview:Refresh()
     equal(ns.Preview.scrolls, false, "a small bar doesn't scroll")
@@ -726,6 +730,39 @@ local function run(forever, saved)
     local _, _, _, drinkX, drinkY = ns.frames[15]:GetPoint()
     local _, _, _, foodX, foodY = ns.frames[4]:GetPoint()
     assert(drinkX ~= foodX or drinkY ~= foodY, "Drink has its own position")
+    do
+        -- A row of choices on the bar: one button per food, no flyout.
+        local foodBar, foods = ns.frames[4], #ns.currentInventory.food
+        assert(foods >= 2, "the food bar has alternatives to lay out")
+        local size = ns.db.bars[4].size
+        equal(foodBar.used, 1, "food starts as one button with a flyout")
+        equal(foodBar.buttons[1]:GetAttribute("barforgeFlyout"), "food", "the food button opens a flyout")
+        equal(foodBar:GetWidth(), size, "one button wide")
+        ns.SetShowsEveryItem(4, "category:food", true)
+        equal(foodBar.used, foods, "every food gets its own button")
+        equal(foodBar.buttons[1]:GetAttribute("barforgeFlyout"), nil, "expanded buttons have no flyout")
+        equal(foodBar.buttons[1].flyoutKey, nil, "and forget the old flyout key")
+        equal(foodBar.buttons[2]:GetAttribute("item1"), "item:" .. ns.currentInventory.food[2].id, "the alternative sits on the bar")
+        equal(foodBar:GetWidth(), foods * size + (foods - 1) * 4, "default spacing is 4 px")
+        equal(#ns.PreviewGroups(4), foods, "the preview lays out every item too")
+        ns.db.bars[4].spacing = 0
+        ns.Refresh()
+        equal(foodBar:GetWidth(), foods * size, "no spacing packs the buttons together")
+        ns.db.bars[4].spacing = 99
+        ns.Refresh()
+        equal(foodBar:GetWidth(), foods * size + (foods - 1) * ns.maxButtonSpacing, "spacing is capped")
+        ns.db.bars[4].spacing = 4
+        local oldLimit = ns.db.bars[4].alternatives
+        ns.db.bars[4].alternatives = 1
+        ns.Refresh()
+        equal(foodBar.used, 2, "the flyout choices limit caps every-item buttons")
+        ns.db.bars[4].alternatives = oldLimit
+        ns.SetShowsEveryItem(4, "category:food", false)
+        equal(foodBar.used, 1, "back to a flyout")
+        equal(foodBar.buttons[1]:GetAttribute("barforgeFlyout"), "food", "and its flyout returns")
+        equal(ns.FadeAlpha({}), 0.18, "faded bars default to 18%")
+        equal(ns.FadeAlpha({ fadeOpacity = 150 }), 1, "faded opacity is capped at 100%")
+    end
     equal(ns.frames[8], nil, "optional preset starts disabled")
     local _, _, _, potionX = potions:GetPoint()
     local _, _, _, flaskX = ns.frames[2]:GetPoint()

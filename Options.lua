@@ -392,6 +392,7 @@ local function newSubgroup(index, entry)
             placeKeys(index, current, { subgroupKey(id) }, current == ns.EntryKey(entry))
             entry.flyout = id
         end
+        if type(bar.expanded) == "table" then bar.expanded[subgroupKey(id)] = nil end
         bar.manualFlyouts[id] = name
     end)
 end
@@ -439,6 +440,19 @@ local function openEntrySubgroups(index, entry, anchor)
     HC.Menu:Open(items, anchor, 220)
 end
 
+-- "Show as" choices at the end of a category or subgroup's Items menu.
+local function addShowAs(menu, index, buttonKey, reopen)
+    local every = ns.ShowsEveryItem(index, buttonKey)
+    menu[#menu + 1] = { separator = true }
+    menu[#menu + 1] = { text = "Show as", title = true }
+    menu[#menu + 1] = { text = "Flyout", checked = not every, func = function()
+        ns.SetShowsEveryItem(index, buttonKey, false); refreshPage(); reopen()
+    end }
+    menu[#menu + 1] = { text = "Row of choices on the bar", checked = every, func = function()
+        ns.SetShowsEveryItem(index, buttonKey, true); refreshPage(); reopen()
+    end }
+end
+
 -- Ticks which of this bar's own buttons belong to one subgroup.
 function ns.OpenSubgroupItems(index, id, anchor)
     local bar = ns.db.bars[index]
@@ -453,6 +467,7 @@ function ns.OpenSubgroupItems(index, id, anchor)
             end }
     end
     if #menu == 1 then menu[2] = { text = "Add buttons to this bar first", disabled = true } end
+    addShowAs(menu, index, subgroupKey(id), function() ns.OpenSubgroupItems(index, id, anchor) end)
     menu[#menu + 1] = { separator = true }
     menu[#menu + 1] = { text = "Done", func = function() end }
     return HC.Menu:Open(menu, anchor, 260)
@@ -809,6 +824,7 @@ function ns.OpenItemsMenu(index, key, anchor)
         end
     end
     if #menu == 1 then menu[2] = { text = "None in your bags right now", disabled = true } end
+    addShowAs(menu, index, "category:" .. key, function() ns.OpenItemsMenu(index, key, anchor) end)
     menu[#menu + 1] = { separator = true }
     menu[#menu + 1] = { text = "Done", func = function() end }
     return HC.Menu:Open(menu, anchor, 260)
@@ -1230,7 +1246,7 @@ local function buttonRow(frame, y, slot, current)
     UI.AttachHint(items, "Items", function()
         local button = current()
         if button and button.manualFlyout then return "Tick this bar's buttons that belong in this subgroup." end
-        return "Choose the entries shown in this flyout."
+        return "Choose the entries shown in this flyout, and show them as a flyout or a row on the bar."
     end)
     items:SetScript("OnClick", function(self)
         local button = current()
@@ -1271,14 +1287,16 @@ local function buttonRow(frame, y, slot, current)
             glyph:SetTexture(Look.categoryIcons[key])
             glyph:SetDesaturated(#inBags(key) == 0)
             name:SetText(button.category.label)
-            detail:SetText("Category  ·  " .. categorySummary(key) .. (hidden > 0 and ("  ·  " .. hidden .. " hidden") or ""))
+            detail:SetText("Category  ·  " .. categorySummary(key) .. (hidden > 0 and ("  ·  " .. hidden .. " hidden") or "")
+                .. (ns.ShowsEveryItem(ns.selectedBar, button.key) and "  ·  Row on the bar" or ""))
         elseif button.manualFlyout then
             local first = button.members[1]
             local live = first and ns.CustomEntry(first)
             glyph:SetTexture(live and live.icon or Look.barIcon)
             glyph:SetDesaturated(live == nil)
             name:SetText(selected().manualFlyouts[button.manualFlyout])
-            detail:SetText("Subgroup  ·  " .. (#button.members > 0 and plural(#button.members, "button", "buttons") or "Empty"))
+            detail:SetText("Subgroup  ·  " .. (#button.members > 0 and plural(#button.members, "button", "buttons") or "Empty")
+                .. (ns.ShowsEveryItem(ns.selectedBar, button.key) and "  ·  Row on the bar" or ""))
         else
             local live = ns.CustomEntry(button.entry)
             glyph:SetTexture(live and live.icon or 134400)
@@ -1426,6 +1444,10 @@ local function buildLayout(panel)
         sizeRow, y = UI.Slider(frame, "Icon size", "Change this bar's button size.", y, 24, 56, 2, get, set,
             function(value) return value .. " px" end)
         if sizeRow.hcSlider then wizardSparkle(sizeRow.hcSlider, TAB_LAYOUT, "OnMouseDown") end
+        local _, spacingSet = barSetting("spacing")
+        _, y = UI.Slider(frame, "Button spacing", "Gap between this bar's buttons and between flyout choices.", y,
+            0, ns.maxButtonSpacing, 1, function() return ns.ButtonSpacing(selected()) end, spacingSet,
+            function(value) return value .. " px" end)
         return y
     end, hasSelectedBar)
     add(function(frame, y)
@@ -1515,7 +1537,7 @@ local function buildButtons(panel)
         _, y = UI.Check(frame, "Show choices on hover", "Open the other choices when you hover over a button with a flyout.", y,
             function() return hoverGet() ~= false end, hoverSet)
         local countGet, countSet = barSetting("alternatives")
-        _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout. Long flyouts wrap to fit on screen.", y,
+        _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout, or per row on the bar. Long flyouts wrap to fit on screen.", y,
             1, ns.maxFlyoutChoices, 1, function() return ns.FlyoutLimit(countGet()) end, countSet)
         get, set = barSetting("flyout")
         local _, flyoutButton
@@ -1585,6 +1607,10 @@ local function buildVisibility(panel)
         end
         get, set = barSetting("mouseover")
         _, y = UI.Check(frame, "Fade until mouseover", "Keep this bar faint until the pointer is over the bar or its flyout.", y, get, set)
+        local _, fadeSet = barSetting("fadeOpacity")
+        _, y = UI.Slider(frame, "Faded opacity", "How visible this bar stays while faded.", y, 0, 100, 5,
+            function() return math.floor(ns.FadeAlpha(selected()) * 100 + 0.5) end, fadeSet,
+            function(value) return value .. "%" end)
         return y
     end, hasSelectedBar)
     return layout()

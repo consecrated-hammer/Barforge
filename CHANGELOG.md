@@ -11,6 +11,24 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   can name an item this character has none of, or a spell or mount it never
   learned. Barforge now leaves those off the bar instead of showing a grey
   zero. Turn off **Bars → Buttons → Hide missing items** to show them again.
+- **Lay it all out.** A category or subgroup can put its choices on the bar
+  as a row of buttons, no flyout needed. Open its **Items** menu on
+  **Bars → Contents** and pick **Show as → Row of choices on the bar**. The
+  row shows the same choices the flyout would, so **Flyout choices** still
+  decides how many.
+- **Elbow room.** **Bars → Layout → Button spacing** sets the gap between a
+  bar's buttons and between its flyout choices, from snug to 20 px.
+- **How faint is faint?** **Bars → Visibility → Faded opacity** sets how
+  visible a bar stays while **Fade until mouseover** is on. Go all the way
+  to 0% if you like your bars to play hide and seek.
+- **Potions and food in every language.** Barforge used to sort potions and
+  food by reading English tooltips, so on other languages every potion went
+  to **Other potions** and buff food went to **Food**. It now knows what each
+  potion and meal does straight from the game's data, so **Health potions**,
+  **Mana potions** and **Buff Food** fill up whatever language you play in.
+- **Sharper sorting.** Sharpening stones and oils named "Oil of..." now land
+  in **Item enhancements**, and a Poisonous Mushroom is no longer mistaken
+  for a weapon poison. Please don't put it on your blade.
 
 ## [1.3.3] - 2026-12-13
 

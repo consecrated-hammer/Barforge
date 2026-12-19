@@ -18,11 +18,11 @@ local function barDefaults()
         created = false, enabled = true, locked = false, size = 42, direction = "RIGHT", flyout = "AUTO",
         match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
-        manualFlyouts = {},
+        manualFlyouts = {}, expanded = {},
         splitCategories = true, handle = "START",
         showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
         clickLeft = true, clickRight = true, hideMissing = true,
-        buttonOutline = "BARFORGE",
+        buttonOutline = "BARFORGE", spacing = 4, fadeOpacity = 18,
     }
 end
 

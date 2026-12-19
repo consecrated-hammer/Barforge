@@ -76,8 +76,9 @@ local function tooltipText(id)
     return table.concat(parts, "\n")
 end
 
+-- Most buff food says Well Fed; some older food only names the stat it adds.
 local function hasWellFed(text)
-    return text ~= nil and text:find("well fed", 1, true) ~= nil
+    return text ~= nil and (text:find("well fed", 1, true) ~= nil or text:find("also increases your", 1, true) ~= nil)
 end
 
 -- Food and drink share one item subclass. A plain drink restores only mana
@@ -115,11 +116,16 @@ function ns.PotionKind(text, name)
     return "potions"
 end
 
--- Older data can put edible items outside the Food & Drink subclass.
+-- The generated ItemCategories file for this client knows what each
+-- consumable's use spell does, in any language. English tooltip text covers
+-- items it doesn't list. Older data can put edible items outside the Food &
+-- Drink subclass.
 function ns.Classify(id, class, subclass, name, quest, spell)
     if hearthItems[id] or name:lower():find("hearthstone", 1, true) then return "hearth" end
     if quest or class == questClass then return "quest" end
     if class == miscClass and subclass == 5 then return "mounts" end
+    local known = ns.ItemCategory and ns.ItemCategory[id]
+    if known then return known end
     spell = type(spell) == "string" and spell:lower() or nil
     local category = class == consumableClass and bySubclass[subclass]
     local text
@@ -137,8 +143,8 @@ function ns.Classify(id, class, subclass, name, quest, spell)
         if category then return category end
         if hasWellFed(text) then return "buffFood" end
         if name:find("bandage", 1, true) then return "bandages" end
-        if name:find("poison", 1, true) or name:find("whetstone", 1, true)
-            or name:find("weightstone", 1, true) or name:match(" oil$") then
+        if name:find("%f[%a]poison%f[%A]") or name:find("sharpening stone", 1, true) or name:find("whetstone", 1, true)
+            or name:find("weightstone", 1, true) or name:match(" oil$") or name:match("^oil of ") then
             return "enhancements"
         end
         if name:match("^scroll of ") then return "scrolls" end
@@ -585,7 +591,8 @@ function ns.ScanInventory()
             class, subclass = ns.Plain(class), ns.Plain(subclass)
             local pole = isFishingPole(class, subclass, ns.Plain(equipLocation))
             local spell = not pole and itemSpell and ns.Plain(itemSpell(id))
-            if pole or spell then
+            -- A listed consumable is usable even before its spell name loads.
+            if pole or spell or (ns.ItemCategory and ns.ItemCategory[id]) then
                 entry.icon, entry.level = ns.Plain(icon), ns.Plain(level) or 0
                 local category = pole and "professions" or ns.Classify(id, class, subclass, name, entry.quest, spell)
                 if pole and autoEquip then

@@ -313,7 +313,7 @@ function Preview:ApplyFade()
         near = near or over(group.main)
         for _, choice in ipairs(group.choices) do near = near or over(choice) end
     end
-    self.frame:SetAlpha(bar.mouseover and not near and 0.18 or 1)
+    self.frame:SetAlpha(bar.mouseover and not near and ns.FadeAlpha(bar) or 1)
 end
 
 local function capped()

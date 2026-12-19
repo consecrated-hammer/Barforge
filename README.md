@@ -67,8 +67,11 @@ already have. To build bars yourself:
     button's **Subgroup** menu. A subgroup's row has **Rename**, **Items**
     (tick which buttons belong) and **Remove**, which asks whether to keep
     its buttons. A button inside a subgroup uses **Move** to change subgroup
-    or get its own button back.
-  - **Layout** sets where the bar grows from, icon size, the drag handle
+    or get its own button back. A category's or subgroup's **Items** menu
+    also has **Show as**: a flyout, or a row of choices on the bar, each its
+    own button. The row shows the same choices the flyout would, up to the
+    **Flyout choices** limit.
+  - **Layout** sets where the bar grows from, icon size, button spacing, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
     As in Salve, hiding a bar's drag handle locks it in place.
   - **Buttons** sets item tooltips, hover flyouts, and which way flyouts open.
@@ -82,7 +85,8 @@ already have. To build bars yourself:
     hover over an icon on screen in Edit Mode, and **Show choices on hover**
     opens its flyout there too.
   - **Visibility** sets combat, target, group, and mount rules, with options
-    for vehicles, pet battles, and fading until mouseover.
+    for vehicles, pet battles, and fading until mouseover, with how faint
+    a faded bar gets.
 - **Categories** uses **Bars** to assign a category to any bar. **Options**
   picks what its button offers first (the best one,
   such as **Heals most** or **Restores most**, **Last used**, or **Shuffle
@@ -107,21 +111,27 @@ already have. To build bars yourself:
 
 ## How it sorts things
 
-- Automatic categories use bag item class and subclass, with a few name
-  fallbacks for older item data. Buff Food uses the English “Well Fed” line
-  in the item tooltip.
+- Potions, food, drink, buff food and item enhancements come from
+  `ItemCategories_Retail.lua` and `ItemCategories_Forever.lua`, which list
+  each known consumable's category by item ID, so they work in any client
+  language. `tools/gen_item_categories.py` builds them from the game's own
+  data on wago.tools, labelling each item by what its use spell does.
+- Anything those tables don't list falls back to bag item class and
+  subclass, with a few English name and tooltip checks. Buff Food uses the
+  English “Well Fed” line, or a line saying it also increases a stat.
 - Food and drink share one item subclass. Barforge puts an item on Drink when
   its tooltip says it restores mana “while drinking” and nothing about health
   or eating. Food that restores health and mana, such as conjured food, stays
   on Food. Without tooltip data, such as for uncached items, the item's use
   spell decides: “Drink” goes to Drink.
-  Both checks read English text, so other client languages put drinks on
-  Food until this is localised.
+  These checks read English text, so they only matter for items the
+  generated tables don't list.
 - Bars used or customised in older builds carry over as regular bars.
   Fresh settings start with an empty Bars page.
 - Potions split into Health potions, Mana potions, and Other potions
-  (rejuvenation, protection, and utility potions). The tooltip decides, or
-  the English item name where there's no tooltip data. Add **Potions** for
+  (rejuvenation, protection, and utility potions). For items the tables
+  don't list, the tooltip decides, or the English item name where there's
+  no tooltip data. Add **Potions** for
   one button with all three types in its flyout. It's labelled **Potions
   (shared cooldown)** on Forever. Use its gear menu to choose
   which types to include. By default each enabled type gets a slot before
@@ -158,4 +168,7 @@ already have. To build bars yourself:
 HammerCore provides settings, profiles, the minimap button, and commands.
 The vendored copy is pinned in `Libs/HammerCore/VERSION`.
 Run `lua5.1 tests/test_barforge.lua` and HammerCore's `check.py` and
-`toc_check.py` from this checkout. See [LICENSE.txt](LICENSE.txt) for GPL v3.
+`toc_check.py` from this checkout. Before a release, run
+`tools/gen_item_categories.py` to pick up consumables from the latest Retail
+and Forever builds; `--check` reports whether the tables are out of date.
+See [LICENSE.txt](LICENSE.txt) for GPL v3.

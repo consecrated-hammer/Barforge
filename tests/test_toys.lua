@@ -47,6 +47,42 @@ equal(ns.PotionKind(nil, "Superior Mana Potion"), "manaPotions", "a mana potion 
 equal(ns.Classify(1, 0, 3, "Flask of the Titans", false), "flasks", "flasks keep their category")
 equal(ns.Classify(2, 0, 2, "Elixir of the Mongoose", false), "elixirs", "elixirs get their own category")
 equal(ns.Classify(3, 0, 1, "Major Healing Potion", false), "healthPotions", "potion subclass splits by kind")
+-- English fallback for weapon enhancements and older buff food wording.
+equal(ns.Classify(2862, 0, 8, "Rough Sharpening Stone", false, "Sharpen Blade"), "enhancements", "sharpening stones")
+equal(ns.Classify(1177, 0, 8, "Oil of Olaf", false, "Oil of Olaf"), "enhancements", "oils named Oil of")
+equal(ns.Classify(6947, 0, 8, "Instant Poison", false, "Instant Poison"), "enhancements", "poisons")
+equal(ns.Classify(5823, 0, 8, "Poisonous Mushroom", false, "Poison Mushroom") ~= "enhancements", true,
+    "a poisonous mushroom isn't a weapon poison")
+local tooltipBefore = C_TooltipInfo
+C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText =
+    "Use: Restores 1933 health over 27 sec. Must remain seated while eating. Also increases your Strength by 10 for 10 min." } } } end }
+equal(ns.Classify(13810, 0, 5, "Blessed Sunfruit", false, "Blessed Sunfruit"), "buffFood", "buff food that names its stat")
+C_TooltipInfo = tooltipBefore
+
+-- The generated table decides by item, whatever the client's language.
+WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 2
+assert(loadfile("ItemCategories_Retail.lua"))("Barforge", ns)
+equal(ns.ItemCategory, nil, "Forever skips the Retail table")
+assert(loadfile("ItemCategories_Forever.lua"))("Barforge", ns)
+equal(ns.Classify(929, 0, 1, "Potion de soins", false, "Potion de soins"), "healthPotions", "a French healing potion")
+equal(ns.Classify(2455, 0, 1, "Potion de mana mineure", false, "Rendre de la mana"), "manaPotions", "a French mana potion")
+equal(ns.Classify(3385, 0, 1, "Potion de mana inférieure", false, "Rendre de la mana"), "manaPotions",
+    "a mana potion whose spell a drink shares")
+equal(ns.Classify(1017, 0, 5, "Kebab de loup assaisonné", false, "Nourriture nutritive"), "buffFood", "French buff food")
+equal(ns.Classify(4540, 0, 5, "Gros morceau de pain", false, "Nourriture"), "food", "French plain food")
+equal(ns.Classify(1179, 0, 5, "Lait glacé", false, "Boisson"), "drink", "French drink")
+equal(ns.Classify(2862, 0, 8, "Pierre à aiguiser brute", false, "Aiguiser la lame"), "enhancements", "French sharpening stone")
+equal(ns.Classify(5997, 0, 2, "Élixir de défense mineure", false, "Défense mineure"), "elixirs",
+    "an elixir sharing an oil's spell keeps its own category")
+equal(ns.Classify(6948, 15, 0, "Pierre de foyer", false, "Pierre de foyer"), "hearth", "the hearthstone still wins")
+equal(ns.Classify(118, 12, 0, "Potion de soins mineure", true, "Potion de soins"), "quest", "quest items still win")
+WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
+ns.ItemCategory = nil
+assert(loadfile("ItemCategories_Forever.lua"))("Barforge", ns)
+equal(ns.ItemCategory, nil, "Retail skips the Forever table")
+assert(loadfile("ItemCategories_Retail.lua"))("Barforge", ns)
+equal(ns.Classify(211880, 0, 1, "Algarischer Heiltrank", false, "Heiltrank"), "healthPotions", "a German Retail healing potion")
+ns.ItemCategory, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = nil, nil, nil
 print("categories: potion and flask splits passed")
 
 -- Professions: the highest known rank of each, plus spellbook abilities.
