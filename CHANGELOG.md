@@ -7,6 +7,8 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
 - **Only what this character has.** Profiles are shared, so a custom button
   can name an item this character has none of, or a spell or mount it never
   learned. Barforge now leaves those off the bar instead of showing a grey

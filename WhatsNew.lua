@@ -5,6 +5,14 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.4.0", date = "2026-12-20", items = {
+        { title = "Buff up", text = "The new Class buffs category lists the buffs your class keeps up, from Arcane Intellect and Fortitude to blessings, aspects, shields and weapon imbues, at the highest rank you know. Your raid will thank you. Probably.", page = "Categories" },
+        { title = "Back on your feet", text = "Resurrection gathers your resurrection spells, combat ones included, then soulstones, smelling salts and jumper cables. Both new categories have presets for new bars.", page = "Categories" },
+        { title = "Potions and food in every language", text = "Health potions, Mana potions and Buff Food now fill up whatever language you play in. Sharpening stones and Oil of... oils land in Item enhancements too." },
+        { title = "Lay it all out", text = "A category or subgroup can show its choices as a row on the bar instead of a flyout. Pick Show as in its Items menu on Bars, Contents.", page = "Bars" },
+        { title = "Elbow room and fading", text = "Set the gap between buttons under Bars, Layout, and how faint a faded bar gets under Bars, Visibility.", page = "Bars" },
+        { title = "Only what this character has", text = "Custom buttons for items, spells or mounts this character doesn't have stay off the bar. Turn off Hide missing items under Bars, Buttons to show them." },
+    } },
     { version = "1.3.3", date = "2026-12-13", items = {
         { title = "Skins that survive a reload", text = "Masque skins keep their shape after /reload. Before, a skin could shrink and wander off its button, which is not the look anyone picked in /msq.", page = "Bars" },
     } },
