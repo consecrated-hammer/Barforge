@@ -160,6 +160,14 @@ already have. To build bars yourself:
   a specific one. Turn off **Auto-equip fishing pole** from the gear next to
   **Bars** on the Professions row in **Categories** to make Fishing cast on
   every click.
+- The Class buffs category holds the buffs your class keeps up: Arcane
+  Intellect, Power Word: Fortitude, Mark of the Wild, blessings and auras,
+  armors, shouts, aspects, shields, weapon imbues, and Retail rogue poisons.
+  Each shows the highest rank you know. `tools/gen_class_buffs.py` builds
+  the per-client lists in `ClassBuffs_Retail.lua` and
+  `ClassBuffs_Forever.lua` from the game's data, so it works in any client
+  language. Click to cast on yourself, or on a friendly target you have
+  selected.
 - Item, spell, and toy clicks use Blizzard secure buttons. Bag changes and
   layout edits that would change those buttons apply after combat ends.
 
@@ -169,6 +177,7 @@ HammerCore provides settings, profiles, the minimap button, and commands.
 The vendored copy is pinned in `Libs/HammerCore/VERSION`.
 Run `lua5.1 tests/test_barforge.lua` and HammerCore's `check.py` and
 `toc_check.py` from this checkout. Before a release, run
-`tools/gen_item_categories.py` to pick up consumables from the latest Retail
-and Forever builds; `--check` reports whether the tables are out of date.
+`tools/gen_item_categories.py` and `tools/gen_class_buffs.py` to pick up
+consumables and class buffs from the latest Retail and Forever builds;
+`--check` reports whether the generated files are out of date.
 See [LICENSE.txt](LICENSE.txt) for GPL v3.

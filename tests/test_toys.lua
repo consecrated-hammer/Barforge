@@ -85,6 +85,34 @@ equal(ns.Classify(211880, 0, 1, "Algarischer Heiltrank", false, "Heiltrank"), "h
 ns.ItemCategory, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = nil, nil, nil
 print("categories: potion and flask splits passed")
 
+-- Class buffs: the best known rank of each, in the generated order.
+do
+    local known = { [1460] = true, [1243] = true, [1244] = true, [5697] = true }
+    local oldKnown = IsPlayerSpell
+    IsPlayerSpell = function(id) return known[id] == true end
+    ns.classBuffSpells = { { 1461, 1460, 1459 }, { 9999 }, { 1244, 1243 }, { 5697 } }
+    local list = ns.ScanInventory().classBuffs
+    equal(#list, 3, "only buffs this character knows")
+    equal(list[1].id, 1460, "the highest known rank, not the highest rank")
+    equal(list[2].id, 1244, "list order is kept")
+    equal(list[3].id, 5697, "single-rank buffs work")
+    equal(list[1].kind, "spell", "buffs are cast as spells")
+    WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 2
+    ns.classBuffSpells = nil
+    assert(loadfile("ClassBuffs_Retail.lua"))("Barforge", ns)
+    equal(ns.classBuffSpells, nil, "Forever skips the Retail list")
+    assert(loadfile("ClassBuffs_Forever.lua"))("Barforge", ns)
+    equal(ns.classBuffSpells[1][#ns.classBuffSpells[1]], 1459, "Forever starts with Arcane Intellect rank 1 last")
+    known = { [10157] = true, [1459] = true }
+    equal(ns.ScanInventory().classBuffs[1].id, 10157, "a max-rank mage gets rank 5")
+    WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
+    ns.classBuffSpells = nil
+    assert(loadfile("ClassBuffs_Retail.lua"))("Barforge", ns)
+    assert(#ns.classBuffSpells >= 15, "Retail has its own list")
+    ns.classBuffSpells, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, IsPlayerSpell = nil, nil, nil, oldKnown
+end
+print("class buffs: ranks and order passed")
+
 -- Professions: the highest known rank of each, plus spellbook abilities.
 local known = { [3102] = true, [2550] = true, [2656] = true, [13262] = true }
 IsPlayerSpell = function(id) return known[id] == true end

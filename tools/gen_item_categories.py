@@ -89,7 +89,8 @@ def load_table(table: str, build: str, cache: Path | None) -> list[dict]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
     text = data.decode("utf-8")
-    if not text.startswith("ID,"):
+    header = text.split("\n", 1)[0]
+    if not header or header.lstrip().startswith(("<", "{")) or "," not in header:
         if table in OPTIONAL_TABLES:
             return []  # older builds link items to effects through ItemEffect.ParentItemID
         raise SystemExit(f"{table} for build {build} is not a CSV table; refusing to write anything")

@@ -16,6 +16,8 @@
 Libs\HammerCore\HammerCore.xml
 ItemCategories_Retail.lua
 ItemCategories_Forever.lua
+ClassBuffs_Retail.lua
+ClassBuffs_Forever.lua
 Inventory.lua
 Look.lua
 Choices.lua

@@ -18,6 +18,7 @@ ns.categories = {
     { key = "outfits", label = "Transmog outfits" },
     { key = "toys", label = "Toys", legacyBar = 7 },
     { key = "professions", label = "Professions", legacyBar = 0 },
+    { key = "classBuffs", label = "Class buffs" },
     { key = "quest", label = "Quest items", legacyBar = 8 },
     { key = "bandages", label = "Bandages", legacyBar = 9 },
     { key = "scrolls", label = "Scrolls", legacyBar = 10 },
@@ -497,6 +498,19 @@ local function collectProfessions(list)
     end
 end
 
+-- Class buffs: the generated ClassBuffs file lists each buff's ranks,
+-- highest first. Show the best rank this character knows, in list order.
+local function collectClassBuffs(list)
+    for index, ranks in ipairs(ns.classBuffSpells or {}) do
+        for _, id in ipairs(ranks) do
+            if spellKnown(id) then
+                list[#list + 1] = { id = id, icon = spellIcon(id), level = #ns.classBuffSpells - index, kind = "spell" }
+                break
+            end
+        end
+    end
+end
+
 local function outfitEntry(info)
     info = ns.Plain(info)
     if type(info) ~= "table" or ns.Plain(info.isDisabled) == true then return end
@@ -613,6 +627,7 @@ function ns.ScanInventory()
     collectHearthSpells(grouped.hearth, spellKnown, spellIcon)
     collectMounts(grouped.mounts)
     collectProfessions(grouped.professions)
+    collectClassBuffs(grouped.classBuffs)
     ns.waitingItems = uncached
     for category, list in pairs(grouped) do
         if category ~= "outfits" then table.sort(list, category == "professions" and professionPriority or priority) end

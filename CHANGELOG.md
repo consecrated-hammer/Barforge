@@ -26,6 +26,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to **Other potions** and buff food went to **Food**. It now knows what each
   potion and meal does straight from the game's data, so **Health potions**,
   **Mana potions** and **Buff Food** fill up whatever language you play in.
+- **Buff up.** A new **Class buffs** category lists the buffs your class
+  keeps up, from Arcane Intellect and Fortitude to blessings, aspects,
+  shields, weapon imbues and Retail poisons, always at the highest rank you
+  know. Add it to a bar, or start a new bar from the **Class buffs** preset.
+  Your raid will thank you. Probably.
 - **Sharper sorting.** Sharpening stones and oils named "Oil of..." now land
   in **Item enhancements**, and a Poisonous Mushroom is no longer mistaken
   for a weapon poison. Please don't put it on your blade.
