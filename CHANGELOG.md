@@ -7,6 +7,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **Every way home.** On Retail, **Hearthstones** now picks up all your
+  hearthstone toys, from the Innkeeper's Daughter to the Holographic
+  Digitalization Hearthstone, plus the portal toys that take you home. They
+  no longer sit in **Toys**. Same cooldown, many more outfits.
+
 ## [1.4.0] - 2026-12-20
 
 - **Only what this character has.** Profiles are shared, so a custom button

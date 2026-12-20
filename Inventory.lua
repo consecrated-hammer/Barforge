@@ -56,7 +56,10 @@ local bySubclass = {
     [consumable.Itemenhancement or 6] = "enhancements",
     [consumable.Bandage or 7] = "bandages",
 }
-local hearthToys = { 110560, 140192, 64488 }
+-- Garrison and Dalaran hearthstones go somewhere else, so the generated list
+-- (toys that teleport to your bind point) doesn't include them.
+local hearthToys = { 110560, 140192 }
+for _, id in ipairs(ns.hearthToys or { 64488 }) do hearthToys[#hearthToys + 1] = id end
 local hearthItems = { [6948] = true }
 for _, id in ipairs(hearthToys) do hearthItems[id] = true end
 

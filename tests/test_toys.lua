@@ -87,6 +87,20 @@ assert(loadfile("ItemCategories_Forever.lua"))("Barforge", ns)
 equal(ns.ItemCategory, nil, "Retail skips the Forever table")
 assert(loadfile("ItemCategories_Retail.lua"))("Barforge", ns)
 equal(ns.Classify(211880, 0, 1, "Algarischer Heiltrank", false, "Heiltrank"), "healthPotions", "a German Retail healing potion")
+assert(#ns.hearthToys >= 20, "Retail lists its hearthstone toys")
+do
+    local mode, saved = ns.db.toyMode, {}
+    for id, value in pairs(owned) do saved[id] = value end
+    owned[212337], owned[110560], owned[202], ns.db.toyMode = true, true, true, "ALL"
+    assert(loadfile("Inventory.lua"))("Barforge", ns)
+    local found, hearth = ns.ScanInventory(), {}
+    for _, entry in ipairs(found.hearth) do hearth[entry.id] = true end
+    assert(hearth[212337] and hearth[110560], "a hearthstone toy and the Garrison Hearthstone go to Hearthstones")
+    for _, entry in ipairs(found.toys) do assert(entry.id ~= 212337, "hearthstone toys stay out of Toys") end
+    for id in pairs(owned) do owned[id] = saved[id] end
+    ns.db.toyMode, ns.hearthToys = mode, nil
+    assert(loadfile("Inventory.lua"))("Barforge", ns)
+end
 ns.ItemCategory, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = nil, nil, nil
 print("categories: potion and flask splits passed")
 
