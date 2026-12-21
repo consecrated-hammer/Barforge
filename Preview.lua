@@ -415,11 +415,10 @@ function Preview:Refresh()
     self.note:SetText(ns.BarLabel(index) .. (sample and "  ·  nothing on it yet" or ("  ·  " .. hint))
         .. (bar.enabled and "" or "  ·  turned off"))
 
-    local width, height = layout.width, layout.height
     local showHandle = bar.showHandle and true or false
     self.handle:SetShown(showHandle)
     if showHandle then
-        local hx, hy = geometry.grip(bar, width, height, layout.firstX, layout.firstY)
+        local hx, hy = layout.gripX, layout.gripY
         local h = geometry.HANDLE_SIZE
         self.handle:ClearAllPoints()
         self.handle:SetPoint("BOTTOMLEFT", self.frame, "TOPLEFT", hx, hy)
@@ -438,7 +437,7 @@ function Preview:Refresh()
     self.scrolls = canvasWidth > viewWidth or canvasHeight > viewHeight
     self.rangeX, self.rangeY = canvasWidth - viewWidth, canvasHeight - viewHeight
     self:ScrollTo(self.scrollX, self.scrollY)
-    self.frame:SetSize(width, height)
+    self.frame:SetSize(layout.width, layout.height)
     self.frame:ClearAllPoints()
     self.frame:SetPoint("TOPLEFT", self.canvas, "TOPLEFT",
         (canvasWidth - contentWidth) / 2 - left, -((canvasHeight - contentHeight) / 2 - top))

@@ -30,7 +30,7 @@ end
 
 function ns.CountTextSize(config)
     local _, defaultSize
-    if GameFontNormalSmall then _, defaultSize = GameFontNormalSmall:GetFont() end
+    if NumberFontNormalSmall then _, defaultSize = NumberFontNormalSmall:GetFont() end
     return math.max(8, math.min(24, tonumber(config.countTextSize) or defaultSize or 10))
 end
 
@@ -304,6 +304,12 @@ local function createButton(parent, index, owner)
     button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
     button.cooldown:SetAllPoints(button.icon)
     button.cooldown:EnableMouse(false)
+    button.cooldown:HookScript("OnCooldownDone", function()
+        if button.cooldownGrey then
+            button.cooldownGrey = nil
+            button.icon:SetDesaturated(button.noItems)
+        end
+    end)
     local labels = CreateFrame("Frame", nil, button)
     labels:SetAllPoints(button.icon)
     labels:SetFrameLevel(button.cooldown:GetFrameLevel() + 1)
@@ -369,7 +375,8 @@ local function updateDetails(button)
     local isItem = not entry.kind or entry.kind == "item"
     local count = isItem and (ns.ItemCount(entry.id) or entry.count or 0)
     button.count:SetText(count or "")
-    local start, duration, enabled, rate
+    local start, duration, enabled, rate, onGCD
+    button.noItems, button.cooldownGrey = count == 0, nil
     if isItem or entry.kind == "toy" then
         start, duration, enabled = ns.ItemCooldown(entry.id)
     elseif entry.kind == "outfit" then
@@ -378,7 +385,7 @@ local function updateDetails(button)
         end
     elseif entry.kind == "spell" and not button.mountID then
         local hidden
-        start, duration, enabled, rate, hidden = ns.SpellCooldown(entry.id)
+        start, duration, enabled, rate, hidden, onGCD = ns.SpellCooldown(entry.id)
         if hidden then
             button.icon:SetDesaturated(count == 0)
             if C_Spell and C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
@@ -395,7 +402,14 @@ local function updateDetails(button)
     end
     local cooling = start and duration and start > 0 and duration > 0 and enabled ~= 0 and enabled ~= false
     local config = ns.db.bars[button.barIndex]
-    button.icon:SetDesaturated(count == 0 or (config.desaturateCooldown == true and cooling) or false)
+    if cooling and config.desaturateCooldown then
+        if entry.kind == "spell" and onGCD == nil then
+            local gcdStart, gcdDuration = ns.SpellCooldown(61304)
+            onGCD = start == gcdStart and duration == gcdDuration
+        end
+        button.cooldownGrey = not onGCD
+    end
+    button.icon:SetDesaturated(button.noItems or button.cooldownGrey or false)
     if cooling then
         button.cooldown:SetCooldown(start, duration, rate or 1)
     else
@@ -523,6 +537,17 @@ local function barLayout(config, count, anchorX, anchorY, groups)
     end
     local x, y = anchorX - firstX, anchorY - firstY
     local gripX, gripY = gripOffset(config, width, height, firstX, firstY)
+    if offsets and (not config.handle or config.handle == "START") then
+        for _, offset in ipairs(offsets) do
+            local bx, by = firstX + offset.x, firstY + offset.y
+            if gripX < bx + size and gripX + HANDLE_SIZE > bx
+                and gripY < by and gripY + HANDLE_SIZE > by - size then
+                local above = gripY >= firstY
+                gripY = above and -height - HANDLE_GAP - HANDLE_SIZE or HANDLE_GAP
+                break
+            end
+        end
+    end
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
     if halfW > 0 and halfH > 0 then
         -- Keep the bar and its handle on screen together.
@@ -819,7 +844,7 @@ function ns.BarMenuItems(index, anchor)
         { text = "Reset position", func = function() ns.ResetPosition(index) end },
         { text = "Hide this handle", func = function()
             ns.SetLocked(true, index)
-            ns.HammerCore.Print(ns.BarLabel(index) .. " locked - show its handle again from the minimap menu or the bar's Layout tab")
+            ns.HammerCore.Print(ns.BarLabel(index) .. ": drag handle hidden. Show it again in Layout.")
         end },
         { separator = true },
     }
@@ -1160,6 +1185,10 @@ function ns.Refresh()
     if ns.InCombat() then
         ns.pendingRefresh = true
         ns.UpdateButtonDetails()
+        return
+    end
+    if ns.EditMode.quick and ns.EditMode.quick.overlay.moving then
+        ns.pendingRefresh = true
         return
     end
     ns.pendingRefresh = nil

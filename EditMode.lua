@@ -302,6 +302,10 @@ function EditMode:StartQuickDrag(source)
     local quick = self.quick
     if not quick or quick.source ~= source or ns.InCombat() then return end
     if GameTooltip and GameTooltip:IsOwned(source) then GameTooltip:Hide() end
+    local frame = ns.frames[quick.overlay.index]
+    local key = frame:GetAttribute("barforgeOpen")
+    local panel = key and frame.flyouts[key]
+    if panel and panel:IsShown() then panel:UnregisterAutoHide() end
     startMoving(quick.overlay)
 end
 

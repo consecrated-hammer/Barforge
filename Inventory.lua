@@ -241,7 +241,7 @@ function ns.SpellCooldown(id)
                 or issecretvalue(enabled) or issecretvalue(rate)) then
                 return nil, nil, nil, nil, true
             end
-            return start, duration, enabled, rate
+            return start, duration, enabled, rate, nil, ns.Plain(info.isOnGCD)
         end
     elseif GetSpellCooldown then
         local start, duration, enabled, rate = GetSpellCooldown(id)

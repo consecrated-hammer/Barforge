@@ -821,6 +821,9 @@ local function run(forever, saved)
         equal(start - last, 2 * (size + 4), "a mixed row can extend against bar growth")
         equal(last - before, size + 4, "a backward row clears the preceding button")
         equal(after - start, size + 4, "the next button clears the backward row")
+        local upward = geometry.layout({ size = size, direction = "RIGHT", flyout = "UP" }, 2, 0, 0,
+            { { rowCount = 2 }, {} })
+        assert(upward.gripY + geometry.HANDLE_SIZE <= -upward.height, "an upward row clears the start handle")
         config.flyout = oldDirection
         ns.db.bars[4].spacing = 0
         ns.Refresh()
@@ -1208,6 +1211,20 @@ local function run(forever, saved)
         event("SPELL_UPDATE_COOLDOWN")
         equal(spellButton.cooldown.duration, 20, "regular spells use the game-reported cooldown")
         equal(spellButton.cooldown.rate, 1.5, "the game-reported spell cooldown rate is preserved")
+        local oldCooldown = C_Spell.GetSpellCooldown
+        ns.db.bars[11].desaturateCooldown = true
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldownGrey, true, "a readable spell cooldown can grey out the button")
+        spellButton.cooldown.scripts.OnCooldownDone()
+        equal(spellButton.cooldownGrey, nil, "the sweep restores the icon when it finishes")
+        C_Spell.GetSpellCooldown = function(id)
+            if id == 123 then return { startTime = 99, duration = 1.5, isEnabled = true, isOnGCD = true } end
+        end
+        event("SPELL_UPDATE_COOLDOWN")
+        equal(spellButton.cooldownGrey, false, "a global cooldown leaves the spell in colour")
+        ns.db.bars[11].desaturateCooldown = nil
+        C_Spell.GetSpellCooldown = oldCooldown
+        event("SPELL_UPDATE_COOLDOWN")
         local hidden, durationObject = {}, {}
         local oldSecretCheck, oldSpellCooldown = issecretvalue, C_Spell.GetSpellCooldown
         issecretvalue = function(value) return value == hidden end

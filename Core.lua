@@ -168,9 +168,8 @@ function ns.InCombat()
     return InCombatLockdown and InCombatLockdown()
 end
 
--- As in Salve, "locked" and "no drag handle" are one state, now per bar:
--- showHandle.  With no index, these act on every bar (slash commands and
--- the minimap menu); a bar is locked when its handle is hidden.
+-- Legacy lock commands control drag handle visibility. Shift-drag is separate.
+-- With no index, these act on every bar.
 function ns.SetLocked(locked, index)
     for i, bar in ipairs(ns.db.bars) do
         if not index or i == index then bar.showHandle = not locked end

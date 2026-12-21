@@ -33,7 +33,8 @@ already have. To build bars yourself:
 2. On **Contents**, click **Choose categories** and tick what the bar should
    show, or tick bars from each category on **Categories**. You can also add
    your own items, spells, or toys.
-3. Drag the small gold square to move the bar. While you drag, a preview
+3. Hold Shift and left-drag a button to move its whole bar, or drag
+   the small gold square. While you drag, a preview
    shows where the icons will land. Right-click the square for this bar's
    options and the minimap menu. Each bar's **Layout** tab can hide the
    square, move it to a side or corner, or make right-click open the bar's
@@ -73,7 +74,8 @@ already have. To build bars yourself:
     **Flyout choices** limit.
   - **Layout** sets where the bar grows from, icon size, button spacing, the drag handle
     (shown or hidden, where it sits, and what right-click does), and nudges.
-    As in Salve, hiding a bar's drag handle locks it in place.
+    **Display level** controls layering with other UI. **Shift-drag to move**
+    works with the handle hidden and can be turned off per bar.
   - **Buttons** sets item tooltips, hover flyouts, and which way flyouts open.
     **Use on left-click** and **Use on right-click** are on by default. Turn off
     right-click use to pin flyouts with plain right-click.
@@ -85,8 +87,9 @@ already have. To build bars yourself:
     hover over an icon on screen in Edit Mode, and **Show choices on hover**
     opens its flyout there too.
   - **Visibility** sets combat, target, group, and mount rules, with options
-    for vehicles, pet battles, and fading until mouseover, with how faint
-    a faded bar gets.
+    for vehicles and pet battles. Choose Always, Mouseover, Conditional or
+    Never. Saved conditions are retained when you switch presets. Set normal
+    and faded opacity independently.
 - **Categories** uses **Bars** to assign a category to any bar. **Options**
   picks what its button offers first (the best one,
   such as **Heals most** or **Restores most**, **Last used**, or **Shuffle

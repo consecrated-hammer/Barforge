@@ -1662,7 +1662,12 @@ local function buildVisibility(panel)
         frame.hcColumns = 2
         _, y = UI.Header(frame, "Mouseover fading", y)
         local get, set = barSetting("mouseover")
-        _, y = UI.Check(frame, "Fade with conditions", "When visibility is Conditional, keep the bar faint until the pointer is over it or its flyout.", y, get, set)
+        _, y = UI.Check(frame, "Fade with conditions", "When visibility is Conditional, keep the bar faint until the pointer is over it or its flyout.", y, get, function(value)
+            local bar = selected()
+            local mode = ns.VisibilityMode(bar)
+            if mode ~= "NEVER" then bar.visibilityMode = mode end
+            set(value)
+        end)
         local _, fadeSet = barSetting("fadeOpacity")
         _, y = UI.Slider(frame, "Faded opacity", "Opacity when faded, capped by Bar opacity.", y, 0, 100, 5,
             function() return math.floor(ns.FadeAlpha(selected()) * 100 + 0.5) end, fadeSet,
