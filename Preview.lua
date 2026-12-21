@@ -313,7 +313,8 @@ function Preview:ApplyFade()
         near = near or over(group.main)
         for _, choice in ipairs(group.choices) do near = near or over(choice) end
     end
-    self.frame:SetAlpha(bar.mouseover and not near and ns.FadeAlpha(bar) or 1)
+    local opacity = ns.BarOpacity(bar)
+    self.frame:SetAlpha(ns.FadesOnMouseout(bar) and not near and math.min(opacity, ns.FadeAlpha(bar)) or opacity)
 end
 
 local function capped()
@@ -354,7 +355,7 @@ function Preview:Refresh()
 
     local size = bar.size
     local baseX, baseY = ns.BarPosition(index)
-    local layout = geometry.layout(bar, #groups, baseX, baseY)
+    local layout = geometry.layout(bar, #groups, baseX, baseY, groups)
     local limit = ns.FlyoutLimit(bar.alternatives)
 
     -- Extents cover every flyout's reach, so opening one never resizes the

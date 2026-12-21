@@ -401,6 +401,14 @@ local function run(forever, saved)
     ns.db.bars[1].fadeOpacity = 40
     ns.Preview:Refresh()
     equal(ns.Preview.frame:GetAlpha(), 0.4, "the preview uses the bar's faded opacity")
+    ns.db.bars[1].opacity = 25
+    ns.Preview:Refresh()
+    equal(ns.Preview.frame:GetAlpha(), 0.25, "fading never makes the preview brighter than bar opacity")
+    ns.db.bars[1].visibilityMode = "ALWAYS"
+    ns.db.bars[1].opacity = 60
+    ns.Preview:Refresh()
+    equal(ns.Preview.frame:GetAlpha(), 0.6, "Always uses the configured opacity")
+    ns.db.bars[1].visibilityMode, ns.db.bars[1].opacity = nil, nil
     ns.db.bars[1].fadeOpacity = 18
     ns.db.bars[1].mouseover = false
     ns.Preview:Refresh()
@@ -511,6 +519,55 @@ local function run(forever, saved)
     settings.window:Hide()
     equal(previewWindow:IsShown(), false, "closing settings closes the preview")
     equal(overlay:IsShown(), false, "closing settings ends edit mode")
+    do
+        ns.SetBarCategory(1, "potions", true)
+        local bar, button = ns.db.bars[1], ns.frames[1].buttons[1]
+        local oldX, oldY = bar.x, bar.y
+        equal(button:GetAttribute("shift-type1"), "", "Shift-left reserves the move gesture")
+        button.scripts.OnMouseDown(button, "LeftButton")
+        equal(overlay:IsShown(), false, "unmodified clicks leave the bar alone")
+        shift = true
+        button.scripts.OnMouseDown(button, "RightButton")
+        equal(overlay:IsShown(), false, "Shift-right is still available to pin flyouts")
+        button.scripts.OnMouseDown(button, "LeftButton")
+        equal(overlay:IsShown(), true, "Shift-left selects the bar")
+        equal(overlay:IsMouseEnabled(), false, "the highlight leaves the mouse with the button")
+        shift = false
+        button.scripts.OnMouseUp(button, "LeftButton")
+        button.scripts.PreClick(button, "LeftButton", false)
+        equal(button:GetAttribute("type1"), "", "releasing Shift first still suppresses the action")
+        button.scripts.PostClick(button, "LeftButton", false)
+        equal(button:GetAttribute("type1"), "item", "normal use resumes after the click")
+        equal(overlay:IsShown(), false, "a click clears the highlight")
+        equal(bar.x, oldX, "a click keeps the position")
+        shift = true
+        button.scripts.OnMouseDown(button, "LeftButton")
+        button.scripts.OnDragStart(button)
+        equal(ns.editDragging, 1, "the bar moves from its button")
+        overlay.GetLeft, overlay.GetTop = function() return 680 end, function() return 290 end
+        local cx, cy = UIParent:GetCenter()
+        button.scripts.OnDragStop(button)
+        equal(bar.x, 680 - cx + overlay.firstX, "Shift-drag saves the first icon position")
+        equal(bar.y, 290 - cy + overlay.firstY, "Shift-drag saves both axes")
+        equal(overlay:IsShown(), false, "dropping clears the highlight")
+        button.scripts.OnMouseDown(button, "LeftButton")
+        button.scripts.OnDragStart(button)
+        combat = true
+        event("PLAYER_REGEN_DISABLED")
+        equal(ns.editDragging, nil, "combat cancels a Shift-drag")
+        equal(overlay:IsShown(), false, "combat hides the highlight")
+        button.scripts.OnMouseDown(button, "LeftButton")
+        equal(overlay:IsShown(), false, "Shift-drag cannot start in combat")
+        combat, shift = false, false
+        event("PLAYER_REGEN_ENABLED")
+        overlay.GetLeft, overlay.GetTop = nil, nil
+        bar.x, bar.y = oldX, oldY
+        bar.shiftDrag = false
+        ns.Refresh()
+        equal(button:GetAttribute("shift-type1"), nil, "turning Shift-drag off restores Shift-left use")
+        bar.shiftDrag = nil
+        ns.SetBarCategory(1, "potions", false)
+    end
     settings:Show("Bars")
     equal(previewWindow:IsShown(), true, "Open with settings reopens it")
     wow.Click(ns.Preview.openWith)
@@ -745,6 +802,26 @@ local function run(forever, saved)
         equal(foodBar.buttons[2]:GetAttribute("item1"), "item:" .. ns.currentInventory.food[2].id, "the alternative sits on the bar")
         equal(foodBar:GetWidth(), foods * size + (foods - 1) * 4, "default spacing is 4 px")
         equal(#ns.PreviewGroups(4), foods, "the preview lays out every item too")
+        local config = ns.db.bars[4]
+        local oldDirection = config.flyout
+        config.flyout = "UP"
+        ns.Refresh()
+        local _, _, _, firstX, firstY = foodBar.buttons[1]:GetPoint()
+        local _, _, _, nextX, nextY = foodBar.buttons[2]:GetPoint()
+        equal(nextX, firstX, "upward choices share a column")
+        equal(nextY - firstY, size + 4, "flyout direction controls the row")
+        equal(foodBar:GetHeight(), foods * size + (foods - 1) * 4, "bar bounds include the column")
+        local geometry = ns.BarGeometry
+        local mixed = geometry.layout({ size = size, direction = "RIGHT", flyout = "LEFT" }, 5, 0, 0,
+            { {}, { rowCount = 3 }, {}, {}, {} })
+        local before = geometry.offset(mixed, 1)
+        local start = geometry.offset(mixed, 2)
+        local last = geometry.offset(mixed, 4)
+        local after = geometry.offset(mixed, 5)
+        equal(start - last, 2 * (size + 4), "a mixed row can extend against bar growth")
+        equal(last - before, size + 4, "a backward row clears the preceding button")
+        equal(after - start, size + 4, "the next button clears the backward row")
+        config.flyout = oldDirection
         ns.db.bars[4].spacing = 0
         ns.Refresh()
         equal(foodBar:GetWidth(), foods * size, "no spacing packs the buttons together")
@@ -768,11 +845,30 @@ local function run(forever, saved)
     local _, _, _, flaskX = ns.frames[2]:GetPoint()
     assert(potionX ~= flaskX, "bar anchors are independent")
 
+    do
+        local owner = potions.buttons[1]
+        local screenRight = UIParent.GetRight
+        UIParent.GetRight = function() return 1200 end
+        owner.GetLeft, owner.GetRight = function() return 1150 end, function() return 1192 end
+        equal(ns.TooltipAnchor(owner), "ANCHOR_LEFT", "tooltips face inward at the right edge")
+        owner.GetLeft, owner.GetRight = function() return 8 end, function() return 50 end
+        equal(ns.TooltipAnchor(owner, "ANCHOR_LEFT"), "ANCHOR_RIGHT", "tooltips face inward at the left edge")
+        owner.GetLeft, owner.GetRight = function() return 500 end, function() return 542 end
+        equal(ns.TooltipAnchor(owner, "ANCHOR_LEFT"), "ANCHOR_LEFT", "tooltips prefer the side away from flyouts")
+        owner.GetLeft, owner.GetRight = nil, nil
+        UIParent.GetRight = screenRight
+    end
     local flyout = potions.flyouts.potions
-    equal(potions:GetFrameStrata(), "HIGH", "bars are layered above action bars")
-    equal(potions.buttons[1]:GetFrameStrata(), "HIGH", "primary buttons get the raised interaction layer")
-    equal(flyout.buttons[1]:GetFrameStrata(), "HIGH", "flyout buttons get the raised interaction layer")
-    equal(potions.grip:GetFrameStrata(), "HIGH", "handles share the raised interaction layer")
+    equal(potions:GetFrameStrata(), "LOW", "bars default to Low")
+    ns.db.bars[1].strata = "BACKGROUND"
+    ns.Refresh()
+    equal(potions:GetFrameStrata(), "BACKGROUND", "display level changes the bar")
+    equal(potions.buttons[1]:GetFrameStrata(), "BACKGROUND", "primary buttons follow the display level")
+    equal(flyout:GetFrameStrata(), "BACKGROUND", "existing flyouts follow the display level")
+    equal(flyout.buttons[1]:GetFrameStrata(), "BACKGROUND", "flyout buttons follow the display level")
+    equal(potions.grip:GetFrameStrata(), "BACKGROUND", "handles follow the display level")
+    ns.db.bars[1].strata = nil
+    ns.Refresh()
     equal(flyout:IsShown(), false, "flyout starts closed")
     equal(potions.buttons[1]:GetAttribute("item2"), potions.buttons[1]:GetAttribute("item1"), "both clicks use the same entry by default")
     equal(potions.buttons[1]:GetAttribute("shift-type2"), "", "pinning suppresses the secure use action")
@@ -1504,6 +1600,20 @@ local function run(forever, saved)
     ns.Refresh()
     assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true))
     equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when out of combat or you're mounted.", "any-match summary")
+    ns.db.bars[8].visibilityMode = "ALWAYS"
+    ns.Refresh()
+    assert(not quests.driver:find("mounted", 1, true), "Always pauses saved conditional rules")
+    equal(quests.driver:find("[petbattle]", 1, true) ~= nil, not forever, "Always retains the client safety exceptions")
+    ns.db.bars[8].visibilityMode = "MOUSEOVER"
+    ns.Refresh()
+    equal(quests:GetAlpha(), 0.18, "the Mouseover preset fades the live bar")
+    ns.db.bars[8].visibilityMode = "RULES"
+    ns.Refresh()
+    assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true),
+        "Conditional restores the prior match mode and rules")
+    ns.db.bars[8].visibilityMode = nil
+    ns.Refresh()
+
 
     ns.db.bars[6].enabled = true
     ns.db.bars[7].enabled = true
@@ -1529,6 +1639,8 @@ local function run(forever, saved)
             break
         end
     end
+    assert(#settings:Search("Cooldown numbers", 40) > 0, "button text settings are searchable")
+    assert(#settings:Search("Bar opacity", 40) > 0, "opacity is searchable")
     assert(useRight and useRight:GetChecked(), "right-click use is enabled in the settings by default")
     wow.Click(useRight)
     equal(ns.db.bars[everyday].clickRight, false, "the setting disables right-click use for this bar")

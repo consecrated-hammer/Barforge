@@ -5,6 +5,12 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.4.1", date = "2026-12-22", items = {
+        { title = "Grab it anywhere", text = "Hold Shift and left-drag any button to move its whole bar. Set Display level under Bars, Layout to tuck a bar behind Blizzard windows or bring it forward.", page = "Bars" },
+        { title = "Find the knob you want", text = "Visibility has presets and opacity controls. Buttons has cooldown shading, countdowns and item count text. The related controls now sit together.", page = "Bars" },
+        { title = "Choices that know which way to go", text = "Rows of choices follow Flyout direction. Leave it on Automatic and they still follow Grow from.", page = "Bars" },
+        { title = "Every way home", text = "On Retail, hearthstone toys now live with your other Hearthstones. Same cooldown, many more outfits.", page = "Categories" },
+    } },
     { version = "1.4.0", date = "2026-12-20", items = {
         { title = "Buff up", text = "The new Class buffs category lists the buffs your class keeps up, from Arcane Intellect and Fortitude to blessings, aspects, shields and weapon imbues, at the highest rank you know. Your raid will thank you. Probably.", page = "Categories" },
         { title = "Back on your feet", text = "Resurrection gathers your resurrection spells, combat ones included, then soulstones, smelling salts and jumper cables. Both new categories have presets for new bars.", page = "Categories" },

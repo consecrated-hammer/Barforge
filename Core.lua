@@ -49,6 +49,12 @@ end
 
 -- Migrate every named layout before HammerCore can load it into the flat keys.
 -- Keep the legacy slots so existing positions and custom entries carry over.
+function ns.BarStrata(bar)
+    local strata = bar.strata
+    if strata == "BACKGROUND" or strata == "MEDIUM" or strata == "HIGH" then return strata end
+    return "LOW"
+end
+
 local function migrateLayout(layout)
     local bars = layout.bars
     if not bars or (bars[1] and bars[1].created ~= nil) then return end

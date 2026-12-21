@@ -1439,26 +1439,36 @@ end
 local function buildLayout(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
-        _, y = UI.Header(frame, "Buttons", y, Look.barIcon)
-        local get, set = barSetting("direction")
-        local _, growButton
-        _, y, growButton = UI.Dropdown(frame, "Grow from", "The first icon and handle stay at this end as the bar fills.", y, directions, directionLabels, get, set)
-        wizardSparkle(growButton, TAB_LAYOUT, "OnClick")
-        get, set = barSetting("size")
+        frame.hcColumns = 2
+        _, y = UI.Header(frame, "Layout", y, Look.barIcon)
+        local get, set = barSetting("size")
         local sizeRow
         sizeRow, y = UI.Slider(frame, "Icon size", "Change this bar's button size.", y, 24, 56, 2, get, set,
             function(value) return value .. " px" end)
         if sizeRow.hcSlider then wizardSparkle(sizeRow.hcSlider, TAB_LAYOUT, "OnMouseDown") end
         local _, spacingSet = barSetting("spacing")
-        _, y = UI.Slider(frame, "Button spacing", "Gap between this bar's buttons and between flyout choices.", y,
+        _, y = UI.Slider(frame, "Button spacing", "Gap between buttons and flyout choices.", y,
             0, ns.maxButtonSpacing, 1, function() return ns.ButtonSpacing(selected()) end, spacingSet,
             function(value) return value .. " px" end)
+        get, set = barSetting("direction")
+        local _, growButton
+        _, y, growButton = UI.Dropdown(frame, "Grow from", "The first icon stays at this end as the bar fills.", y,
+            directions, directionLabels, get, set)
+        wizardSparkle(growButton, TAB_LAYOUT, "OnClick")
+        local _, setStrata = barSetting("strata")
+        _, y = UI.Dropdown(frame, "Display level", "Controls whether this bar and its flyouts appear above other UI.", y,
+            { "BACKGROUND", "LOW", "MEDIUM", "HIGH" }, { "Background", "Low", "Medium", "High" },
+            function() return ns.BarStrata(selected()) end, setStrata)
         return y
     end, hasSelectedBar)
     add(function(frame, y)
-        _, y = UI.Header(frame, "Drag handle", y, Look.barIcon)
-        _, y = UI.Check(frame, "Show drag handle", "Drag the gold handle to move this bar. Hiding it locks the bar in place.", y,
+        frame.hcColumns = 2
+        _, y = UI.Header(frame, "Moving the bar", y, Look.barIcon)
+        _, y = UI.Check(frame, "Show drag handle", "Show the gold handle for moving the bar without Shift.", y,
             function() return not ns.IsLocked(ns.selectedBar) end, function(value) ns.SetLocked(not value, ns.selectedBar) end)
+        local shiftGet, shiftSet = barSetting("shiftDrag")
+        _, y = UI.Check(frame, "Shift-drag to move", "Hold Shift and drag any button to move this bar.", y,
+            function() return shiftGet() ~= false end, shiftSet)
         local handleGet, handleSet = barSetting("handle")
         _, y = UI.Dropdown(frame, "Handle position", "Where this bar's drag handle sits.", y,
             ns.handlePositions, ns.handlePositionLabels, function() return handleGet() or "START" end, handleSet)
@@ -1517,6 +1527,7 @@ local masqueStyles, masqueLabels = { "BARFORGE", "BLIZZARD", "NONE", "MASQUE" },
 local function buildButtons(panel)
     local add, layout = flow(panel)
     add(function(frame, y)
+        frame.hcColumns = 2
         _, y = UI.Header(frame, "Appearance", y, Look.barIcon)
         local outlineGet, outlineSet = barSetting("buttonOutline")
         local _, outlineButton
@@ -1525,18 +1536,32 @@ local function buildButtons(panel)
             function() return Look.Masque() and masqueStyles or outlineStyles end,
             function() return Look.Masque() and masqueLabels or outlineLabels end, outlineGet, outlineSet)
         wizardSparkle(outlineButton, TAB_BUTTONS, "OnClick")
-        _, y = UI.Header(frame, "Tooltips", y, Look.barIcon)
-        local get, set = barSetting("tooltips")
-        _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips when you hover over this bar's buttons, including in Edit Mode.", y, get, set)
-        _, y = UI.Header(frame, "Custom items", y, Look.barIcon)
-        get, set = barSetting("hideMissing")
+        local missingGet, missingSet = barSetting("hideMissing")
         _, y = UI.Check(frame, "Hide missing items", "Hide custom items this character has none of, and spells or mounts it doesn't know.", y,
-            function() return get() ~= false end, set)
-        _, y = UI.Header(frame, "Clicks", y, Look.barIcon)
+            function() return missingGet() ~= false end, missingSet)
+        _, y = UI.Header(frame, "Cooldown effects", y)
+        local get, set = barSetting("desaturateCooldown")
+        _, y = UI.Check(frame, "Grey out on cooldown", "Desaturate buttons during visible cooldowns.", y, get, set)
+        local _, swipeSet = barSetting("swipeOpacity")
+        _, y = UI.Slider(frame, "Swipe opacity", "How dark the cooldown sweep appears.", y, 0, 100, 5,
+            function() return ns.SwipeOpacity(selected()) * 100 end, swipeSet, function(value) return value .. "%" end)
+        _, y = UI.Header(frame, "Text", y)
+        local countGet, countSet = barSetting("showItemCounts")
+        _, y = UI.Check(frame, "Item counts", "Show the number of items available on buttons and flyout choices.", y,
+            function() return countGet() ~= false end, countSet)
+        local _, sizeSet = barSetting("countTextSize")
+        _, y = UI.Slider(frame, "Count text size", "Text size for the item count on buttons and flyout choices.", y,
+            8, 24, 1, function() return ns.CountTextSize(selected()) end, sizeSet)
+        local cooldownGet, cooldownSet = barSetting("showCooldownNumbers")
+        _, y = UI.Check(frame, "Cooldown numbers", "Allow Blizzard cooldown numbers when enabled in the client.", y,
+            function() return cooldownGet() ~= false end, cooldownSet)
+        _, y = UI.Header(frame, "Mouse behavior", y, Look.barIcon)
         get, set = barSetting("clickLeft")
         _, y = UI.Check(frame, "Use on left-click", "Use this bar's buttons and flyout choices with the left mouse button.", y, get, set)
         get, set = barSetting("clickRight")
         _, y = UI.Check(frame, "Use on right-click", "Use this bar's buttons with the right mouse button. Shift-right-click pins flyouts while this is on.", y, get, set)
+        get, set = barSetting("tooltips")
+        _, y = UI.Check(frame, "Show item tooltips", "Show Blizzard tooltips on hover, including in Edit Mode.", y, get, set)
         _, y = UI.Header(frame, "Flyouts", y, Look.barIcon)
         local hoverGet, hoverSet = barSetting("hoverFlyouts")
         _, y = UI.Check(frame, "Show choices on hover", "Open the other choices when you hover over a button with a flyout.", y,
@@ -1546,7 +1571,7 @@ local function buildButtons(panel)
             1, ns.maxFlyoutChoices, 1, function() return ns.FlyoutLimit(countGet()) end, countSet)
         get, set = barSetting("flyout")
         local _, flyoutButton
-        _, y, flyoutButton = UI.Dropdown(frame, "Flyout direction", "Preferred direction. The flyout can change sides if it needs more room.", y,
+        _, y, flyoutButton = UI.Dropdown(frame, "Flyout direction", "Direction for flyouts and rows of choices. Automatic rows follow Grow from. Flyouts can change sides to fit.", y,
             flyouts, flyoutLabels, get, set)
         wizardSparkle(flyoutButton, TAB_BUTTONS, "OnClick")
         return y
@@ -1555,15 +1580,6 @@ local function buildButtons(panel)
 end
 
 -- ── Edit bar: visibility ──────────────────────────────────────────────────
-
-local function liveState()
-    local bar = selected()
-    if not ns.db.enabled then return "All Barforge bars are hidden. Turn them back on under Visibility." end
-    if not bar.enabled then return "This bar is off." end
-    if not SecureCmdOptionParse then return nil end
-    local result = SecureCmdOptionParse(ns.VisibilityDriver(bar))
-    return result == "hide" and "Right now: hidden by these rules." or "Right now: these rules let it show."
-end
 
 local function buildVisibility(panel)
     local add, layout = flow(panel)
@@ -1576,44 +1592,79 @@ local function buildVisibility(panel)
         local second = singleLine(UI.FontString(card, "GameFontHighlightSmall", "text"))
         second:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, -6)
         second:SetPoint("RIGHT", -14, 0)
-        local third = singleLine(UI.FontString(card, "GameFontHighlightSmall", "muted"))
-        third:SetPoint("TOPLEFT", second, "BOTTOMLEFT", 0, -4)
-        third:SetPoint("RIGHT", -14, 0)
+        local status = singleLine(UI.FontString(card, "GameFontHighlightSmall", "muted"))
+        status:SetPoint("TOPLEFT", second, "BOTTOMLEFT", 0, -4)
+        status:SetPoint("RIGHT", -14, 0)
+        local function updateStatus()
+            local bar = ns.frames[ns.selectedBar]
+            local visible = bar and bar:IsShown() and (bar.used or 0) > 0
+            local label = visible and "Currently visible" or "Currently hidden"
+            if status:GetText() ~= label then status:SetText(label) end
+        end
+        -- Secure visibility drivers can change without refreshing settings.
+        card:SetScript("OnUpdate", updateStatus)
         UI.OnRefresh(frame, function()
             local when, extras = ns.VisibilitySummary(selected())
             first:SetText(when)
             second:SetText(extras ~= "" and extras or "Shows in vehicles and pet battles.")
-            third:SetText(liveState() or "")
+            updateStatus()
         end)
         ns.visibilitySummary = first
         return y - 88
     end, hasSelectedBar)
     add(function(frame, y)
-        _, y = UI.Header(frame, "Rules", y, "Interface\\Icons\\Ability_EyeOfTheOwl")
-        local get, set = barSetting("match")
-        local _, whenButton
-        _, y, whenButton = UI.Dropdown(frame, "Show when",
-            "All: every rule you set must match. Any: one matching rule is enough. Rules on Any time, Any target, Any group, or Either are ignored.", y,
-            { "ALL", "ANY" }, { "All rules match", "Any rule matches" }, get, set)
-        wizardSparkle(whenButton, TAB_VISIBILITY, "OnClick")
-        for _, option in ipairs(ns.visibilityOptions) do
-            get, set = barSetting(option.key)
-            _, y = UI.Dropdown(frame, option.label, "Choose when this bar is shown.", y, option.values, option.labels, get, set)
-        end
-        return y
-    end, hasSelectedBar)
-    add(function(frame, y)
-        _, y = UI.Header(frame, "Always", y, "Interface\\Icons\\Spell_Holy_MagicalSentry")
+        frame.hcColumns = 2
+        _, y = UI.Header(frame, "Visibility & fading", y, Look.barIcon)
+        _, y = UI.Dropdown(frame, "Visibility", "Choose when the bar appears. Vehicle and pet battle settings still apply.", y,
+            { "ALWAYS", "MOUSEOVER", "RULES", "NEVER" }, { "Always", "Mouseover", "Conditional", "Never" },
+            function() return ns.VisibilityMode(selected()) end, function(mode)
+                local bar = selected()
+                bar.enabled = mode ~= "NEVER"
+                if bar.enabled then bar.visibilityMode = mode end
+                ns.Refresh()
+            end)
+        local _, opacitySet = barSetting("opacity")
+        _, y = UI.Slider(frame, "Bar opacity", "Opacity of the bar and flyout before fading.", y, 5, 100, 5,
+            function() return ns.BarOpacity(selected()) * 100 end, opacitySet, function(value) return value .. "%" end)
         local get, set = barSetting("vehicle")
         _, y = UI.Check(frame, "Hide in vehicles", "Hide this bar when the vehicle action bar is active.", y, get, set)
         if not WOW_PROJECT_ID or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then
             get, set = barSetting("petBattle")
             _, y = UI.Check(frame, "Hide in pet battles", "Hide this bar while a pet battle is in progress.", y, get, set)
         end
-        get, set = barSetting("mouseover")
-        _, y = UI.Check(frame, "Fade until mouseover", "Keep this bar faint until the pointer is over the bar or its flyout.", y, get, set)
+        return y
+    end, hasSelectedBar)
+    add(function(frame, y)
+        frame.hcColumns = 2
+        _, y = UI.Header(frame, "Conditional visibility", y)
+        _, y = UI.Text(frame, "Conditional shows the bar when its rules match. All requires every rule. Any needs just one.", y)
+        _, y = UI.Text(frame, "Rules left on Any or Either are ignored.", y)
+        local get, set = barSetting("match")
+        local _, whenButton
+        _, y, whenButton = UI.Dropdown(frame, "Show when",
+            "All rules must match, or any one rule can show the bar. Rules set to Any or Either are ignored.", y,
+            { "ALL", "ANY" }, { "All rules match", "Any rule matches" }, get, function(value)
+                selected().visibilityMode = "RULES"
+                set(value)
+            end)
+        wizardSparkle(whenButton, TAB_VISIBILITY, "OnClick")
+        for _, option in ipairs(ns.visibilityOptions) do
+            local optionGet, optionSet = barSetting(option.key)
+            _, y = UI.Dropdown(frame, option.label, "Choose when this bar is shown. Changing a rule selects Conditional visibility.", y,
+                option.values, option.labels, optionGet, function(value)
+                    selected().visibilityMode = "RULES"
+                    optionSet(value)
+                end)
+        end
+        return y
+    end, hasSelectedBar)
+    add(function(frame, y)
+        frame.hcColumns = 2
+        _, y = UI.Header(frame, "Mouseover fading", y)
+        local get, set = barSetting("mouseover")
+        _, y = UI.Check(frame, "Fade with conditions", "When visibility is Conditional, keep the bar faint until the pointer is over it or its flyout.", y, get, set)
         local _, fadeSet = barSetting("fadeOpacity")
-        _, y = UI.Slider(frame, "Faded opacity", "How visible this bar stays while faded.", y, 0, 100, 5,
+        _, y = UI.Slider(frame, "Faded opacity", "Opacity when faded, capped by Bar opacity.", y, 0, 100, 5,
             function() return math.floor(ns.FadeAlpha(selected()) * 100 + 0.5) end, fadeSet,
             function(value) return value .. "%" end)
         return y

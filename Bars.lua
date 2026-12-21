@@ -18,6 +18,22 @@ function ns.FadeAlpha(config)
     return math.max(0, math.min(100, value)) / 100
 end
 
+function ns.BarOpacity(config)
+    return math.max(5, math.min(100, tonumber(config.opacity) or 100)) / 100
+end
+
+function ns.SwipeOpacity(config)
+    local value = tonumber(config.swipeOpacity)
+    if value then return math.max(0, math.min(100, value)) / 100 end
+    return 0.8
+end
+
+function ns.CountTextSize(config)
+    local _, defaultSize
+    if GameFontNormalSmall then _, defaultSize = GameFontNormalSmall:GetFont() end
+    return math.max(8, math.min(24, tonumber(config.countTextSize) or defaultSize or 10))
+end
+
 -- A category or subgroup can lay every choice out on the bar as its own
 -- button instead of a flyout. Keyed by the button's key, per bar.
 function ns.ShowsEveryItem(index, key)
@@ -64,7 +80,25 @@ ns.visibilityOptions = {
         show = { ON = "mounted", OFF = "nomounted" } },
 }
 
+-- Saved bars without a preset keep their existing conditional behavior.
+function ns.VisibilityMode(bar)
+    if bar.enabled == false then return "NEVER" end
+    if bar.visibilityMode == "ALWAYS" or bar.visibilityMode == "MOUSEOVER"
+        or bar.visibilityMode == "RULES" then return bar.visibilityMode end
+    for _, option in ipairs(ns.visibilityOptions) do
+        if option.show[bar[option.key]] then return "RULES" end
+    end
+    return bar.mouseover and "MOUSEOVER" or "ALWAYS"
+end
+
+function ns.FadesOnMouseout(bar)
+    local mode = ns.VisibilityMode(bar)
+    return mode == "MOUSEOVER" or (mode == "RULES" and bar.mouseover)
+end
+
 function ns.VisibilityDriver(bar)
+    local visibility = ns.VisibilityMode(bar)
+    if visibility == "NEVER" then return "hide" end
     local clauses = {}
     if bar.vehicle then clauses[#clauses + 1] = "[vehicleui] hide" end
     if bar.petBattle and (not WOW_PROJECT_ID or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE) then
@@ -74,7 +108,7 @@ function ns.VisibilityDriver(bar)
     local mode, action = matchAny and "show" or "hide", matchAny and " show" or " hide"
     local filtered = false
     for _, option in ipairs(ns.visibilityOptions) do
-        local clause = option[mode][bar[option.key]]
+        local clause = visibility == "RULES" and option[mode][bar[option.key]]
         if clause then
             clauses[#clauses + 1] = "[" .. clause .. "]" .. action
             filtered = true
@@ -87,12 +121,15 @@ end
 -- Plain words for the settings page: when the bar shows, then the extras.
 function ns.VisibilitySummary(bar)
     local rules = {}
+    local mode = ns.VisibilityMode(bar)
     for _, option in ipairs(ns.visibilityOptions) do
-        local phrase = option.phrases[bar[option.key]]
+        local phrase = mode == "RULES" and option.phrases[bar[option.key]]
         if phrase then rules[#rules + 1] = phrase end
     end
     local when
-    if #rules == 0 then
+    if mode == "NEVER" then
+        when = "This bar is hidden."
+    elseif #rules == 0 then
         when = "Shows any time it has something to use."
     else
         when = "Shows when " .. table.concat(rules, bar.match == "ANY" and " or " or " and ") .. "."
@@ -102,7 +139,7 @@ function ns.VisibilitySummary(bar)
     if bar.vehicle and bar.petBattle and retail then extras[#extras + 1] = "Hides in vehicles and pet battles."
     elseif bar.vehicle then extras[#extras + 1] = "Hides in vehicles."
     elseif bar.petBattle and retail then extras[#extras + 1] = "Hides in pet battles." end
-    if bar.mouseover then extras[#extras + 1] = "Stays faint until you mouse over it." end
+    if ns.FadesOnMouseout(bar) then extras[#extras + 1] = "Stays faint until you mouse over it." end
     return when, table.concat(extras, " ")
 end
 
@@ -173,9 +210,26 @@ local HOVER_ALTERNATIVES = [=[
     end
 ]=]
 
+function ns.TooltipAnchor(owner, preferred)
+    preferred = preferred or "ANCHOR_RIGHT"
+    local left, right = owner:GetLeft(), owner:GetRight()
+    local screenLeft, screenRight = UIParent:GetLeft(), UIParent:GetRight()
+    if not (left and right and screenLeft and screenRight and screenRight > screenLeft) then return preferred end
+    local scale = owner:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local leftRoom, rightRoom = left * scale - screenLeft, screenRight - right * scale
+    local reserve = 280
+    if preferred == "ANCHOR_RIGHT" and rightRoom < reserve and leftRoom > rightRoom then
+        return "ANCHOR_LEFT"
+    end
+    if preferred == "ANCHOR_LEFT" and leftRoom < reserve and rightRoom > leftRoom then
+        return "ANCHOR_RIGHT"
+    end
+    return preferred
+end
+
 function ns.SetEntryTooltip(owner, entry, anchor)
     if not (entry and GameTooltip) then return false end
-    GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(owner, ns.TooltipAnchor(owner, anchor))
     if entry.kind == "spell" then
         GameTooltip:SetSpellByID(entry.id)
     elseif entry.kind == "outfit" then
@@ -204,17 +258,47 @@ end
 
 local function usesEntry(button, key, down)
     if down then return false end
-    if key == "LeftButton" then return button.useLeft end
+    if key == "LeftButton" then
+        return button.useLeft and not (button.shiftDrag and (button.dragPress or isShiftOnly()))
+    end
     return key == "RightButton" and button.useRight
         and not (button:GetAttribute("barforgeFlyout") and isShiftOnly())
+end
+
+local function selectForDrag(button, key, index)
+    return key == "LeftButton" and isShiftOnly() and ns.EditMode:SelectForDrag(button, index) or false
+end
+
+local function releaseDragPress(button)
+    if not button.dragPress or not C_Timer then return end
+    -- OnClick can follow OnMouseUp. Keep the press marked until that
+    -- dispatch finishes, including when the cursor was released off-bar.
+    C_Timer.After(0, function() button.dragPress = nil end)
 end
 
 local function createButton(parent, index, owner)
     local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,BackdropTemplate")
     button.barIndex = index
-    button:SetFrameStrata("HIGH")
     button:SetAttribute("useOnKeyDown", false)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:HookScript("OnMouseDown", function(self, key)
+        if key == "LeftButton" then self.dragPress = selectForDrag(self, key, index) end
+    end)
+    button:HookScript("OnMouseUp", function(self, key)
+        if key ~= "LeftButton" then return end
+        ns.EditMode:FinishQuickDrag(self)
+        releaseDragPress(self)
+    end)
+    button:SetScript("OnDragStart", function(self) ns.EditMode:StartQuickDrag(self) end)
+    button:SetScript("OnDragStop", function(self)
+        ns.EditMode:FinishQuickDrag(self)
+        releaseDragPress(self)
+    end)
+    button:HookScript("OnHide", function(self)
+        ns.EditMode:FinishQuickDrag(self, true)
+        self.dragPress = nil
+    end)
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     button.icon = Look.ButtonIcon(button)
     button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
@@ -231,12 +315,24 @@ local function createButton(parent, index, owner)
     Theme.Text(button.marker, "accent")
     button:SetScript("OnEnter", tooltip)
     button:HookScript("PreClick", function(self, key, down)
+        -- A press that began with Shift stays a move gesture if Shift is
+        -- released before the mouse button.
+        if key == "LeftButton" and self.dragPress and not isShiftOnly() and not ns.InCombat() then
+            self.restoreLeftAction = self:GetAttribute("type1")
+            self:SetAttribute("type1", "")
+        end
         if self.entry and not self.fishingPole and not self.mountID and usesEntry(self, key, down) then
             ns.BeginUse(self.category, self.entry, index)
         end
     end)
     button:HookScript("PostClick", function(self, key, down)
-        if not self.mountID or ns.InCombat() or not usesEntry(self, key, down) then return end
+        if self.restoreLeftAction then
+            self:SetAttribute("type1", self.restoreLeftAction)
+            self.restoreLeftAction = nil
+        end
+        local use = usesEntry(self, key, down)
+        if key == "LeftButton" and not down then self.dragPress = nil end
+        if not self.mountID or ns.InCombat() or not use then return end
         ns.BeginUse(self.category, self.entry, index)
         C_MountJournal.SummonByID(self.mountID)
     end)
@@ -273,7 +369,6 @@ local function updateDetails(button)
     local isItem = not entry.kind or entry.kind == "item"
     local count = isItem and (ns.ItemCount(entry.id) or entry.count or 0)
     button.count:SetText(count or "")
-    button.icon:SetDesaturated(count == 0)
     local start, duration, enabled, rate
     if isItem or entry.kind == "toy" then
         start, duration, enabled = ns.ItemCooldown(entry.id)
@@ -285,6 +380,7 @@ local function updateDetails(button)
         local hidden
         start, duration, enabled, rate, hidden = ns.SpellCooldown(entry.id)
         if hidden then
+            button.icon:SetDesaturated(count == 0)
             if C_Spell and C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
                 local object = C_Spell.GetSpellCooldownDuration(entry.id)
                 if object then
@@ -297,7 +393,10 @@ local function updateDetails(button)
             return
         end
     end
-    if start and duration and start > 0 and duration > 0 and enabled ~= 0 and enabled ~= false then
+    local cooling = start and duration and start > 0 and duration > 0 and enabled ~= 0 and enabled ~= false
+    local config = ns.db.bars[button.barIndex]
+    button.icon:SetDesaturated(count == 0 or (config.desaturateCooldown == true and cooling) or false)
+    if cooling then
         button.cooldown:SetCooldown(start, duration, rate or 1)
     else
         button.cooldown:SetCooldown(0, 0)
@@ -311,6 +410,13 @@ local function setEntry(button, entry, size, category)
     button:SetSize(size, size)
     local bar = ns.db.bars[button.barIndex]
     Look.StyleButton(button, entry and bar.buttonOutline, button.barIndex)
+    button.count:SetShown(bar.showItemCounts ~= false)
+    if button.count.GetFont and button.count.SetFont then
+        local font, _, flags = button.count:GetFont()
+        if font then button.count:SetFont(font, ns.CountTextSize(bar), flags) end
+    end
+    if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(bar.showCooldownNumbers == false) end
+    if cooldown.SetSwipeColor then cooldown:SetSwipeColor(0, 0, 0, ns.SwipeOpacity(bar)) end
     if cooldown ~= button.cooldown or not (previous and entry and previous.kind == entry.kind and previous.id == entry.id) then
         button.cooldown:SetCooldown(0, 0)
     end
@@ -329,6 +435,8 @@ local function setEntry(button, entry, size, category)
         button:SetAttribute("outfit-index" .. suffix, enabled and kind == "outfit" and entry.outfitIndex or nil)
         button:SetAttribute("action" .. suffix, enabled and kind == "outfit" and "change" or nil)
     end
+    button.shiftDrag = bar.shiftDrag ~= false
+    button:SetAttribute("shift-type1", button.shiftDrag and "" or nil)
     button:SetAttribute("shift-type2", nil)
     button:SetAttribute("barforgeFlyout", nil)
     button.marker:SetText("")
@@ -376,17 +484,43 @@ local function gripPosition(grip)
     local cx, cy = UIParent:GetCenter()
     local left, bottom = grip:GetLeft(), grip:GetBottom()
     if not (cx and cy and left and bottom) then return nil end
-    local config = ns.db.bars[grip.index]
     local frame = ns.frames[grip.index]
-    local width, height, firstX, firstY = barShape(config, frame and frame.used or 0)
-    local dx, dy = gripOffset(config, width, height, firstX, firstY)
-    return left - cx - dx + firstX, bottom - cy - dy + firstY
+    local layout = frame.layout
+    return left - cx - layout.gripX + layout.firstX, bottom - cy - layout.gripY + layout.firstY
 end
 
-local function barLayout(config, count, anchorX, anchorY)
+local vectors = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
+
+local function barLayout(config, count, anchorX, anchorY, groups)
     local direction, size = config.direction, config.size
     local width, height, firstX, firstY, horizontal = barShape(config, count)
     local step = size + ns.ButtonSpacing(config)
+    local offsets
+    if groups and #groups > 0 and count > 0 then
+        local grow = vectors[direction] or vectors.DOWN
+        local row = vectors[config.flyout] or grow
+        local parallel = grow[1] * row[1] + grow[2] * row[2]
+        local cursor, left, right, top, bottom = 0, 0, 0, 0, 0
+        offsets = {}
+        -- Reserve the full span of a row along the bar's axis. Perpendicular
+        -- rows only use one slot on that axis.
+        for i = 1, count do
+            local extra = (groups[i].rowCount or 1) - 1
+            if not offsets[i] then
+                local start = cursor
+                if i > 1 and parallel == -1 then start = start + extra end
+                for j = 0, extra do
+                    local ox = (start * grow[1] + j * row[1]) * step
+                    local oy = (start * grow[2] + j * row[2]) * step
+                    offsets[i + j] = { x = ox, y = oy }
+                    left, right = math.min(left, ox), math.max(right, ox)
+                    bottom, top = math.min(bottom, oy), math.max(top, oy)
+                end
+                cursor = start + (parallel == 1 and extra or 0) + 1
+            end
+        end
+        width, height, firstX, firstY = right - left + size, top - bottom + size, -left, -top
+    end
     local x, y = anchorX - firstX, anchorY - firstY
     local gripX, gripY = gripOffset(config, width, height, firstX, firstY)
     local halfW, halfH = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
@@ -398,13 +532,15 @@ local function barLayout(config, count, anchorX, anchorY)
     return {
         gripX = gripX, gripY = gripY,
         x = x, y = y, width = width, height = height, firstX = firstX, firstY = firstY,
-        horizontal = horizontal,
+        horizontal = horizontal, offsets = offsets,
         stepX = horizontal and (direction == "LEFT" and -step or step) or 0,
         stepY = horizontal and 0 or (direction == "UP" and step or -step),
     }
 end
 
 local function buttonOffset(layout, index)
+    local offset = layout.offsets and layout.offsets[index]
+    if offset then return layout.firstX + offset.x, layout.firstY + offset.y end
     return layout.firstX + (index - 1) * layout.stepX, layout.firstY + (index - 1) * layout.stepY
 end
 
@@ -455,7 +591,7 @@ function ns.UpdateDragPreview(index)
     local x, y = gripPosition(frame.grip)
     if not x then return end
     local count = frame.used or 0
-    local layout = barLayout(config, count, x, y)
+    local layout = barLayout(config, count, x, y, frame.groups)
     local view = ensurePreview()
     view:ClearAllPoints()
     view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
@@ -486,10 +622,11 @@ end
 local settingsPreview
 local function previewIcons(index)
     local icons = {}
-    for _, group in ipairs(ns.PreviewGroups(index)) do
+    local groups = ns.PreviewGroups(index)
+    for _, group in ipairs(groups) do
         icons[#icons + 1] = group.icons[1]
     end
-    return icons
+    return icons, groups
 end
 
 function ns.PreviewOn() return ns.previewOn == true end
@@ -531,12 +668,14 @@ function ns.RefreshPreview()
         ns.settingsPreview = settingsPreview
     end
     local view, frame = settingsPreview, ns.frames[index]
-    local icons = previewIcons(index)
+    local icons, groups = previewIcons(index)
     local sample = #icons == 0
-    if sample then icons = { EMPTY_ICON, EMPTY_ICON, EMPTY_ICON } end
+    if sample then
+        icons, groups = { EMPTY_ICON, EMPTY_ICON, EMPTY_ICON }, nil
+    end
     local live = frame and frame:IsShown() and (frame.used or 0) > 0
     local baseX, baseY = ns.BarPosition(index)
-    local layout = barLayout(config, #icons, baseX, baseY)
+    local layout = live and frame.layout or barLayout(config, #icons, baseX, baseY, groups)
     view:ClearAllPoints()
     view:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
     view:SetSize(layout.width, layout.height)
@@ -550,18 +689,19 @@ function ns.RefreshPreview()
     view:Show()
 end
 
-local function updateBarAlpha(frame, fade)
+local function updateBarAlpha(frame)
     local config = ns.db.bars[frame.index]
     if frame.grip.moving or ns.editDragging == frame.index then
         frame:SetAlpha(0)
         return
     end
-    local alpha = 1
-    if fade and not (ns.EditMode and ns.EditMode:IsActive()) then
+    local editing = ns.EditMode and ns.EditMode:IsActive()
+    local alpha = editing and 1 or ns.BarOpacity(config)
+    if not editing and ns.FadesOnMouseout(config) then
         local open = frame:GetAttribute("barforgeOpen")
         local flyout = open and frame.flyouts[open]
         if not (frame:IsMouseOver() or (flyout and flyout:IsShown() and flyout:IsMouseOver())) then
-            alpha = ns.FadeAlpha(config)
+            alpha = math.min(alpha, ns.FadeAlpha(config))
         end
     end
     frame:SetAlpha(alpha)
@@ -577,7 +717,7 @@ end
 function ns.RefreshHandles()
     for _, frame in pairs(ns.frames) do
         updateHandle(frame)
-        updateBarAlpha(frame, ns.db.bars[frame.index].mouseover)
+        updateBarAlpha(frame)
     end
 end
 
@@ -689,8 +829,6 @@ end
 
 local function createBar(index)
     local frame = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
-    -- Put Barforge ahead of action-bar buttons without raising it over dialogs.
-    frame:SetFrameStrata("HIGH")
     frame:Hide()
     frame.index = index
     frame.buttons, frame.flyouts = {}, {}
@@ -700,7 +838,6 @@ local function createBar(index)
     local grip = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
     grip:Hide()
     grip:SetSize(HANDLE_SIZE, HANDLE_SIZE)
-    grip:SetFrameStrata("HIGH")
     grip:SetMovable(true)
     grip:SetClampedToScreen(true)
     grip:RegisterForDrag("LeftButton")
@@ -716,7 +853,7 @@ local function createBar(index)
     grip:SetScript("OnEnter", function(self)
         self:SetBackdropColor(Look.Unpack("handleGoldHover"))
         if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, ns.TooltipAnchor(self))
         GameTooltip:SetText(ns.BarLabel(index))
         GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
         GameTooltip:AddLine(ns.db.bars[index].handleRightClick == "SETTINGS" and "Right-click: edit this bar"
@@ -733,17 +870,28 @@ local function createBar(index)
         self.moving = nil
         self:SetScript("OnUpdate", nil)
         ns.HideDragPreview()
-        updateBarAlpha(frame, ns.db.bars[index].mouseover)
+        updateBarAlpha(frame)
     end
+    grip:HookScript("OnMouseDown", function(self, key)
+        if key == "LeftButton" then self.dragPress = selectForDrag(self, key, index) end
+    end)
+    grip:HookScript("OnMouseUp", function(self, key)
+        if key == "LeftButton" then ns.EditMode:FinishQuickDrag(self) end
+    end)
     grip:SetScript("OnDragStart", function(self)
+        if self.dragPress then return ns.EditMode:StartQuickDrag(self) end
         if ns.InCombat() or ns.IsLocked(index) then return end
         self.moving = true
         self:StartMoving()
-        updateBarAlpha(frame, ns.db.bars[index].mouseover)
+        updateBarAlpha(frame)
         self:SetScript("OnUpdate", followDrag)
         followDrag()
     end)
     grip:SetScript("OnDragStop", function(self)
+        if self.dragPress then
+            self.dragPress = nil
+            return ns.EditMode:FinishQuickDrag(self)
+        end
         if not self.moving then return end
         local x, y = gripPosition(self)
         endDrag(self)
@@ -754,6 +902,7 @@ local function createBar(index)
         ns.Refresh()
     end)
     grip:SetScript("OnHide", function(self)
+        ns.EditMode:FinishQuickDrag(self, true)
         if self.moving then endDrag(self) end
     end)
     frame.grip = grip
@@ -767,7 +916,7 @@ local function createBar(index)
         self.elapsed = (self.elapsed or 0) + elapsed
         if self.elapsed < 0.08 then return end
         self.elapsed = 0
-        updateBarAlpha(frame, true)
+        updateBarAlpha(frame)
     end)
     probe:Hide()
     frame.probe = probe
@@ -787,7 +936,6 @@ end
 
 -- Which way flyouts open: the bar's setting, or for Automatic the side of
 -- the screen with more room.
-local vectors = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
 local opposite = { LEFT = "RIGHT", RIGHT = "LEFT", UP = "DOWN", DOWN = "UP" }
 
 local function flyoutSide(config, layout)
@@ -862,8 +1010,9 @@ function ns.PreviewGroups(index)
     for _, button in ipairs(ns.BarButtons(index)) do
         local icons, entries = {}, buttonEntries(index, button)
         if #entries > 0 and ns.ShowsEveryItem(index, button.key) then
-            for _, entry in ipairs(everyItem(index, entries)) do
-                groups[#groups + 1] = { icons = { entry.icon or EMPTY_ICON }, entries = { entry }, flyout = false }
+            local row = everyItem(index, entries)
+            for i, entry in ipairs(row) do
+                groups[#groups + 1] = { icons = { entry.icon or EMPTY_ICON }, entries = { entry }, flyout = false, rowCount = i == 1 and #row or nil }
             end
         else
             for _, entry in ipairs(entries) do icons[#icons + 1] = entry.icon or EMPTY_ICON end
@@ -887,7 +1036,6 @@ local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
     end
     if not panel then
         panel = CreateFrame("Frame", nil, frame, "SecureHandlerBaseTemplate")
-        panel:SetFrameStrata("HIGH")
         panel:SetFrameLevel(frame:GetFrameLevel() + 6)
         panel.buttons = {}
         frame.flyouts[key] = panel
@@ -898,6 +1046,8 @@ local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
         left, right = math.min(left, position.x), math.max(right, position.x + size)
         top, bottom = math.max(top, position.y), math.min(bottom, position.y - size)
     end
+    local strata = frame:GetFrameStrata()
+    panel:SetFrameStrata(strata)
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", button, "TOPLEFT", left, top)
     panel:SetSize(right - left, top - bottom)
@@ -908,6 +1058,7 @@ local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
             panel.buttons[i] = option
         end
         local position = positions[i]
+        option:SetFrameStrata(strata)
         setEntry(option, position and entries[i + 1] or nil, size, group.category)
         if position then
             option:ClearAllPoints()
@@ -945,7 +1096,11 @@ local function renderBar(index, config, groups)
     frame.used, frame.active = used, active
     if frame.grip.moving and (not active or ns.IsLocked(index)) then frame.grip:cancelDrag() end
     local baseX, baseY = ns.BarPosition(index)
-    local layout = barLayout(config, used, baseX, baseY)
+    local layout = barLayout(config, used, baseX, baseY, groups)
+    frame.layout, frame.groups = layout, groups
+    local strata = ns.BarStrata(config)
+    frame:SetFrameStrata(strata)
+    frame.grip:SetFrameStrata(strata)
     frame:SetSize(layout.width, layout.height)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", UIParent, "CENTER", layout.x, layout.y)
@@ -961,6 +1116,7 @@ local function renderBar(index, config, groups)
             button = createButton(frame, index, frame)
             frame.buttons[i] = button
         end
+        button:SetFrameStrata(strata)
         setEntry(button, group and group.entries[1] or nil, size, group and group.category)
         local x, y = buttonOffset(layout, i)
         button:ClearAllPoints()
@@ -987,8 +1143,8 @@ local function renderBar(index, config, groups)
         else frame:SetShown(driver ~= "hide") end
     end
     updateHandle(frame)
-    frame.probe:SetShown(config.mouseover)
-    updateBarAlpha(frame, config.mouseover)
+    frame.probe:SetShown(ns.FadesOnMouseout(config))
+    updateBarAlpha(frame)
 end
 
 function ns.UpdateButtonDetails()
@@ -1020,8 +1176,10 @@ function ns.Refresh()
                 local entries = buttonEntries(index, button)
                 local category = button.category and button.category.key
                 if #entries > 0 and ns.ShowsEveryItem(index, button.key) then
-                    for _, entry in ipairs(everyItem(index, entries)) do
-                        groups[#groups + 1] = { entries = { entry }, category = category }
+                    local row = everyItem(index, entries)
+                    for i, entry in ipairs(row) do
+                        groups[#groups + 1] = { entries = { entry }, category = category,
+                            rowCount = i == 1 and #row or nil }
                     end
                 elseif #entries > 0 then
                     groups[#groups + 1] = { entries = entries, category = category,

@@ -7,6 +7,23 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+- **Make room for your windows.** Set each bar's **Display level** under
+  **Bars → Layout**. Bars default to Low so they can sit behind Blizzard
+  windows. Raise a bar if it overlaps another part of your UI.
+- **Grab it anywhere.** Hold Shift and left-drag a button to move its whole
+  bar. The selected bar highlights while you move it. Turn off
+  **Shift-drag to move** under **Layout** if you prefer the handle.
+- **Choices that know which way to go.** Rows of choices follow an explicit
+  **Flyout direction**. Set it to **Automatic** to follow **Grow from**.
+  Tooltips also turn inward near the edge of the screen.
+- **Find the knob you want.** The per-bar settings now pair related controls.
+  **Visibility** has Always, Mouseover, Conditional and Never presets, plus
+  bar and faded opacity. Switching presets keeps your saved conditions.
+  **Buttons** has controls for cooldown shading, cooldown numbers and item
+  count text.
+
 - **Every way home.** On Retail, **Hearthstones** now picks up all your
   hearthstone toys, from the Innkeeper's Daughter to the Holographic
   Digitalization Hearthstone, plus the portal toys that take you home. They

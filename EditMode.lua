@@ -87,7 +87,7 @@ end
 local function tooltip(button, overlay)
     if not GameTooltip then return end
     if not (ns.db.bars[overlay.index].tooltips and ns.SetEntryTooltip(button, button.entry)) then
-        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(button, ns.TooltipAnchor(button))
         GameTooltip:SetText(ns.BarLabel(overlay.index))
         GameTooltip:AddLine("Drag: move this bar", 0.85, 0.85, 0.85)
         GameTooltip:AddLine("Click: edit this bar", 0.85, 0.85, 0.85)
@@ -138,6 +138,16 @@ watcher:SetScript("OnUpdate", function(_, elapsed)
 end)
 EditMode.flyoutWatcher = watcher
 
+local function startMoving(overlay)
+    EditMode:CloseFlyout()
+    overlay.moving = true
+    ns.editDragging = overlay.index
+    local frame = ns.frames[overlay.index]
+    if frame then frame:SetAlpha(0) end
+    EditMode:Paint(overlay)
+    overlay:StartMoving()
+end
+
 local function bindControls(button, overlay)
     button:RegisterForDrag("LeftButton")
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -162,13 +172,7 @@ local function bindControls(button, overlay)
     button:SetScript("OnDragStart", function(self)
         if ns.InCombat() then return end
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-        EditMode:CloseFlyout()
-        overlay.moving = true
-        ns.editDragging = overlay.index
-        local frame = ns.frames[overlay.index]
-        if frame then frame:SetAlpha(0) end
-        EditMode:Paint(overlay)
-        overlay:StartMoving()
+        startMoving(overlay)
     end)
     button:SetScript("OnDragStop", function() EditMode:Drop(overlay) end)
 end
@@ -240,7 +244,7 @@ local function place(overlay, index, config)
     local sample = groups and #groups == 0
     local count = live and frame.used or math.max(1, #groups)
     local baseX, baseY = ns.BarPosition(index)
-    local layout = G.layout(config, count, baseX, baseY)
+    local layout = live and frame.layout or G.layout(config, count, baseX, baseY, groups)
     overlay.firstX, overlay.firstY = layout.firstX, layout.firstY
     if not overlay.moving then
         overlay:ClearAllPoints()
@@ -277,21 +281,58 @@ local function place(overlay, index, config)
     end
 end
 
+function EditMode:SelectForDrag(source, index)
+    local frame = ns.frames[index]
+    if self:IsActive() or ns.InCombat() or not frame or not frame:IsShown()
+        or ns.db.bars[index].shiftDrag == false then return false end
+    if self.quick then self:FinishQuickDrag(self.quick.source, true) end
+    local overlay = self.overlays[index] or create(index)
+    overlay:SetFrameStrata(frame:GetFrameStrata())
+    overlay:EnableMouse(false)
+    place(overlay, index, ns.db.bars[index])
+    for _, button in ipairs(overlay.buttons) do button:EnableMouse(false) end
+    overlay.hover = source
+    self.quick = { source = source, overlay = overlay }
+    self:Paint(overlay)
+    overlay:Show()
+    return true
+end
+
+function EditMode:StartQuickDrag(source)
+    local quick = self.quick
+    if not quick or quick.source ~= source or ns.InCombat() then return end
+    if GameTooltip and GameTooltip:IsOwned(source) then GameTooltip:Hide() end
+    startMoving(quick.overlay)
+end
+
+function EditMode:FinishQuickDrag(source, cancel)
+    local quick = self.quick
+    if not quick or quick.source ~= source then return end
+    self.quick = nil
+    local overlay = quick.overlay
+    self:Drop(overlay, cancel)
+    if not self:IsActive() then overlay:Hide() end
+end
+
 function EditMode:Refresh()
     local wanted = self:Wanted()
     self.active = wanted or nil
+    if wanted and self.quick then self:FinishQuickDrag(self.quick.source, true) end
     for index, config in ipairs(ns.db and ns.db.bars or {}) do
         local overlay = self.overlays[index]
         local show = wanted and config.created and config.enabled
         if show then
             overlay = overlay or create(index)
+            overlay:SetFrameStrata("HIGH")
+            overlay:EnableMouse(true)
             place(overlay, index, config)
+            for _, button in ipairs(overlay.buttons) do button:EnableMouse(true) end
             self:Paint(overlay)
             overlay:Show()
             if GameTooltip and overlay.hover and not overlay.moving and GameTooltip:IsOwned(overlay.hover) then
                 tooltip(overlay.hover, overlay)
             end
-        elseif overlay then
+        elseif overlay and (not self.quick or self.quick.overlay ~= overlay) then
             overlay:Hide()
         end
     end
@@ -301,6 +342,7 @@ end
 -- Core's event frame calls this as combat starts; InCombatLockdown may still
 -- read false then, so the overlays go straight away.
 function EditMode:CombatStarted()
+    if self.quick then self:FinishQuickDrag(self.quick.source, true) end
     self:CloseFlyout()
     for _, overlay in pairs(self.overlays) do overlay:Hide() end
     if self.active then
