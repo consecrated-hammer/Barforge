@@ -7,6 +7,10 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-23
+
+- **Bars up to code.** Barforge is ready for Retail 12.1.7, so WoW stops calling it out of date. Same bars, fresher paperwork.
+
 ## [1.4.1] - 2026-12-22
 
 - **Make room for your windows.** Set each bar's **Display level** under

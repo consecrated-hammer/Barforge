@@ -5,6 +5,9 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.4.2", date = "2026-12-23", items = {
+        { title = "Bars up to code", text = "Barforge is ready for Retail 12.1.7, so WoW stops calling it out of date. Same bars, fresher paperwork.", client = "retail", kind = "improved" },
+    } },
     { version = "1.4.1", date = "2026-12-22", items = {
         { title = "Grab it anywhere", text = "Hold Shift and left-drag any button to move its whole bar. Set Display level under Bars, Layout to tuck a bar behind Blizzard windows or bring it forward.", page = "Bars" },
         { title = "Find the knob you want", text = "Visibility has presets and opacity controls. Buttons has cooldown shading, countdowns and item count text. The related controls now sit together.", page = "Bars" },
