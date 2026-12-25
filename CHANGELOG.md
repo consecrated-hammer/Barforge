@@ -7,6 +7,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **Soft launch.** Six new button styles: Soft, Thin, Pixel, Dark, Class colour and Bold. Each bar can wear its own under **Button outline**, so your potions can be soft while your bombs are bold.
+- **Blizzard-style** now has Blizzard's rounded slot behind the icon.
+- **Meet the family.** A new **More addons** page, at the bottom of settings, shows everything else from the same forge. Point at a card to flip it over, click it for the CurseForge link.
+- **Harder homework.** The lore quiz now has 2,320 questions, with new categories for holidays, mounts, pets, professions, dragons and more.
+
 ## [1.4.3] - 2026-12-25
 
 - **Fluent in healthstone.** Healthstones, poisons and more bandages, scrolls and elixirs now land in the right category in every language.

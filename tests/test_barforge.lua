@@ -626,22 +626,27 @@ local function run(forever, saved)
         ns.SelectBar(1)
         ns.Preview:Show()
         C_Texture = { GetAtlasInfo = function(atlas)
-            if atlas == "UI-HUD-ActionBar-IconFrame" then return {} end
+            if atlas:find("^UI%-HUD%-ActionBar%-IconFrame") then return {} end
         end }
         equal(potions.buttons[1].outlineStyle, "BARFORGE", "existing bars keep their outline")
         ns.db.bars[1].buttonOutline = "BLIZZARD"
         ns.Refresh()
-        equal(potions.buttons[1].actionFrame:IsShown(), true, "Blizzard outline draws on live buttons")
-        equal(alternativeCount.actionFrame:IsShown(), true, "Blizzard outline draws on flyout choices")
-        equal(ns.Preview.groups[1].main.actionFrame:IsShown(), true, "Blizzard outline draws in the live preview")
+        equal(potions.buttons[1].hcActionFrame:IsShown(), true, "Blizzard outline draws on live buttons")
+        equal(alternativeCount.hcActionFrame:IsShown(), true, "Blizzard outline draws on flyout choices")
+        equal(ns.Preview.groups[1].main.hcActionFrame:IsShown(), true, "Blizzard outline draws in the live preview")
         potions:Hide()
         ns.EditMode:Refresh()
-        equal(ns.EditMode.overlays[1].buttons[1].art.actionFrame:IsShown(), true, "hidden bars use the same outline in Edit Mode")
+        equal(ns.EditMode.overlays[1].buttons[1].art.hcActionFrame:IsShown(), true, "hidden bars use the same outline in Edit Mode")
         potions:Show()
         ns.db.bars[1].buttonOutline = "NONE"
         ns.Refresh()
-        equal(potions.buttons[1].actionFrame:IsShown(), false, "None removes the Blizzard outline")
+        equal(potions.buttons[1].hcActionFrame:IsShown(), false, "None removes the Blizzard outline")
         equal(potions.buttons[1].backdrop.edgeFile, nil, "None leaves no flat edge")
+        ns.db.bars[1].buttonOutline = "SOFT"
+        ns.Refresh()
+        equal(potions.buttons[1].outlineStyle, "SOFT", "icon styles reach live buttons")
+        equal(next(potions.buttons[1].icon.masks) ~= nil, true, "Soft rounds the icon")
+        equal(ns.Preview.groups[1].main.outlineStyle, "SOFT", "and the preview")
 
         local oldLibStub, groups = LibStub, {}
         local masque = {}
@@ -714,7 +719,7 @@ local function run(forever, saved)
         equal(main.hcMasque.frame:IsShown(), false, "the entire Masque art is hidden after switching")
         equal(main.icon, originalIcon, "the built-in icon is restored")
         equal(main.cooldown, originalCooldown, "the built-in cooldown is restored")
-        equal(main.actionFrame:IsShown(), true, "the selected built-in outline is restored")
+        equal(main.hcActionFrame:IsShown(), true, "the selected built-in outline is restored")
         LibStub = oldLibStub
         ns.db.bars[1].buttonOutline = "BARFORGE"
         ns.Refresh()

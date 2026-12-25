@@ -1520,9 +1520,11 @@ end
 
 -- ── Edit bar: buttons ─────────────────────────────────────────────────────
 
-local outlineStyles, outlineLabels = { "BARFORGE", "BLIZZARD", "NONE" }, { "Barforge", "Blizzard-style", "None" }
-local masqueStyles, masqueLabels = { "BARFORGE", "BLIZZARD", "NONE", "MASQUE" },
-    { "Barforge", "Blizzard-style", "None", "Masque" }
+local function outlineChoices()
+    local values, labels = ns.HammerCore.Masque.OutlineChoices("Barforge")
+    values[1] = "BARFORGE" -- the saved name for Barforge's own edge
+    return values, labels
+end
 
 local function buildButtons(panel)
     local add, layout = flow(panel)
@@ -1532,9 +1534,9 @@ local function buildButtons(panel)
         local outlineGet, outlineSet = barSetting("buttonOutline")
         local _, outlineButton
         _, y, outlineButton = UI.Dropdown(frame, "Button outline",
-            "Choose a border for this bar's buttons and flyouts. When Masque is enabled, choose Masque here and pick a skin in /msq.", y,
-            function() return Look.Masque() and masqueStyles or outlineStyles end,
-            function() return Look.Masque() and masqueLabels or outlineLabels end, outlineGet, outlineSet)
+            "The shape and border of this bar's buttons and flyouts. When Masque is enabled, choose Masque here and pick a skin in /msq.", y,
+            function() return (outlineChoices()) end,
+            function() return select(2, outlineChoices()) end, outlineGet, outlineSet)
         wizardSparkle(outlineButton, TAB_BUTTONS, "OnClick")
         local missingGet, missingSet = barSetting("hideMissing")
         _, y = UI.Check(frame, "Hide missing items", "Hide custom items this character has none of, and spells or mounts it doesn't know.", y,

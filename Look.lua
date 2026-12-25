@@ -5,8 +5,6 @@ local Look = {}
 ns.Look = Look
 local Theme = ns.HammerCore.Theme
 
-local ACTION_FRAME = "UI-HUD-ActionBar-IconFrame"
-
 function Look.ButtonIcon(button)
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -23,54 +21,19 @@ function Look.GhostButton(parent)
 end
 
 local Masque = ns.HammerCore.Masque
-Look.Masque = Masque.Library
 
 function Look.ClearMasque(button)
     if Masque.Clear(button, button.barIndex ~= nil) then button.outlineStyle = nil end
 end
 
+-- Barforge's own edge is the shared outline's default.
 function Look.StyleButton(button, style, barIndex)
     if button.barIndex and ns.InCombat() then return end
-    style = style or "BARFORGE"
-    if style == "MASQUE" and barIndex and Masque.Apply(button, "bar-" .. barIndex,
-        ns.BarLabel(barIndex), ns.db.bars[barIndex].size, button.barIndex ~= nil) then
-        if button.actionFrame then button.actionFrame:Hide() end
-        button:SetBackdrop(nil)
-        button.outlineStyle = style
-        return
-    end
-    Look.ClearMasque(button)
-    if style == "MASQUE" then style = "BARFORGE" end
-    if button.outlineStyle == style then return end
-    button.outlineStyle = style
-    local inset = 1
-    if button.actionFrame then button.actionFrame:Hide() end
-    if style == "BLIZZARD" then
-        inset = 2
-        local getAtlas = C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo
-        if getAtlas and getAtlas(ACTION_FRAME) then
-            Theme.Surface(button, "field")
-            if not button.actionFrame then
-                button.actionFrame = button:CreateTexture(nil, "OVERLAY")
-                button.actionFrame:SetAllPoints()
-                button.actionFrame:SetAtlas(ACTION_FRAME)
-            end
-            button.actionFrame:Show()
-        else
-            button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 6 })
-            button:SetBackdropColor(Theme.Unpack("field"))
-            button:SetBackdropBorderColor(0.72, 0.69, 0.62, 1)
-        end
-    elseif style == "NONE" then
-        inset = 0
-        Theme.Surface(button, "field")
-    else
-        Theme.Surface(button, "field", "edge")
-    end
-    button.icon:ClearAllPoints()
-    button.icon:SetPoint("TOPLEFT", inset, -inset)
-    button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    if style == nil or style == "BARFORGE" then style = "DEFAULT" end
+    local bar = barIndex and ns.db.bars[barIndex]
+    local drawn = Masque.Outline(button, style, { id = bar and "bar-" .. barIndex, name = bar and ns.BarLabel(barIndex),
+        size = bar and bar.size, secure = button.barIndex ~= nil })
+    button.outlineStyle = drawn == "DEFAULT" and "BARFORGE" or drawn
 end
 
 Look.colours = {
