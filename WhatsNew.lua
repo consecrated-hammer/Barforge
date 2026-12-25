@@ -5,6 +5,10 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.4.3", date = "2026-12-25", items = {
+        { title = "Fluent in healthstone", text = "Healthstones, poisons and more bandages, scrolls and elixirs now land in the right category in every language.", kind = "fix", page = "Categories" },
+        { title = "Strongest first, everywhere", text = "Potions and food sort by how much they restore, whatever language you play in.", kind = "fix" },
+    } },
     { version = "1.4.2", date = "2026-12-23", items = {
         { title = "Bars up to code", text = "Barforge is ready for Retail 12.1.7, so WoW stops calling it out of date. Same bars, fresher paperwork.", client = "retail", kind = "improved" },
     } },

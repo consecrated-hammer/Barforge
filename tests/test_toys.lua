@@ -57,7 +57,22 @@ local tooltipBefore = C_TooltipInfo
 C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText =
     "Use: Restores 1933 health over 27 sec. Must remain seated while eating. Also increases your Strength by 10 for 10 min." } } } end }
 equal(ns.Classify(13810, 0, 5, "Blessed Sunfruit", false, "Blessed Sunfruit"), "buffFood", "buff food that names its stat")
-C_TooltipInfo = tooltipBefore
+local spellBefore = C_Spell
+C_Spell = { GetSpellName = function(id) return id == 19705 and "Satt" or nil end }
+C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Benutzen: Danach seid Ihr 'Satt'." } } } end }
+equal(ns.Classify(9000001, 0, 5, "Neuer Eintopf", false, "Essen"), "buffFood", "new German buff food")
+C_TooltipInfo, C_Spell = tooltipBefore, spellBefore
+
+-- How much a food or potion restores, for putting the strongest first. The
+-- Use: line decides when the text isn't English, whatever order it's in.
+equal(ns.RestoreAmount("item level 45\nuse: restores 1,392 health over 30 sec."), 1392, "an English amount")
+ITEM_SPELL_TRIGGER_ONUSE = "Benutzen:"
+equal(ns.RestoreAmount("gegenstandsstufe 4500\nbenutzen: stellt im verlauf von 30 sek. 1.392 gesundheit wieder her."), 1392, "a German amount")
+ITEM_SPELL_TRIGGER_ONUSE = "Utilise :"
+equal(ns.RestoreAmount("niveau 80 requis\nutilise : rend 12\194\160500 points de vie en 20 s"), 12500, "a French amount")
+equal(ns.RestoreAmount("utilise : rend 1\226\128\175250\226\128\175000 points de vie"), 1250000, "narrow spaces between thousands")
+equal(ns.RestoreAmount("niveau 80 requis"), nil, "no use line")
+ITEM_SPELL_TRIGGER_ONUSE = nil
 
 -- The generated table decides by item, whatever the client's language.
 WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 2
@@ -79,6 +94,9 @@ equal(ns.Classify(16896, 0, 8, "Pierre d'âme majeure", false, "Résurrection de
 equal(ns.Classify(8546, 0, 0, "Sels très odorants", false, "Sels"), "resurrection", "so do smelling salts")
 equal(ns.Classify(7148, 4, 0, "Câbles de démarrage gobelins", false, "Défibrillation"), "resurrection",
     "jumper cables, which Forever files as armour")
+equal(ns.Classify(5512, 0, 8, "Pierre de soins mineure", false, "Pierre de soins mineure"), "stones", "a French healthstone")
+equal(ns.Classify(6947, 0, 8, "Poison instantané", false, "Poison instantané"), "enhancements", "a French poison")
+equal(ns.Classify(277491, 0, 8, "Parchemin", false, "Parchemin"), "scrolls", "a French scroll filed as Other")
 equal(ns.Classify(6948, 15, 0, "Pierre de foyer", false, "Pierre de foyer"), "hearth", "the hearthstone still wins")
 equal(ns.Classify(118, 12, 0, "Potion de soins mineure", true, "Potion de soins"), "quest", "quest items still win")
 WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
@@ -87,6 +105,8 @@ assert(loadfile("ItemCategories_Forever.lua"))("Barforge", ns)
 equal(ns.ItemCategory, nil, "Retail skips the Forever table")
 assert(loadfile("ItemCategories_Retail.lua"))("Barforge", ns)
 equal(ns.Classify(211880, 0, 1, "Algarischer Heiltrank", false, "Heiltrank"), "healthPotions", "a German Retail healing potion")
+equal(ns.Classify(5512, 0, 8, "Gesundheitsstein", false, "Gesundheitsstein"), "stones", "a German Retail healthstone")
+equal(ns.Classify(954, 0, 8, "Rolle der Stärke", false, "Stärke"), "scrolls", "a German Retail scroll")
 assert(#ns.hearthToys >= 20, "Retail lists its hearthstone toys")
 do
     local mode, saved = ns.db.toyMode, {}

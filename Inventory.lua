@@ -81,9 +81,14 @@ local function tooltipText(id)
     return table.concat(parts, "\n")
 end
 
--- Most buff food says Well Fed; some older food only names the stat it adds.
+-- Most buff food says Well Fed, in the client's language; some older food only
+-- names the stat it adds.
+local WELL_FED = 19705
 local function hasWellFed(text)
-    return text ~= nil and (text:find("well fed", 1, true) ~= nil or text:find("also increases your", 1, true) ~= nil)
+    if not text then return false end
+    if text:find("well fed", 1, true) or text:find("also increases your", 1, true) then return true end
+    local localized = C_Spell and C_Spell.GetSpellName and ns.Plain(C_Spell.GetSpellName(WELL_FED))
+    return type(localized) == "string" and localized ~= "" and text:find(localized:lower(), 1, true) ~= nil
 end
 
 -- Food and drink share one item subclass. A plain drink restores only mana
@@ -268,8 +273,27 @@ local function isQuestSlot(bag, slot)
     end
 end
 
--- The largest amount a food or drink tooltip says it restores, or nil.
--- English text only; other locales fall back to item level.
+-- The largest number on the "Use:" line, in any language. Languages group
+-- thousands with commas, full stops or spaces, and put the duration first or last.
+local function useLineAmount(text)
+    local prefix = (ITEM_SPELL_TRIGGER_ONUSE or "Use:"):lower()
+    local best
+    for line in text:gmatch("[^\n]+") do
+        if line:sub(1, #prefix) == prefix then
+            line = line:sub(#prefix + 1):gsub("\194\160", " "):gsub("\226\128\175", " ")
+            local groups
+            repeat line, groups = line:gsub("(%d)[,%. ](%d%d%d)%f[%D]", "%1%2") until groups == 0
+            for amount in line:gmatch("%d+") do
+                local value = tonumber(amount)
+                if value and (not best or value > best) then best = value end
+            end
+        end
+    end
+    return best
+end
+
+-- The largest amount a food or drink tooltip says it restores, or nil, which
+-- falls back to item level.
 function ns.RestoreAmount(text)
     if not text then return nil end
     local best
@@ -277,7 +301,7 @@ function ns.RestoreAmount(text)
         local value = tonumber((amount:gsub(",", "")))
         if value and (not best or value > best) then best = value end
     end
-    return best
+    return best or useLineAmount(text)
 end
 
 local mealCategories = { food = true, drink = true, buffFood = true, healthPotions = true, manaPotions = true }

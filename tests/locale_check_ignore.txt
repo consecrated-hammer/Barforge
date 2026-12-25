@@ -1,0 +1,26 @@
+# Settled findings for HammerCore's tools/locale_check.py: File.lua "text"  reason
+Inventory.lua "well fed"  last resort for items the generated list doesn't have
+Inventory.lua "also increases your"  last resort for items the generated list doesn't have
+Inventory.lua "drinking"  last resort for items the generated list doesn't have
+Inventory.lua "eating"  last resort for items the generated list doesn't have
+Inventory.lua "mana"  last resort for items the generated list doesn't have
+Inventory.lua "health"  last resort for items the generated list doesn't have
+Inventory.lua "while eating"  last resort for items the generated list doesn't have
+Inventory.lua "while drinking"  last resort for items the generated list doesn't have
+Inventory.lua "restores"  last resort for items the generated list doesn't have
+Inventory.lua "healing potion"  last resort for items the generated list doesn't have
+Inventory.lua "mana potion"  last resort for items the generated list doesn't have
+Inventory.lua "hearthstone"  last resort for items the generated list doesn't have
+Inventory.lua "healthstone"  last resort for items the generated list doesn't have
+Inventory.lua "bandage"  last resort for items the generated list doesn't have
+Inventory.lua "%f[%a]poison%f[%A]"  last resort for items the generated list doesn't have
+Inventory.lua "sharpening stone"  last resort for items the generated list doesn't have
+Inventory.lua "whetstone"  last resort for items the generated list doesn't have
+Inventory.lua "weightstone"  last resort for items the generated list doesn't have
+Inventory.lua " oil$"  last resort for items the generated list doesn't have
+Inventory.lua "^oil of "  last resort for items the generated list doesn't have
+Inventory.lua "^scroll of "  last resort for items the generated list doesn't have
+Inventory.lua "^flask of "  last resort for items the generated list doesn't have
+Inventory.lua "^elixir of "  last resort for items the generated list doesn't have
+Inventory.lua "potion"  last resort for items the generated list doesn't have
+Inventory.lua "restores ([%d,%.]+)"  last resort for items the generated list doesn't have

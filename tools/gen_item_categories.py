@@ -71,6 +71,13 @@ SUB_POTION, SUB_FOOD, SUB_ENHANCEMENT, SUB_OTHER = 1, 5, 6, 8
 NOT_FOOD_SUBCLASSES = {1, 2, 3, 4, 6, 7}  # potion, elixir, flask, scroll, enhancement, bandage
 FOOD_SPELL_NAMES = ("food", "drink", "refreshment")
 ENHANCEMENT_WORDS = ("sharpening stone", "whetstone", "weightstone")
+NAMED_OTHER = (
+    ("bandages", re.compile(r"bandage")),
+    ("enhancements", re.compile(r"^[a-z-]+ poison[\sivx\d]*$")),
+    ("scrolls", re.compile(r"^scroll of ")),
+    ("flasks", re.compile(r"^flask of ")),
+    ("elixirs", re.compile(r"^elixir of ")),
+)
 
 csv.field_size_limit(10**9)
 
@@ -230,14 +237,19 @@ def label_items(tables: dict[str, list[dict]]) -> dict[int, tuple[str, str]]:
                 category = "drink"
             else:
                 category = "food"
+        elif cls == CLASS_CONSUMABLE and "healthstone" in lower:
+            category = "stones"
+        elif cls == CLASS_CONSUMABLE and sub in (0, SUB_OTHER):
+            # Filed as Other, so only the English name says what it is.
+            category = next((c for c, pattern in NAMED_OTHER if pattern.search(lower)), None)
         else:
-            category = None  # elixirs, flasks, healthstones and the rest keep Inventory.lua's rules
+            category = None  # elixirs, flasks and the rest go by their subclass in Inventory.lua
         labels[item] = (category, name, spell)
     return labels
 
 
 CATEGORY_ORDER = ("healthPotions", "manaPotions", "potions", "food", "drink", "buffFood", "enhancements",
-                  "resurrection")
+                  "resurrection", "stones", "bandages", "scrolls", "flasks", "elixirs")
 
 
 def render(label: str, build: str, table: dict[int, str], forever: bool, toys: list[int]) -> str:

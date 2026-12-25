@@ -7,6 +7,9 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **Fluent in healthstone.** Healthstones, poisons and more bandages, scrolls and elixirs now land in the right category in every language.
+- **Strongest first, everywhere.** Potions and food sort by how much they restore, whatever language you play in.
+
 ## [1.4.2] - 2026-12-23
 
 - **Bars up to code.** Barforge is ready for Retail 12.1.7, so WoW stops calling it out of date. Same bars, fresher paperwork.
