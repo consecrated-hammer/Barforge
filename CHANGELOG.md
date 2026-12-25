@@ -7,6 +7,8 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-25
+
 - **Fluent in healthstone.** Healthstones, poisons and more bandages, scrolls and elixirs now land in the right category in every language.
 - **Strongest first, everywhere.** Potions and food sort by how much they restore, whatever language you play in.
 
