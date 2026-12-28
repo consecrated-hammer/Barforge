@@ -5,7 +5,7 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
-    { version = "1.5.0", date = "2026-12-26", items = {
+    { version = "1.5.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new button styles, from rounded and soft to big and bold. Each bar can wear its own, so your potions can be soft while your bombs are bold.", kind = "new", page = "Bars" },
         { title = "Meet the family", text = "Everything else from the same forge, on one page. Point at a card to flip it over, click it for the CurseForge link.", kind = "new", page = "More addons" },
         { title = "Harder homework", text = "The lore quiz now has 2,320 questions, with new categories for holidays, mounts, pets, professions, dragons and more.", kind = "improved" },

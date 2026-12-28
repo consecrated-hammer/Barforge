@@ -2,7 +2,7 @@
 ## Title: Barforge (WoW Forever)
 ## Author: consecrated-hammer
 ## Version: 1.5.0
-## X-ReleaseDate: 2026-12-25
+## X-ReleaseDate: 2026-12-28
 ## Notes: Auto-filling utility bars for your items, spells, and toys.
 ## AllowLoadGameType: camelot
 ## SavedVariables: BarforgeDB
