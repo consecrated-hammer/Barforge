@@ -6,7 +6,7 @@ local _, ns = ...
 -- link to that settings page.
 ns.WHATS_NEW = {
     { version = "1.6.0", date = "2026-12-30", items = {
-        { title = "Fresh from the forge", text = "Barforge's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window. Your bars keep their own button styles.", kind = "new" },
+        { title = "Fresh from the forge", text = "Barforge's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window, or go Random for a new look every time. Your bars keep their own button styles.", kind = "new" },
         { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
     } },
     { version = "1.5.0", date = "2026-12-28", items = {
