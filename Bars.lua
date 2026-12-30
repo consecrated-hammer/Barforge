@@ -582,7 +582,7 @@ local function ensurePreview()
     preview:SetFrameStrata("HIGH")
     preview:EnableMouse(false)
     preview:Hide()
-    Theme.Surface(preview, "transparent", "edge")
+    Theme.Surface(preview, "transparent", "edge", "flat")
     preview.icons = {}
     ns.dragPreview = preview
     return preview
@@ -686,7 +686,7 @@ function ns.RefreshPreview()
         settingsPreview = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
         settingsPreview:SetFrameStrata("FULLSCREEN")
         settingsPreview:EnableMouse(false)
-        Theme.Surface(settingsPreview, "transparent", "edge")
+        Theme.Surface(settingsPreview, "transparent", "edge", "flat")
         settingsPreview.icons = {}
         settingsPreview.label = settingsPreview:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         settingsPreview.label:SetPoint("BOTTOMLEFT", settingsPreview, "TOPLEFT", 0, 4)
@@ -867,7 +867,7 @@ local function createBar(index)
     grip:SetClampedToScreen(true)
     grip:RegisterForDrag("LeftButton")
     grip:RegisterForClicks("RightButtonUp")
-    Theme.Surface(grip, "raised", "edge")
+    Theme.Surface(grip, "raised", "edge", "flat")
     grip:SetBackdropColor(Look.Unpack("handleGold"))
     grip:SetBackdropBorderColor(Look.Unpack("handleEdge"))
     grip.index = index

@@ -1868,6 +1868,31 @@ local function run(forever, saved)
     equal(ns.IsLocked(), true, "lock hides the handles")
     equal(ns.frames[1].grip:IsShown(), false, "lock prevents dragging")
     local reloads = wow.reloads
+    -- Changing the theme rebuilds settings and the preview, and back again.
+    do
+        local HC = ns.HammerCore
+        HC.Skin.Choose("ivy")
+        HC.Settings:Show("Bars", "Contents")
+        ns.Preview:Show()
+        local window, picker, cell = ns.Preview.window, ns.editPicker, ns.Preview.icons[1]
+        equal(window.hcSkin ~= nil, true, "the preview is painted")
+        equal(HC.Skin.Choose("forge"), true, "the theme changes")
+        equal(ns.Preview.window ~= window and ns.Preview.icons[1] ~= cell, true, "the preview is rebuilt")
+        equal(ns.Preview:IsShown(), true, "and still open")
+        HC.Settings:Show("Bars", "Contents")
+        equal(ns.editPicker ~= picker, true, "the new page owns the bar picker")
+        for _, spec in ipairs(HC.Settings.order) do
+            HC.Settings:Show(spec.name)
+            for _, tab in ipairs(HC.Settings.pages[spec.name].tabs or {}) do HC.Settings:Show(spec.name, tab) end
+        end
+        equal(next(HC.Settings.errors), nil, "every page builds in the new theme")
+        HC.Skin.Choose("ivy")
+        equal(ns.Preview.window, window, "changing back returns the first preview")
+        equal(ns.Preview.icons[1], cell, "with its buttons")
+        equal(ns.editPicker, picker, "and the first page's picker")
+        HC.Settings:Hide()
+    end
+
     SlashCmdList.BARFORGE("reset settings")
     equal(type(BarforgeDB), "table", "factory reset waits for confirmation")
     local reset = wow.popups[#wow.popups]

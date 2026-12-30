@@ -52,7 +52,7 @@ function Preview:Create()
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
     bar:SetHeight(WINDOW_HEADER)
-    T.Fill(bar:CreateTexture(nil, "BACKGROUND"), "header"):SetAllPoints()
+    T.Header(bar)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() Preview.dock:BeginDrag() end)
@@ -153,7 +153,7 @@ function Preview:Create()
     local frame = CreateFrame("Frame", nil, canvas)
     frame:EnableMouse(false)
     local handle = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    T.Surface(handle, "raised", "edge")
+    T.Surface(handle, "raised", "edge", "flat")
     handle:SetBackdropColor(ns.Look.Unpack("handleGold"))
     handle:SetBackdropBorderColor(ns.Look.Unpack("handleEdge"))
     handle:SetSize(ns.BarGeometry.HANDLE_SIZE, ns.BarGeometry.HANDLE_SIZE)
@@ -200,6 +200,14 @@ function Preview:Hide()
     local settings = ns.HammerCore.Settings
     if settings and settings.RefreshHeaderAction then settings:RefreshHeaderAction() end
 end
+
+-- Changing the theme rebuilds the window in the new one.
+ns.HammerCore.Skin.Own({ owner = Preview, fields = { "window", "dock", "note", "viewport", "canvas", "frame", "handle",
+        "vbar", "hbar", "openWith", "inFront", "onScreen", "ScrollTo", "groups", "scrollX", "scrollY",
+        "rangeX", "rangeY", "open", "pinned" }, fresh = { "icons" },
+    shown = function() return Preview:IsShown() end,
+    hide = function() Preview:Hide() end,
+    show = function() Preview:Show() end })
 
 function Preview:Toggle()
     if self:IsShown() then self:Hide() else self:Show() end

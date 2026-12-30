@@ -284,6 +284,8 @@ HC:Init({
     savedVariable = "BarforgeDB",
     icon = ICON,
     db = function() return ns.db end,
+    -- Painted window themes; the player picks in the settings footer.
+    skins = { default = "ivy" },
     whatsNew = ns.WHATS_NEW,
     onSettingsShown = function()
         if ns.db.previewWindowOpen ~= false then ns.Preview:Show() end

@@ -5,6 +5,10 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.6.0", date = "2026-12-30", items = {
+        { title = "Fresh from the forge", text = "Barforge's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window. Your bars keep their own button styles.", kind = "new" },
+        { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
+    } },
     { version = "1.5.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new button styles, from rounded and soft to big and bold. Each bar can wear its own, so your potions can be soft while your bombs are bold.", kind = "new", page = "Bars" },
         { title = "Meet the family", text = "Everything else from the same forge, on one page. Point at a card to flip it over, click it for the CurseForge link.", kind = "new", page = "More addons" },

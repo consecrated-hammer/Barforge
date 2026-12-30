@@ -7,6 +7,10 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **Fresh from the forge.** Barforge's settings come in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window. Your bars keep their own button styles.
+- **Home colours.** On WoW Forever, your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.
+- **Signs of life.** Candles flicker, coals spark and leaves sway a little. **Theme effects** on Visibility calms them down.
+
 ## [1.5.0] - 2026-12-28
 
 - **Soft launch.** Six new button styles: Soft, Thin, Pixel, Dark, Class colour and Bold. Each bar can wear its own under **Button outline**, so your potions can be soft while your bombs are bold.

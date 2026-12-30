@@ -960,6 +960,7 @@ local function buildPicker(frame)
     note:SetPoint("RIGHT", switch, "LEFT", -12, 0)
     card.pick, card.switch = pick, switch
     ns.editPicker = card
+    frame.hcRestore = function() ns.editPicker = card end
 
     UI.OnRefresh(card, function()
         local bar = selected()
@@ -1074,7 +1075,7 @@ local function buildPicker(frame)
         banner:SetShown(on)
         heading:SetShown(not on)
         addBar:SetShown(not on)
-        if ns.editPicker then ns.editPicker:SetShown(not on) end
+        card:SetShown(not on)
         if on then
             for _, tabButton in ipairs(HC.Settings.tabButtons or {}) do tabButton:Hide() end
         end

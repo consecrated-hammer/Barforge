@@ -187,7 +187,7 @@ local function create(index)
     overlay:SetMovable(true)
     overlay:SetClampedToScreen(true)
     bindControls(overlay, overlay)
-    Theme.Surface(overlay, "transparent", "edge")
+    Theme.Surface(overlay, "transparent", "edge", "flat")
     overlay.buttons = {}
     overlay.label = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     overlay.label:SetPoint("BOTTOMLEFT", overlay, "TOPLEFT", 0, 3)
