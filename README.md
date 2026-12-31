@@ -44,6 +44,7 @@ already have. To build bars yourself:
 
 ## Settings
 
+- **Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
 - **Bars** picks a bar at the top, with its on/off switch, and **Add bar**
   just above it. The bin beside the switch deletes the bar, after asking.
   **Show live preview** in the page header opens an actual-size preview of
@@ -81,7 +82,7 @@ already have. To build bars yourself:
     right-click use to pin flyouts with plain right-click.
     **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
     Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
-    Blizzard-style, and None. With Masque enabled, choose **Masque** and use
+    Blizzard-style, Soft, Thin, Pixel, Dark, Class colour, Bold and None. With Masque enabled, choose **Masque** and use
     `/msq` to pick a skin for each bar, its flyouts and preview.
     **Show item tooltips** also works when you
     hover over an icon on screen in Edit Mode, and **Show choices on hover**
@@ -145,8 +146,8 @@ already have. To build bars yourself:
   tooltip says. Prepared food goes ahead of edible cooking reagents, like
   raw fish. Otherwise, and for other categories, bag choices prefer higher
   item level, then the smaller total stack, then the lower item ID. Hearths prefers the standard Hearthstone. The Hearthstones category also
-  looks for the Dalaran and Garrison Hearthstones and the Innkeeper’s
-  Daughter in the Toy Box.
+  finds the Dalaran and Garrison Hearthstones and, on Retail, every hearthstone
+  toy you own.
 - The Mounts category includes bag mount items and favourite collected journal
   mounts. The Toys category's **Options** pick your favourite toys, every toy you own,
   or favourites when you have some and every toy when you don't (the
