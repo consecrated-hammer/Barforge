@@ -1612,7 +1612,7 @@ local function buildVisibility(panel)
         UI.OnRefresh(frame, function()
             local when, extras = ns.VisibilitySummary(selected())
             first:SetText(when)
-            second:SetText(extras ~= "" and extras or "Shows in vehicles and pet battles.")
+            second:SetText(extras)
             updateStatus()
         end)
         ns.visibilitySummary = first
@@ -1621,59 +1621,22 @@ local function buildVisibility(panel)
     add(function(frame, y)
         frame.hcColumns = 2
         _, y = UI.Header(frame, "Visibility & fading", y, Look.barIcon)
-        _, y = UI.Dropdown(frame, "Visibility", "Choose when the bar appears. Vehicle and pet battle settings still apply.", y,
-            { "ALWAYS", "MOUSEOVER", "RULES", "NEVER" }, { "Always", "Mouseover", "Conditional", "Never" },
-            function() return ns.VisibilityMode(selected()) end, function(mode)
-                local bar = selected()
-                bar.enabled = mode ~= "NEVER"
-                if bar.enabled then bar.visibilityMode = mode end
-                ns.Refresh()
-            end)
+        local whenButton
+        whenButton, y = UI.ShowWhen(frame, "When to show", "Always, never, or only when what you tick matches. Hide always wins over Show. "
+            .. "Places, leading and flights catch up after combat.", y, {
+            rules = function() return selected().when end,
+            changed = function() ns.Refresh() end,
+            never = function(value)
+                if value ~= nil then selected().enabled = not value end
+                return not selected().enabled
+            end,
+        })
+        wizardSparkle(whenButton, TAB_VISIBILITY, "OnClick")
+        local get, set = barSetting("mouseover")
+        _, y = UI.Check(frame, "Fade until mouseover", "Keep the bar faint until the pointer is over it or its flyout.", y, get, set)
         local _, opacitySet = barSetting("opacity")
         _, y = UI.Slider(frame, "Bar opacity", "Opacity of the bar and flyout before fading.", y, 5, 100, 5,
             function() return ns.BarOpacity(selected()) * 100 end, opacitySet, function(value) return value .. "%" end)
-        local get, set = barSetting("vehicle")
-        _, y = UI.Check(frame, "Hide in vehicles", "Hide this bar when the vehicle action bar is active.", y, get, set)
-        if not WOW_PROJECT_ID or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then
-            get, set = barSetting("petBattle")
-            _, y = UI.Check(frame, "Hide in pet battles", "Hide this bar while a pet battle is in progress.", y, get, set)
-        end
-        return y
-    end, hasSelectedBar)
-    add(function(frame, y)
-        frame.hcColumns = 2
-        _, y = UI.Header(frame, "Conditional visibility", y)
-        _, y = UI.Text(frame, "Conditional shows the bar when its rules match. All requires every rule. Any needs just one.", y)
-        _, y = UI.Text(frame, "Rules left on Any or Either are ignored.", y)
-        local get, set = barSetting("match")
-        local _, whenButton
-        _, y, whenButton = UI.Dropdown(frame, "Show when",
-            "All rules must match, or any one rule can show the bar. Rules set to Any or Either are ignored.", y,
-            { "ALL", "ANY" }, { "All rules match", "Any rule matches" }, get, function(value)
-                selected().visibilityMode = "RULES"
-                set(value)
-            end)
-        wizardSparkle(whenButton, TAB_VISIBILITY, "OnClick")
-        for _, option in ipairs(ns.visibilityOptions) do
-            local optionGet, optionSet = barSetting(option.key)
-            _, y = UI.Dropdown(frame, option.label, "Choose when this bar is shown. Changing a rule selects Conditional visibility.", y,
-                option.values, option.labels, optionGet, function(value)
-                    selected().visibilityMode = "RULES"
-                    optionSet(value)
-                end)
-        end
-        return y
-    end, hasSelectedBar)
-    add(function(frame, y)
-        frame.hcColumns = 2
-        _, y = UI.Header(frame, "Mouseover fading", y)
-        local get, set = barSetting("mouseover")
-        _, y = UI.Check(frame, "Fade with conditions", "When visibility is Conditional, keep the bar faint until the pointer is over it or its flyout.", y, get, function(value)
-            local bar = selected()
-            local mode = ns.VisibilityMode(bar)
-            if mode ~= "NEVER" then bar.visibilityMode = mode end
-            set(value)
-        end)
         local _, fadeSet = barSetting("fadeOpacity")
         _, y = UI.Slider(frame, "Faded opacity", "Opacity when faded, capped by Bar opacity.", y, 0, 100, 5,
             function() return math.floor(ns.FadeAlpha(selected()) * 100 + 0.5) end, fadeSet,

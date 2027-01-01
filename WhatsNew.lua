@@ -7,6 +7,8 @@ local _, ns = ...
 ns.WHATS_NEW = {
     { version = "1.7.0", date = "2027-01-01", items = {
         { title = "Flyout rows", text = "Share a flyout's choices between rows, such as 10 choices in 2 rows of 5. Set it under Bars, Buttons.", kind = "new", page = "Bars" },
+        { title = "Show and hide anywhere", text = "Show or hide a bar in dungeons, raids, Mythic+, housing and plenty more, all from one list under Bars, Visibility.", kind = "new", page = "Bars", client = "retail" },
+        { title = "Show and hide anywhere", text = "Show or hide a bar in dungeons, raids, battlegrounds, inns and plenty more, all from one list under Bars, Visibility.", kind = "new", page = "Bars", client = "forever" },
         { title = "Theme gallery", text = "Pick your theme from pictures on the new Themes page, or have a random one from just one group.", kind = "improved" },
     } },
     { version = "1.6.0", date = "2026-12-31", items = {

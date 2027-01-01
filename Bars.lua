@@ -58,89 +58,24 @@ end
 
 ns.frames = {}
 
-ns.visibilityOptions = {
-    { key = "combat", label = "Combat", values = { "ANY", "IN", "OUT" },
-        labels = { "Any time", "In combat", "Out of combat" },
-        phrases = { IN = "in combat", OUT = "out of combat" }, hide = { IN = "nocombat", OUT = "combat" }, show = { IN = "combat", OUT = "nocombat" } },
-    { key = "target", label = "Target", values = { "ANY", "TARGET", "ENEMY", "FRIEND", "NONE" },
-        labels = { "Any target", "Has a target", "Enemy target", "Friendly target", "No target" },
-        phrases = { TARGET = "you have a target", ENEMY = "your target is an enemy",
-            FRIEND = "your target is friendly", NONE = "you have no target" },
-        hide = { TARGET = "@target,noexists", ENEMY = "@target,noharm",
-            FRIEND = "@target,nohelp", NONE = "@target,exists" },
-        show = { TARGET = "@target,exists", ENEMY = "@target,harm", FRIEND = "@target,help", NONE = "@target,noexists" } },
-    { key = "group", label = "Group", values = { "ANY", "SOLO", "GROUP", "PARTY", "RAID" },
-        labels = { "Any group", "Solo", "Grouped", "Party", "Raid" },
-        phrases = { SOLO = "you're solo", GROUP = "you're in a group", PARTY = "you're in a party", RAID = "you're in a raid" },
-        hide = { SOLO = "group", GROUP = "nogroup", PARTY = "nogroup:party", RAID = "nogroup:raid" },
-        show = { SOLO = "nogroup", GROUP = "group", PARTY = "group:party", RAID = "group:raid" } },
-    { key = "mount", label = "Mounted", values = { "ANY", "ON", "OFF" },
-        labels = { "Either", "While mounted", "While dismounted" },
-        phrases = { ON = "you're mounted", OFF = "you're on foot" }, hide = { ON = "nomounted", OFF = "mounted" },
-        show = { ON = "mounted", OFF = "nomounted" } },
-}
+local ShowWhen = ns.HammerCore.ShowWhen
 
--- Saved bars without a preset keep their existing conditional behavior.
-function ns.VisibilityMode(bar)
-    if bar.enabled == false then return "NEVER" end
-    if bar.visibilityMode == "ALWAYS" or bar.visibilityMode == "MOUSEOVER"
-        or bar.visibilityMode == "RULES" then return bar.visibilityMode end
-    for _, option in ipairs(ns.visibilityOptions) do
-        if option.show[bar[option.key]] then return "RULES" end
-    end
-    return bar.mouseover and "MOUSEOVER" or "ALWAYS"
-end
-
-function ns.FadesOnMouseout(bar)
-    local mode = ns.VisibilityMode(bar)
-    return mode == "MOUSEOVER" or (mode == "RULES" and bar.mouseover)
-end
-
+-- A bar that's turned off never shows. Its rules live in bar.when, and
+-- HammerCore's ShowWhen turns them into a secure state driver.
 function ns.VisibilityDriver(bar)
-    local visibility = ns.VisibilityMode(bar)
-    if visibility == "NEVER" then return "hide" end
-    local clauses = {}
-    if bar.vehicle then clauses[#clauses + 1] = "[vehicleui] hide" end
-    if bar.petBattle and (not WOW_PROJECT_ID or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE) then
-        clauses[#clauses + 1] = "[petbattle] hide"
-    end
-    local matchAny = bar.match == "ANY"
-    local mode, action = matchAny and "show" or "hide", matchAny and " show" or " hide"
-    local filtered = false
-    for _, option in ipairs(ns.visibilityOptions) do
-        local clause = visibility == "RULES" and option[mode][bar[option.key]]
-        if clause then
-            clauses[#clauses + 1] = "[" .. clause .. "]" .. action
-            filtered = true
-        end
-    end
-    clauses[#clauses + 1] = matchAny and filtered and "hide" or "show"
-    return table.concat(clauses, "; ")
+    if bar.enabled == false then return "hide" end
+    return ShowWhen.Driver(bar.when)
 end
+
+function ns.FadesOnMouseout(bar) return bar.mouseover == true end
 
 -- Plain words for the settings page: when the bar shows, then the extras.
 function ns.VisibilitySummary(bar)
-    local rules = {}
-    local mode = ns.VisibilityMode(bar)
-    for _, option in ipairs(ns.visibilityOptions) do
-        local phrase = mode == "RULES" and option.phrases[bar[option.key]]
-        if phrase then rules[#rules + 1] = phrase end
-    end
-    local when
-    if mode == "NEVER" then
-        when = "This bar is hidden."
-    elseif #rules == 0 then
-        when = "Shows any time it has something to use."
-    else
-        when = "Shows when " .. table.concat(rules, bar.match == "ANY" and " or " or " and ") .. "."
-    end
-    local extras = {}
-    local retail = not WOW_PROJECT_ID or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
-    if bar.vehicle and bar.petBattle and retail then extras[#extras + 1] = "Hides in vehicles and pet battles."
-    elseif bar.vehicle then extras[#extras + 1] = "Hides in vehicles."
-    elseif bar.petBattle and retail then extras[#extras + 1] = "Hides in pet battles." end
-    if ns.FadesOnMouseout(bar) then extras[#extras + 1] = "Stays faint until you mouse over it." end
-    return when, table.concat(extras, " ")
+    if bar.enabled == false then return "This bar is hidden.", "" end
+    local shows, hides = ShowWhen.Sentences(bar.when)
+    local extras = { hides }
+    if bar.mouseover then extras[#extras + 1] = "Stays faint until you mouse over it." end
+    return shows or "Shows any time it has something to use.", table.concat(extras, " ")
 end
 
 -- The restricted handlers change only visibility. Item assignments are built
@@ -1109,6 +1044,25 @@ local function placeFlyout(frame, button, config, layout, x, y, group, oldOpen)
     return side
 end
 
+local function applyDriver(frame, config)
+    local driver = (frame.used or 0) > 0 and ns.VisibilityDriver(config) or "hide"
+    if driver == frame.driver then return end
+    frame.driver = driver
+    if RegisterStateDriver then RegisterStateDriver(frame, "visibility", driver)
+    else frame:SetShown(driver ~= "hide") end
+end
+
+-- Where you are, leading and flights aren't things a state driver can see,
+-- so the drivers are rebuilt when they change, or once combat ends.
+ShowWhen.Watch(function()
+    if not ns.db then return end
+    if ns.InCombat() then ns.pendingRefresh = true; return end
+    for index, frame in pairs(ns.frames) do
+        local config = ns.db.bars[index]
+        if frame.driver and config and ns.db.enabled and config.created and config.enabled then applyDriver(frame, config) end
+    end
+end)
+
 local function renderBar(index, config, groups)
     local frame = ns.frames[index]
     local active = ns.db.enabled and config.created and config.enabled
@@ -1169,12 +1123,7 @@ local function renderBar(index, config, groups)
         end
     end
 
-    local driver = used > 0 and ns.VisibilityDriver(config) or "hide"
-    if driver ~= frame.driver then
-        frame.driver = driver
-        if RegisterStateDriver then RegisterStateDriver(frame, "visibility", driver)
-        else frame:SetShown(driver ~= "hide") end
-    end
+    applyDriver(frame, config)
     updateHandle(frame)
     frame.probe:SetShown(ns.FadesOnMouseout(config))
     updateBarAlpha(frame)

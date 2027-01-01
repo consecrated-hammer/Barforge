@@ -17,8 +17,7 @@ local legacyStarter = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = tr
 local function barDefaults()
     return {
         created = false, enabled = true, locked = false, size = 42, direction = "RIGHT", flyout = "AUTO",
-        match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY",
-        vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
+        when = { match = "ALL", show = {}, hide = { vehicle = true, petBattle = true } }, mouseover = false, entries = {}, categories = {}, excluded = {},
         manualFlyouts = {}, expanded = {},
         splitCategories = true, handle = "START",
         showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4, flyoutRows = 1,
@@ -39,11 +38,47 @@ local function normalizeDirection(bar)
     elseif bar.direction == "VERTICAL" then bar.direction = "DOWN" end
 end
 
+-- Each bar once had a preset, a choice per rule and two hide switches. They
+-- become ticks in bar.when that show the bar at the same times.
+local legacyRules = { match = "ALL", combat = "ANY", target = "ANY", group = "ANY", mount = "ANY", vehicle = true, petBattle = true }
+local ruleTicks = {
+    combat = { IN = { "inCombat" }, OUT = { "outOfCombat" } },
+    target = { TARGET = { "anyTarget" }, ENEMY = { "enemy" }, FRIEND = { "friend" }, NONE = { "noTarget" } },
+    -- The old Party rule also matched in a raid, as WoW's own condition does.
+    group = { SOLO = { "solo" }, GROUP = { "party", "raidGroup" }, PARTY = { "party", "raidGroup" }, RAID = { "raidGroup" } },
+    mount = { ON = { "mounted" }, OFF = { "notMounted" } },
+}
+local function rulesToTicks(layout)
+    for _, bar in ipairs(layout.bars or {}) do
+        if type(bar) == "table" and type(bar.when) ~= "table" then
+            local when = { match = bar.match == "ANY" and "ANY" or "ALL", show = {}, hide = {} }
+            when.hide.vehicle = bar.vehicle ~= false or nil
+            when.hide.petBattle = bar.petBattle ~= false or nil
+            local mode = bar.visibilityMode
+            if mode ~= "ALWAYS" and mode ~= "MOUSEOVER" then
+                for rule, choices in pairs(ruleTicks) do
+                    for _, key in ipairs(choices[bar[rule]] or {}) do when.show[key] = true end
+                end
+            end
+            if mode == "MOUSEOVER" then bar.mouseover = true
+            elseif mode == "ALWAYS" then bar.mouseover = false end
+            bar.when, bar.visibilityMode = when, nil
+            for key in pairs(legacyRules) do bar[key] = nil end
+        end
+        if type(bar) == "table" then bar.when = HC.ShowWhen.Clean(bar.when) end
+    end
+end
+
+ns.RulesToTicks = rulesToTicks
+
 local function changedLegacyBar(bar, baseline)
     if bar.enabled or bar.label or bar.x or bar.y or next(bar.entries or {}) then return true end
     for key, value in pairs(baseline) do
         if type(value) ~= "table" and key ~= "created" and key ~= "enabled"
             and bar[key] ~= nil and bar[key] ~= value then return true end
+    end
+    for key, value in pairs(legacyRules) do
+        if bar[key] ~= nil and bar[key] ~= value then return true end
     end
     return false
 end
@@ -149,9 +184,15 @@ local function initDefaults()
     migrateLayout(db)
     splitCategories(db)
     settingsPerBar(db)
+    rulesToTicks(db)
     local profiles = db.hcProfiles
     for _, layout in pairs(profiles and profiles.list or {}) do
-        if type(layout) == "table" then migrateLayout(layout); splitCategories(layout); settingsPerBar(layout) end
+        if type(layout) == "table" then
+            migrateLayout(layout)
+            splitCategories(layout)
+            settingsPerBar(layout)
+            rulesToTicks(layout)
+        end
     end
     for key, value in pairs(initial) do
         if db[key] == nil then db[key] = value end
@@ -287,6 +328,8 @@ HC:Init({
     db = function() return ns.db end,
     -- Painted window themes; the player picks in the settings footer.
     skins = { default = "ivy" },
+    -- Takeoff and landing only, so a bar can hide on a flight.
+    flights = { estimates = false },
     whatsNew = ns.WHATS_NEW,
     onSettingsShown = function()
         if ns.db.previewWindowOpen ~= false then ns.Preview:Show() end

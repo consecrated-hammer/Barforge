@@ -88,10 +88,11 @@ already have. To build bars yourself:
     **Show item tooltips** also works when you
     hover over an icon on screen in Edit Mode, and **Show choices on hover**
     opens its flyout there too.
-  - **Visibility** sets combat, target, group, and mount rules, with options
-    for vehicles and pet battles. Choose Always, Mouseover, Conditional or
-    Never. Saved conditions are retained when you switch presets. Set normal
-    and faded opacity independently.
+  - **Visibility** has **When to show**: Always, Never, or a list where each
+    condition has a Show and a Hide tick. It covers combat, group, place,
+    mounts, flights, vehicles and target. Hide always wins, and Never keeps
+    your ticks for later. **Fade until mouseover** keeps the bar faint, with
+    its own opacity.
 - **Categories** uses **Bars** to assign a category to any bar. **Options**
   picks what its button offers first (the best one,
   such as **Heals most** or **Restores most**, **Last used**, or **Shuffle

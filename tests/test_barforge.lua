@@ -404,11 +404,11 @@ local function run(forever, saved)
     ns.db.bars[1].opacity = 25
     ns.Preview:Refresh()
     equal(ns.Preview.frame:GetAlpha(), 0.25, "fading never makes the preview brighter than bar opacity")
-    ns.db.bars[1].visibilityMode = "ALWAYS"
+    ns.db.bars[1].mouseover = false
     ns.db.bars[1].opacity = 60
     ns.Preview:Refresh()
-    equal(ns.Preview.frame:GetAlpha(), 0.6, "Always uses the configured opacity")
-    ns.db.bars[1].visibilityMode, ns.db.bars[1].opacity = nil, nil
+    equal(ns.Preview.frame:GetAlpha(), 0.6, "without fading, the configured opacity is used")
+    ns.db.bars[1].opacity = nil
     ns.db.bars[1].fadeOpacity = 18
     ns.db.bars[1].mouseover = false
     ns.Preview:Refresh()
@@ -1635,33 +1635,115 @@ local function run(forever, saved)
     ns.SetLocked(false)
 
     ns.db.bars[8].enabled = true
-    ns.db.bars[8].combat = "OUT"
-    ns.db.bars[8].mount = "ON"
+    local when = ns.db.bars[8].when
+    when.show.outOfCombat, when.show.mounted = true, true
     ns.Refresh()
     local quests = ns.frames[8]
     equal(quests.buttons[1]:GetAttribute("item1"), "item:15", "quest preset shows usable quest items")
     equal(#quests.buttons, 1, "inert quest item stays out")
-    assert(quests.driver:find("[combat] hide; [nomounted] hide; show", 1, true))
-    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when out of combat and you're mounted.", "plain visibility summary")
+    assert(quests.driver:find("[nocombat,mounted] show; hide", 1, true), quests.driver)
+    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when you're out of combat, and mounted.", "plain visibility summary")
     equal(quests.driver:find("[petbattle]", 1, true) ~= nil, not forever, "pet battle clause is Retail only")
-    ns.db.bars[8].match = "ANY"
+    when.match = "ANY"
     ns.Refresh()
-    assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true))
-    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when out of combat or you're mounted.", "any-match summary")
-    ns.db.bars[8].visibilityMode = "ALWAYS"
+    assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true), quests.driver)
+    equal(ns.VisibilitySummary(ns.db.bars[8]), "Shows when you're out of combat, or mounted.", "any-match summary")
+    ns.db.bars[8].mouseover = true
     ns.Refresh()
-    assert(not quests.driver:find("mounted", 1, true), "Always pauses saved conditional rules")
-    equal(quests.driver:find("[petbattle]", 1, true) ~= nil, not forever, "Always retains the client safety exceptions")
-    ns.db.bars[8].visibilityMode = "MOUSEOVER"
-    ns.Refresh()
-    equal(quests:GetAlpha(), 0.18, "the Mouseover preset fades the live bar")
-    ns.db.bars[8].visibilityMode = "RULES"
-    ns.Refresh()
-    assert(quests.driver:find("[nocombat] show; [mounted] show; hide", 1, true),
-        "Conditional restores the prior match mode and rules")
-    ns.db.bars[8].visibilityMode = nil
-    ns.Refresh()
+    equal(quests:GetAlpha(), 0.18, "Fade until mouseover fades the live bar")
+    ns.db.bars[8].mouseover = false
+    ns.db.bars[8].enabled = false
+    equal(ns.VisibilityDriver(ns.db.bars[8]), "hide", "Never hides the bar")
+    ns.db.bars[8].enabled = true
 
+    -- Every old combination of rules shows the bar at the same times once it
+    -- has become ticks. The old driver is rebuilt here to compare with.
+    do
+        local old = {
+            { "combat", { IN = { "combat", "nocombat" }, OUT = { "nocombat", "combat" } } },
+            { "target", { TARGET = { "@target,exists", "@target,noexists" }, ENEMY = { "@target,harm", "@target,noharm" },
+                FRIEND = { "@target,help", "@target,nohelp" }, NONE = { "@target,noexists", "@target,exists" } } },
+            { "group", { SOLO = { "nogroup", "group" }, GROUP = { "group", "nogroup" }, PARTY = { "group:party", "nogroup:party" },
+                RAID = { "group:raid", "nogroup:raid" } } },
+            { "mount", { ON = { "mounted", "nomounted" }, OFF = { "nomounted", "mounted" } } },
+        }
+        local function oldDriver(bar)
+            local any, filtered, clauses = bar.match == "ANY", false, {}
+            if bar.vehicle then clauses[1] = "[vehicleui] hide" end
+            for _, rule in ipairs(old) do
+                local pair = bar.visibilityMode == "RULES" and rule[2][bar[rule[1]]]
+                if pair then
+                    filtered = true
+                    clauses[#clauses + 1] = "[" .. pair[any and 1 or 2] .. "]" .. (any and " show" or " hide")
+                end
+            end
+            clauses[#clauses + 1] = any and filtered and "hide" or "show"
+            return table.concat(clauses, "; ")
+        end
+        -- Each driver is turned into a list of required facts once.
+        local function parse(driver)
+            local list = {}
+            for clause in (driver .. "; "):gmatch("(.-); ") do
+                local conds, action = clause:match("^%[(.-)%] (%a+)$")
+                local needs = {}
+                for word in (conds or ""):gmatch("[^,]+") do
+                    if word ~= "@target" then
+                        local no = word:match("^no(.+)$")
+                        needs[#needs + 1] = { no or word, no == nil }
+                    end
+                end
+                list[#list + 1] = { needs, (action or clause) == "show" }
+            end
+            return list
+        end
+        local function shown(list, state)
+            for _, clause in ipairs(list) do
+                local met = true
+                for _, need in ipairs(clause[1]) do
+                    if (state[need[1]] or false) ~= need[2] then met = false; break end
+                end
+                if met then return clause[2] end
+            end
+        end
+        local states = {}
+        for _, combat in ipairs({ true, false }) do for _, mounted in ipairs({ true, false }) do for _, vehicle in ipairs({ true, false }) do
+            for target = 0, 3 do for group = 0, 2 do
+                states[#states + 1] = { combat = combat, mounted = mounted, vehicleui = vehicle, exists = target > 0,
+                    harm = target == 1, help = target == 2, group = group > 0, ["group:party"] = group > 0, ["group:raid"] = group == 2 }
+            end end
+        end end end
+        local bar, compared = ns.db.bars[8], 0
+        local saved = bar.when
+        for _, match in ipairs({ "ALL", "ANY" }) do for _, mode in ipairs({ "RULES", "ALWAYS" }) do for _, vehicle in ipairs({ true, false }) do
+            for _, combat in ipairs({ "ANY", "IN", "OUT" }) do for _, target in ipairs({ "ANY", "TARGET", "ENEMY", "FRIEND", "NONE" }) do
+                for _, group in ipairs({ "ANY", "SOLO", "GROUP", "PARTY", "RAID" }) do for _, mount in ipairs({ "ANY", "ON", "OFF" }) do
+                    bar.when, bar.match, bar.visibilityMode, bar.vehicle, bar.petBattle = nil, match, mode, vehicle, false
+                    bar.combat, bar.target, bar.group, bar.mount = combat, target, group, mount
+                    local before = oldDriver(bar)
+                    ns.RulesToTicks(ns.db)
+                    local a, b = parse(before), parse(ns.VisibilityDriver(bar))
+                    for _, state in ipairs(states) do
+                        if shown(a, state) ~= shown(b, state) then
+                            error("carried over differently: " .. before .. " became " .. ns.VisibilityDriver(bar))
+                        end
+                    end
+                    compared = compared + 1
+                end end
+            end end
+        end end end
+        equal(compared, 1800, "every old combination compared")
+        equal(bar.combat, nil, "the old fields are gone")
+        bar.when, bar.visibilityMode, bar.mouseover = nil, "MOUSEOVER", false
+        ns.RulesToTicks(ns.db)
+        equal(bar.mouseover, true, "the Mouseover preset becomes fading")
+        equal(bar.when.hide.vehicle, true, "vehicles stay hidden by default")
+        bar.when.hide.vehicle = nil
+        ns.RulesToTicks(ns.db)
+        equal(bar.when.hide.vehicle, nil, "a cleared tick stays cleared")
+        bar.when, bar.mouseover = saved, false
+        when.match, when.show = "ALL", {}
+        ns.Refresh()
+    end
 
     ns.db.bars[6].enabled = true
     ns.db.bars[7].enabled = true

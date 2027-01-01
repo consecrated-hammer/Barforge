@@ -10,6 +10,7 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [1.7.0] - 2027-01-01
 
 - **Flyout rows.** Share a flyout's choices between rows, such as 10 choices in 2 rows of 5.
+- **Show and hide anywhere.** Show or hide a bar in dungeons, raids, Mythic+, housing and plenty more, all from one list under **When to show**.
 - **Theme gallery.** Pick your theme from pictures on the new Themes page, or have a random one from just one group.
 
 ## [1.6.0] - 2026-12-31
