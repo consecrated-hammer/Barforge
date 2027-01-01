@@ -5,6 +5,10 @@ local _, ns = ...
 -- tools/whatsnew_check.py fails the release without one. A `page` adds a
 -- link to that settings page.
 ns.WHATS_NEW = {
+    { version = "1.7.0", date = "2027-01-01", items = {
+        { title = "Flyout rows", text = "Share a flyout's choices between rows, such as 10 choices in 2 rows of 5. Set it under Bars, Buttons.", kind = "new", page = "Bars" },
+        { title = "Theme gallery", text = "Pick your theme from pictures on the new Themes page, or have a random one from just one group.", kind = "improved" },
+    } },
     { version = "1.6.0", date = "2026-12-31", items = {
         { title = "Fresh from the forge", text = "Barforge's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window, or go Random for a new look every time. Your bars keep their own button styles.", kind = "new" },
         { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },

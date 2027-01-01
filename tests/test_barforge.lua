@@ -1392,6 +1392,32 @@ local function run(forever, saved)
         end
         assert(select(4, flyout.buttons[4]:GetPoint()) ~= select(4, flyout.buttons[1]:GetPoint()),
             "the upward flyout starts another column at the screen edge")
+        -- Rows share the choices evenly, whichever way the flyout opens.
+        local function rows(count, asked, side, atX, atY)
+            local spot = { size = bar.size, spacing = bar.spacing, flyout = side, flyoutRows = asked }
+            local lanes, order = {}, {}
+            local found = ns.FlyoutPositions(spot, { x = atX or 0, y = atY or 0, width = bar.size, height = bar.size, horizontal = true }, 0, 0, count)
+            for _, position in ipairs(found) do
+                local lane = (side == "UP" or side == "DOWN") and position.x or position.y
+                if not lanes[lane] then order[#order + 1] = lane end
+                lanes[lane] = (lanes[lane] or 0) + 1
+            end
+            for i, lane in ipairs(order) do order[i] = lanes[lane] end
+            return table.concat(order, " "), found
+        end
+        equal(rows(10, 2, "RIGHT"), "5 5", "ten in two rows is five each")
+        equal(rows(10, 2, "UP", 0, -300), "5 5", "and the same going up")
+        equal(rows(10, 3, "LEFT"), "4 4 2", "the last row takes what's left")
+        equal(rows(10, nil, "RIGHT"), "10", "one row unless asked")
+        equal(rows(3, 6, "RIGHT"), "1 1 1", "no empty rows")
+        equal(select(2, rows(3, 2, "RIGHT"))[1].x > 0, true, "the first choice is still beside the button")
+        local _, tight = rows(60, 6, "UP", 590, 300)
+        equal(#tight, 60, "near a corner every choice still fits")
+        for _, row in ipairs(wow.frames) do
+            if row.hcHintTitle == "Flyout rows" and row.hcSlider and wow.Visible(row) then row.hcSlider:SetValue(2); break end
+        end
+        equal(bar.flyoutRows, 2, "the slider sets the rows")
+        bar.flyoutRows = nil
         bar.entries, bar.x, bar.y, bar.flyout, bar.alternatives = entries, x, y, direction, alternatives
         bar.manualFlyouts[1] = nil
         ns.Preview:Hide()

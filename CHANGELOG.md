@@ -7,6 +7,11 @@ and Barforge uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-01
+
+- **Flyout rows.** Share a flyout's choices between rows, such as 10 choices in 2 rows of 5.
+- **Theme gallery.** Pick your theme from pictures on the new Themes page, or have a random one from just one group.
+
 ## [1.6.0] - 2026-12-31
 
 - **Fresh from the forge.** Barforge's settings come in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window, or pick **Random** for a new look every time you open it. Your bars keep their own button styles.

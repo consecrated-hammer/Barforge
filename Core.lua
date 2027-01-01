@@ -5,6 +5,7 @@ local ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 ns.maxBars = 16
 ns.maxFlyoutChoices = 60
 ns.maxEntries = ns.maxFlyoutChoices + 1
+ns.maxFlyoutRows = 6
 ns.maxManualFlyouts = 12
 local legacyNames = {
     "Potions", "Flasks", "Hearths", "Food", "Buff Food",
@@ -20,7 +21,7 @@ local function barDefaults()
         vehicle = true, petBattle = true, mouseover = false, entries = {}, categories = {}, excluded = {},
         manualFlyouts = {}, expanded = {},
         splitCategories = true, handle = "START",
-        showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4,
+        showHandle = true, handleRightClick = "MENU", tooltips = true, hoverFlyouts = true, alternatives = 4, flyoutRows = 1,
         clickLeft = true, clickRight = true, hideMissing = true,
         buttonOutline = "BARFORGE", spacing = 4, fadeOpacity = 18,
     }

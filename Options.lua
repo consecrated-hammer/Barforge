@@ -1572,6 +1572,9 @@ local function buildButtons(panel)
         local countGet, countSet = barSetting("alternatives")
         _, y = UI.Slider(frame, "Flyout choices", "Maximum alternatives per flyout, or per row on the bar. Long flyouts wrap to fit on screen.", y,
             1, ns.maxFlyoutChoices, 1, function() return ns.FlyoutLimit(countGet()) end, countSet)
+        local rowsGet, rowsSet = barSetting("flyoutRows")
+        _, y = UI.Slider(frame, "Flyout rows", "Shares a flyout's choices between this many rows, so 10 choices in 2 rows is 5 each. Rows run the way the flyout opens.", y,
+            1, ns.maxFlyoutRows, 1, function() return ns.FlyoutRows(rowsGet()) end, rowsSet)
         get, set = barSetting("flyout")
         local _, flyoutButton
         _, y, flyoutButton = UI.Dropdown(frame, "Flyout direction", "Direction for flyouts and rows of choices. Automatic rows follow Grow from. Flyouts can change sides to fit.", y,

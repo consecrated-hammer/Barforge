@@ -974,6 +974,11 @@ function ns.FlyoutLimit(value)
     return math.max(1, math.min(ns.maxFlyoutChoices, math.floor(tonumber(value) or 4)))
 end
 
+-- How many rows to share a flyout's choices between.
+function ns.FlyoutRows(value)
+    return math.max(1, math.min(ns.maxFlyoutRows, math.floor(tonumber(value) or 1)))
+end
+
 -- Lay out the first lane away from the button and wrap across the remaining
 -- screen space. The live flyout and the preview use the same coordinates.
 function ns.FlyoutPositions(config, layout, x, y, count)
@@ -1002,8 +1007,11 @@ function ns.FlyoutPositions(config, layout, x, y, count)
 
     local dx, dy = unpack(vectors[side])
     local cx, cy = unpack(vectors[cross])
-    local length = room[side]
-    for index = 0, math.min(count, capacity) - 1 do
+    -- Split evenly between the rows asked for, with longer rows if there isn't
+    -- room beside them and more rows if there isn't room along them.
+    local shown, lanes = math.min(count, capacity), 1 + room[cross] + room[opposite[cross]]
+    local length = math.min(room[side], math.ceil(shown / math.min(ns.FlyoutRows(config.flyoutRows), lanes)))
+    for index = 0, shown - 1 do
         local forward = index % length + 1
         local lane = math.floor(index / length)
         if lane > room[cross] then lane = room[cross] - lane end

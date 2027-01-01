@@ -44,7 +44,7 @@ already have. To build bars yourself:
 
 ## Settings
 
-- **Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
+- **Themes**, in the settings menu, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
 - **Bars** picks a bar at the top, with its on/off switch, and **Add bar**
   just above it. The bin beside the switch deletes the bar, after asking.
   **Show live preview** in the page header opens an actual-size preview of
@@ -81,7 +81,8 @@ already have. To build bars yourself:
     **Use on left-click** and **Use on right-click** are on by default. Turn off
     right-click use to pin flyouts with plain right-click.
     **Flyout choices** sets the number of alternatives per flyout, from 1 to 60.
-    Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
+    **Flyout rows** shares them between up to 6 rows, so 10 choices can be 2
+    rows of 5. Long flyouts wrap to fit on screen. **Button outline** offers Barforge,
     Blizzard-style, Soft, Thin, Pixel, Dark, Class colour, Bold and None. With Masque enabled, choose **Masque** and use
     `/msq` to pick a skin for each bar, its flyouts and preview.
     **Show item tooltips** also works when you
